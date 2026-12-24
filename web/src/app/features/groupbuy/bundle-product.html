@@ -1,0 +1,164 @@
+<section class="bundles" aria-label="各套">
+  @if (waiting()) {
+    <ui-alert tone="info">送出訂單後才算認領</ui-alert>
+  }
+  @if (listFailed()) {
+    <ui-alert>
+      名稱讀不到
+      <button uiAlertAction uiButton="secondary" size="small" type="button" (click)="retryNames()">
+        再試一次
+      </button>
+    </ui-alert>
+  }
+  @if (showNameNote()) {
+    <p class="muted small" data-testid="name-note">你的名稱會顯示給登入的人看</p>
+  }
+
+  @for (b of rows(); track b.id) {
+    <article class="bundle" [attr.data-bundle]="b.id">
+      <header>
+        <h2>第 {{ b.number }} 套</h2>
+        @if (b.tally) {
+          <span data-testid="tally">{{ b.tally }}</span>
+        }
+        @if (b.owner) {
+          <span data-testid="owner">主人 {{ b.owner }}</span>
+        }
+      </header>
+      @if (b.state) {
+        <p class="state" data-testid="state">{{ b.state }}</p>
+      }
+      @if (b.owned; as owned) {
+        <div class="mine" data-testid="owned">
+          <p>
+            <strong>你是第 {{ b.number }} 套的主人</strong>
+          </p>
+          @for (line of b.ownerLines; track line) {
+            <p>{{ line }}</p>
+          }
+          @if (owned.canCancel) {
+            <button uiButton="danger" size="small" type="button" (click)="cancel(owned)">
+              取消這一套
+            </button>
+          } @else if (b.cannotCancel) {
+            <p class="muted small">{{ b.cannotCancel }}</p>
+          }
+        </div>
+      }
+      @if (failure(); as f) {
+        @if (f.bundleId === b.id) {
+          <ui-alert>{{ f.text }}</ui-alert>
+        }
+      }
+      <ul>
+        @for (p of b.pieces; track p.specId) {
+          <li [attr.data-piece]="p.specId">
+            <span class="piece">
+              <strong>{{ p.name }}</strong>
+              <span class="muted">{{ p.price }}</span>
+            </span>
+            <span class="who">
+              @if (p.total > 1) {
+                <span data-testid="count">{{ p.taken }} / {{ p.total }}</span>
+              }
+              @for (h of p.holders; track $index) {
+                <span class="holder">
+                  {{ h.name }}
+                  @if (h.fallen) {
+                    <ui-tag tone="neutral">歸主人</ui-tag>
+                  }
+                </span>
+              }
+              @if (p.namesMissing) {
+                <span class="muted">名稱讀不到</span>
+              }
+              @if (!signedIn() && p.total === 1 && p.taken > 0) {
+                <span class="muted">已認領</span>
+              }
+              @if (p.own > 0 && b.claimable) {
+                <span>你認領了{{ p.total > 1 ? ' ' + p.own : '' }}</span>
+              }
+              @if (b.claimable) {
+                @if (p.total > 1 && signedIn()) {
+                  @if (p.own > 0 || p.max > 0) {
+                    <ui-stepper
+                      [label]="p.label + ' 數量'"
+                      [itemName]="p.label"
+                      [value]="busy()?.key === b.id + '|' + p.specId ? busy()!.quantity : p.own"
+                      [min]="p.min"
+                      [max]="p.max"
+                      [disabled]="!!busy()"
+                      (valueChange)="claim(b, p, $event)"
+                    />
+                  }
+                } @else if (p.own > 0 && !p.keptAsOwner) {
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'取消認領' + p.label"
+                    [disabled]="!!busy()"
+                    [submitting]="busy()?.key === b.id + '|' + p.specId"
+                    (click)="claim(b, p, p.own - 1)"
+                  >
+                    取消認領
+                  </button>
+                } @else if (p.own === 0 && p.taken < p.total) {
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'認領' + p.label"
+                    [disabled]="!!busy() || (signedIn() && p.max === 0)"
+                    [submitting]="busy()?.key === b.id + '|' + p.specId"
+                    (click)="claim(b, p, 1)"
+                  >
+                    認領
+                  </button>
+                }
+              }
+              @if (b.claimable && p.limit) {
+                <span class="muted small">{{ p.limit }}</span>
+              }
+              @if (p.keptAsOwner && b.claimable) {
+                <span class="muted small"
+                  >你開的這一套至少要留 1 個。都不要的話，請取消這一套。</span
+                >
+              }
+            </span>
+          </li>
+        }
+      </ul>
+      @if (b.claimable) {
+        <p class="muted small" data-testid="rule">
+          先認領先得。截止時沒人認領的，會歸主人{{
+            b.owner && b.owner !== '名稱讀不到' ? b.owner : ''
+          }}。
+        </p>
+      }
+    </article>
+  } @empty {
+    <p class="muted" data-testid="empty">{{ emptyWords() }}</p>
+  }
+
+  @for (o of openings(); track o.id) {
+    <article class="bundle" data-testid="opening">
+      <header>
+        <h2>新的一套（還沒送出）</h2>
+      </header>
+      <p>{{ o.pieces }}</p>
+      <p class="muted small">送出訂單後才算認領</p>
+      <button uiButton="secondary" size="small" type="button" (click)="removeOpening(o.id)">
+        不開這一套
+      </button>
+    </article>
+  }
+
+  @if (canOpen()) {
+    <button uiButton="secondary" type="button" class="new" (click)="openNew()">
+      開新的一套（我當主人）
+    </button>
+  } @else if (full()) {
+    <p class="muted small" data-testid="full">{{ full() }}</p>
+  }
+</section>

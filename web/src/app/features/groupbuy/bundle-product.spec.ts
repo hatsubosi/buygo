@@ -1,0 +1,806 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  ContactPlatform,
+  ErrorDetailSchema,
+  LifecycleStatus,
+} from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  BundleOpening,
+  BundleSchema,
+  GroupBuySchema,
+  OrderItemStatus,
+  OrderSchema,
+  PickupTiming,
+  PickupType,
+  PricingMode,
+  ProductSchema,
+  type Bundle,
+  type Order,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { AuthService } from '../../core/auth/auth.service';
+import { CART_STASH_KEY, GroupBuyCart } from '../../core/groupbuy/cart';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { ProductPageComponent } from './product-page.component';
+
+const DAY = 24 * 60 * 60 * 1000;
+const LETTERS = 'ABCDEFGHIJKL'.split('');
+const id = (letter: string) => `s${letter}`;
+
+function must<T>(value: T | null | undefined): T {
+  if (value == null) throw new Error('missing');
+  return value;
+}
+
+function groupBuy(
+  o: {
+    status?: LifecycleStatus;
+    notice?: string;
+    pickupTiming?: PickupTiming;
+    pricingMode?: PricingMode;
+  } = {},
+) {
+  const status = o.status ?? LifecycleStatus.OPEN;
+  return create(GroupBuySchema, {
+    id: 'g1',
+    status,
+    effectiveStatus: status,
+    settings: {
+      title: '公仔團',
+      sourceCurrency: 'JPY',
+      exchangeRate: '0.22',
+      noticeText: o.notice ?? '',
+      pickupTiming: o.pickupTiming ?? PickupTiming.AT_ARRIVAL,
+      pricingMode: o.pricingMode,
+      deadline: timestampFromDate(new Date(Date.now() + 15 * DAY)),
+    },
+  });
+}
+
+/** Claimed per letter; letters not named are nobody's. */
+function count(
+  n: number,
+  claimed: Record<string, number>,
+  o: { settled?: boolean; failed?: boolean } = {},
+) {
+  return {
+    id: `b${n}`,
+    number: n,
+    pieces: Object.entries(claimed).map(([letter, c]) => ({ specId: id(letter), claimed: c })),
+    ...o,
+  };
+}
+
+/** 小美 claims A and B, seven others C to I: 9 of 12. */
+const NINE = Object.fromEntries(LETTERS.slice(0, 9).map((l) => [l, 1]));
+
+function box(
+  o: {
+    bundles?: ReturnType<typeof count>[];
+    opening?: BundleOpening;
+    max?: number;
+    quantity?: number;
+    limit?: number;
+    vip?: boolean;
+  } = {},
+) {
+  return create(ProductSchema, {
+    id: 'box',
+    name: '公仔盒',
+    priceOriginal: '12000',
+    priceFinal: 2640n,
+    bundle: {
+      opening: o.opening ?? BundleOpening.MEMBERS,
+      maxBundles: o.max ?? 4,
+      priceTotal: 2640n,
+      bundles: o.bundles ?? [count(1, NINE)],
+    },
+    specs: LETTERS.map((l) => ({
+      id: id(l),
+      name: `${l} 款`,
+      priceFinal: 220n,
+      bundleQuantity: o.quantity ?? 1,
+      perPersonLimit: o.limit,
+    })),
+  });
+}
+
+/** b1 as ListBundles answers it: 小美 owns it and holds A and B, 小華 holds C. */
+function listed(
+  o: { me?: boolean; settled?: boolean; fallen?: string[]; extra?: Record<string, string> } = {},
+): Bundle[] {
+  const xiaomei = { displayName: '小美', me: !!o.me };
+  return [
+    create(BundleSchema, {
+      id: 'b1',
+      productId: 'box',
+      number: 1,
+      owner: xiaomei,
+      pieces: LETTERS.map((l) => ({
+        specId: id(l),
+        total: 1,
+        shares: [
+          ...(['A', 'B'].includes(l) ? [{ person: xiaomei, quantity: 1 }] : []),
+          ...(l === 'C' ? [{ person: { displayName: '小華' }, quantity: 1 }] : []),
+          ...(o.extra?.[l] ? [{ person: { displayName: o.extra[l] }, quantity: 1 }] : []),
+          ...(o.fallen?.includes(l) ? [{ person: xiaomei, quantity: 1, fallback: true }] : []),
+        ],
+      })),
+    }),
+  ];
+}
+
+function item(letter: string, o: { bundle?: string; fallback?: boolean } = {}) {
+  return {
+    id: `i-${letter}-${o.bundle ?? 'b1'}${o.fallback ? '-f' : ''}`,
+    specId: id(letter),
+    bundleId: o.bundle ?? 'b1',
+    bundleNumber: 1,
+    productName: '公仔盒',
+    specName: `${letter} 款`,
+    quantity: 1,
+    unitPrice: 220n,
+    status: OrderItemStatus.UNORDERED,
+    bundleFallback: !!o.fallback,
+  };
+}
+
+function order(o: MessageInitShape<typeof OrderSchema> = {}): Order {
+  return create(OrderSchema, {
+    id: 'o1',
+    groupBuyId: 'g1',
+    contact: { platform: ContactPlatform.LINE, handle: 'xiaoming', note: '晚上' },
+    ...o,
+  } as MessageInitShape<typeof OrderSchema>);
+}
+
+/** Amounts that no arithmetic on the pieces would give: what is shown is the server's. */
+const OWNED = {
+  bundleId: 'b1',
+  productId: 'box',
+  productName: '公仔盒',
+  number: 1,
+  unclaimed: 3,
+  claimedAmount: 441n,
+  fallAmount: 661n,
+  ownerTotal: 1103n,
+};
+
+function refusal(reason: string, o: { specId?: string; bundleId?: string; text?: string } = {}) {
+  return new ConnectError(o.text ?? '伺服器的話', Code.FailedPrecondition, undefined, [
+    {
+      desc: ErrorDetailSchema,
+      value: create(ErrorDetailSchema, {
+        reason,
+        specId: o.specId ?? '',
+        bundleId: o.bundleId ?? '',
+      }),
+    },
+  ]);
+}
+
+interface Options {
+  gb?: ReturnType<typeof groupBuy>;
+  product?: ReturnType<typeof box>;
+  order?: Order;
+  signedIn?: boolean;
+  list?: Bundle[];
+  /** The first read of the names fails. */
+  listFails?: boolean;
+}
+
+async function setup(o: Options = {}) {
+  const server = { product: o.product ?? box(), order: o.order, list: o.list ?? listed() };
+  const groupBuys = {
+    getGroupBuy: vi.fn(async () => ({
+      groupBuy: o.gb ?? groupBuy(),
+      products: [server.product],
+    })),
+    getMyGroupBuyOrder: vi.fn(async () => server.order),
+    listBundles: vi.fn(async () => server.list),
+    saveMyOrder: vi.fn(async () => ({ order: server.order, cancelled: false })),
+    cancelMyBundle: vi.fn(async () => ({ order: undefined, cancelled: true })),
+  };
+  if (o.listFails) {
+    groupBuys.listBundles.mockRejectedValueOnce(new ConnectError('x', Code.Internal));
+  }
+  const signedIn = signal(o.signedIn ?? true);
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: GroupBuyService, useValue: groupBuys },
+      {
+        provide: AuthService,
+        useValue: {
+          whenReady: () => Promise.resolve(),
+          isAuthenticated: signedIn,
+          user: () => (signedIn() ? { id: 'u1' } : null),
+        },
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: { paramMap: of(convertToParamMap({ id: 'g1', productId: 'box' })) },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+  const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+  const fixture = TestBed.createComponent(ProductPageComponent);
+  const settle = async () => {
+    for (let i = 0; i < 2; i++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+    }
+    fixture.detectChanges();
+  };
+  await settle();
+  const el = fixture.nativeElement as HTMLElement;
+  // Each piece of text apart: templates leave no space between elements.
+  const words = (n: Node): string =>
+    n.nodeType === Node.TEXT_NODE ? (n.textContent ?? '') : [...n.childNodes].map(words).join(' ');
+  const text = (e: Element | null | undefined) => (e ? words(e).replace(/\s+/g, ' ').trim() : '');
+  const bundle = (n = 1) => must(el.querySelector(`[data-bundle="b${n}"]`));
+  const piece = (letter: string, n = 1) =>
+    must(bundle(n).querySelector(`[data-piece="${id(letter)}"]`));
+  const button = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.getAttribute('aria-label') === name || b.textContent?.trim() === name,
+    );
+  const click = async (name: string) => {
+    must(button(name)).click();
+    await settle();
+  };
+  const cart = TestBed.inject(GroupBuyCart);
+  return {
+    el,
+    groupBuys,
+    server,
+    navigate,
+    navigateByUrl,
+    settle,
+    text,
+    bundle,
+    piece,
+    button,
+    click,
+    cart,
+    fixture,
+    toast,
+  };
+}
+
+/** The member's own order here: one claim of D in b1. */
+const MINE = () => order({ items: [item('D')] });
+
+afterEach(() => {
+  vi.useRealTimers();
+  sessionStorage.clear();
+  document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+});
+
+describe('a bundle on its product page', () => {
+  it('shows each bundle with its count, owner, pieces and who claimed them', async () => {
+    const t = await setup({ order: MINE() });
+    expect(t.text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe(
+      '· 最多 4 套，已開 1 套',
+    );
+    expect(t.text(t.bundle().querySelector('h2'))).toBe('第 1 套');
+    expect(t.text(t.bundle().querySelector('[data-testid="tally"]'))).toBe('已認領 9 / 12');
+    expect(t.text(t.bundle().querySelector('[data-testid="owner"]'))).toBe('主人 小美');
+    expect(t.text(t.piece('A'))).toBe('A 款 NT$220 小美');
+    expect(t.text(t.piece('C'))).toBe('C 款 NT$220 小華');
+    expect(t.text(t.piece('D'))).toBe('D 款 NT$220 你認領了 取消認領');
+    expect(t.text(t.piece('J'))).toBe('J 款 NT$220 認領');
+    expect(t.text(t.bundle().querySelector('[data-testid="rule"]'))).toBe(
+      '先認領先得。截止時沒人認領的，會歸主人小美。',
+    );
+    expect(t.button('認領第 1 套的 J 款')).toBeDefined();
+    expect(t.groupBuys.listBundles).toHaveBeenCalledWith('g1', 'box');
+  });
+
+  it('gives a guest the counts and no names, and reads none', async () => {
+    const t = await setup({ signedIn: false });
+    expect(t.groupBuys.listBundles).not.toHaveBeenCalled();
+    expect(t.text(t.bundle().querySelector('[data-testid="tally"]'))).toBe('已認領 9 / 12');
+    expect(t.bundle().querySelector('[data-testid="owner"]')).toBeNull();
+    expect(t.el.textContent).not.toContain('小美');
+    expect(t.text(t.piece('A'))).toBe('A 款 NT$220 已認領');
+    expect(t.text(t.bundle().querySelector('[data-testid="rule"]'))).toBe(
+      '先認領先得。截止時沒人認領的，會歸主人。',
+    );
+  });
+
+  it('sends a guest who claims to sign in and back, claiming nothing', async () => {
+    const t = await setup({ signedIn: false });
+    await t.click('認領第 1 套的 J 款');
+    expect(t.navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { redirect: '/g/g1/p/box' },
+    });
+    expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+    expect(t.cart.pendingClaims()).toEqual([]);
+    expect(sessionStorage.getItem(CART_STASH_KEY)).not.toContain('claims');
+  });
+
+  it('says so when the names cannot be read, keeps the counts and reads again', async () => {
+    const t = await setup({ order: MINE(), listFails: true });
+    expect(t.el.textContent).toContain('名稱讀不到');
+    expect(t.text(t.bundle().querySelector('[data-testid="owner"]'))).toBe('主人 名稱讀不到');
+    expect(t.text(t.piece('A'))).toBe('A 款 NT$220 名稱讀不到');
+    expect(t.text(t.bundle().querySelector('[data-testid="tally"]'))).toBe('已認領 9 / 12');
+    t.server.list = listed({ extra: { E: '阿哲' } });
+    await t.click('再試一次');
+    expect(t.el.textContent).not.toContain('名稱讀不到');
+    expect(t.text(t.piece('E'))).toContain('阿哲');
+  });
+
+  it.each([
+    [BundleOpening.MEMBERS, '還沒有人開套，你可以開第一套'],
+    [BundleOpening.MANAGERS, '還沒有人開套，等主辦人開'],
+  ])('says nobody has opened one (opening %s)', async (opening, words) => {
+    const t = await setup({ product: box({ bundles: [], opening }), list: [] });
+    expect(t.text(t.el.querySelector('[data-testid="empty"]'))).toBe(words);
+    expect(t.text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe(
+      '· 最多 4 套，還沒有人開套',
+    );
+    expect(!!t.button('開新的一套（我當主人）')).toBe(opening === BundleOpening.MEMBERS);
+  });
+
+  it('offers no new bundle when the product is full, and says so', async () => {
+    const t = await setup({ product: box({ max: 1 }) });
+    expect(t.button('開新的一套（我當主人）')).toBeUndefined();
+    expect(t.text(t.el.querySelector('[data-testid="full"]'))).toBe('已經開滿 1 套了。');
+  });
+
+  it('counts a failed bundle neither as open nor against the maximum', async () => {
+    const t = await setup({
+      product: box({ max: 1, bundles: [count(1, NINE, { failed: true, settled: true })] }),
+    });
+    expect(t.text(t.bundle().querySelector('[data-testid="state"]'))).toBe('這一套失敗，不收錢');
+    expect(t.bundle().querySelectorAll('button')).toHaveLength(0);
+    expect(t.button('開新的一套（我當主人）')).toBeDefined();
+  });
+
+  it('writes 正在結算 after the deadline, with no buttons, and reads once more in a minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const t = await setup({ gb: groupBuy({ status: LifecycleStatus.CLOSED }), order: MINE() });
+    expect(t.text(t.bundle().querySelector('[data-testid="state"]'))).toBe('正在結算');
+    expect(t.bundle().querySelectorAll('button')).toHaveLength(0);
+    expect(t.button('開新的一套（我當主人）')).toBeUndefined();
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(1);
+    t.server.product = box({ bundles: [count(1, NINE, { settled: true })] });
+    t.server.list = listed({ fallen: ['J', 'K', 'L'] });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await t.settle();
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(2);
+    expect(t.text(t.bundle().querySelector('[data-testid="state"]'))).toBe('已結算');
+    expect(t.text(t.piece('J'))).toBe('J 款 NT$220 小美 歸主人');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the organizer ordered it when settled while the group buy is open', async () => {
+    const t = await setup({ product: box({ bundles: [count(1, NINE, { settled: true })] }) });
+    expect(t.text(t.bundle().querySelector('[data-testid="state"]'))).toBe(
+      '主辦人已經下單，這一套不再收認領',
+    );
+    expect(t.bundle().querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('tells a first-time claimer their name will be seen, and nobody who has claimed', async () => {
+    const t = await setup({ order: order() });
+    expect(t.text(t.el.querySelector('[data-testid="name-note"]'))).toBe(
+      '你的名稱會顯示給登入的人看',
+    );
+    TestBed.resetTestingModule();
+    const u = await setup({ order: MINE() });
+    expect(u.el.querySelector('[data-testid="name-note"]')).toBeNull();
+  });
+
+  it('draws no 照下單時的單價 line for claims at an earlier price', async () => {
+    const t = await setup({ order: order({ items: [{ ...item('D'), unitPrice: 200n }] }) });
+    expect(t.el.textContent).not.toContain('照下單時的單價');
+  });
+});
+
+describe('claiming a piece', () => {
+  it('saves that one line at once with the order’s contact, then shows fresh counts', async () => {
+    const t = await setup({ order: MINE() });
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.order = order({ items: [item('D'), item('J')] });
+      t.server.product = box({ bundles: [count(1, { ...NINE, J: 1 })] });
+      return { order: t.server.order, cancelled: false };
+    });
+    await t.click('認領第 1 套的 J 款');
+    expect(t.groupBuys.saveMyOrder.mock.calls).toEqual([
+      [
+        {
+          groupBuyId: 'g1',
+          items: [{ specId: 'sJ', bundleId: 'b1', quantity: 1 }],
+          contact: { platform: ContactPlatform.LINE, handle: 'xiaoming', note: '晚上' },
+        },
+      ],
+    ]);
+    expect(t.text(t.piece('J'))).toBe('J 款 NT$220 你認領了 取消認領');
+    expect(t.text(t.bundle().querySelector('[data-testid="tally"]'))).toBe('已認領 10 / 12');
+    expect(t.toast.mock.calls).toEqual([['已認領 J 款']]);
+  });
+
+  it('claims in the bundle whose button was pressed', async () => {
+    const t = await setup({
+      product: box({ bundles: [count(1, NINE), count(2, {})] }),
+      order: MINE(),
+    });
+    await t.click('認領第 2 套的 J 款');
+    expect(t.groupBuys.saveMyOrder.mock.calls[0]).toEqual([
+      expect.objectContaining({ items: [{ specId: 'sJ', bundleId: 'b2', quantity: 1 }] }),
+    ]);
+  });
+
+  it('drops a claim by saving a total of 0 for that piece only', async () => {
+    const t = await setup({ order: order({ items: [item('D'), item('E')] }) });
+    await t.click('取消認領第 1 套的 D 款');
+    expect(t.groupBuys.saveMyOrder.mock.calls[0]).toEqual([
+      expect.objectContaining({ items: [{ specId: 'sD', bundleId: 'b1', quantity: 0 }] }),
+    ]);
+  });
+
+  it('steps a piece that comes more than once by its total in that bundle', async () => {
+    const t = await setup({
+      product: box({ quantity: 3, bundles: [count(1, { A: 2 })] }),
+      order: order({ items: [item('A')] }),
+      list: [],
+    });
+    expect(t.text(t.piece('A').querySelector('[data-testid="count"]'))).toBe('2 / 3');
+    await t.click('增加 第 1 套的 A 款');
+    expect(t.groupBuys.saveMyOrder.mock.calls[0]).toEqual([
+      expect.objectContaining({ items: [{ specId: 'sA', bundleId: 'b1', quantity: 2 }] }),
+    ]);
+  });
+
+  it('goes back to the saved number on the stepper after a refusal', async () => {
+    const t = await setup({
+      product: box({ quantity: 3, bundles: [count(1, { A: 1 })] }),
+      order: order({ items: [item('A')] }),
+      list: [],
+    });
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(refusal('NOT_OPEN'));
+    await t.click('增加 第 1 套的 A 款');
+    expect(t.piece('A').querySelector('input')?.value).toBe('1');
+  });
+
+  it('stops at the per-person limit and says so', async () => {
+    const u = await setup({
+      product: box({ limit: 1, bundles: [count(1, NINE), count(2, {})] }),
+      order: order({ items: [item('J')] }),
+    });
+    expect(u.button('認領第 2 套的 J 款')?.disabled).toBe(true);
+    expect(u.text(u.piece('J', 2))).toContain('每人限購 1');
+  });
+
+  it.each([
+    ['QUANTITY_EXCEEDED', { specId: 'sJ', bundleId: 'b1' }, 'J 款剛剛被認領了。'],
+    ['BUNDLE_SETTLED', { bundleId: 'b1' }, '第 1 套已經結算，不能再改。'],
+    ['CONFLICT', {}, '剛剛有人改過，請再看一次。'],
+    ['NOT_OPEN', { text: '團購目前沒有開放下單' }, '團購目前沒有開放下單'],
+    ['PER_PERSON_LIMIT', { specId: 'sJ', text: '每人最多 1 個' }, '每人最多 1 個'],
+    [
+      'BUNDLE_OWNER',
+      { bundleId: 'b1', text: '你開的這一套至少要留 1 個' },
+      '你開的這一套至少要留 1 個',
+    ],
+    ['', { text: '這一套已經失敗' }, '這一套已經失敗'],
+  ])('writes the sentence for %s and reads the bundle again', async (reason, o, words) => {
+    const t = await setup({ order: MINE() });
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.product = box({ bundles: [count(1, { ...NINE, J: 1 })] });
+      t.server.list = listed({ extra: { J: '阿哲' } });
+      throw refusal(reason, o);
+    });
+    await t.click('認領第 1 套的 J 款');
+    expect(t.text(t.bundle().querySelector('[role="alert"]'))).toBe(words);
+    expect(t.text(t.piece('J'))).toBe('J 款 NT$220 阿哲');
+    expect(t.text(t.bundle().querySelector('[data-testid="tally"]'))).toBe('已認領 10 / 12');
+  });
+
+  it.each([
+    ['the member has no order here yet', undefined, groupBuy()],
+    ['there is a notice to agree to', MINE(), groupBuy({ notice: '請先讀' })],
+    ['a pickup has to be chosen', MINE(), groupBuy({ pickupTiming: PickupTiming.AT_ORDER })],
+  ])('waits for the ordering steps when %s', async (_why, mine, gb) => {
+    const t = await setup({ gb, order: mine });
+    await t.click('認領第 1 套的 J 款');
+    expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+    expect(t.cart.pendingClaims()).toEqual([{ specId: 'sJ', bundleId: 'b1', quantity: 1 }]);
+    expect(t.el.textContent).toContain('送出訂單後才算認領');
+    const next = must(
+      [...t.el.querySelectorAll<HTMLButtonElement>('.bar button')].find((b) =>
+        b.textContent?.includes('下一步'),
+      ),
+    );
+    next.click();
+    expect(t.navigateByUrl).toHaveBeenCalled();
+    // Taken back before it is sent.
+    await t.click('取消認領第 1 套的 J 款');
+    expect(t.cart.pendingClaims()).toEqual([]);
+  });
+
+  it('saves at once with a pickup already on the order', async () => {
+    const t = await setup({
+      gb: groupBuy({ pickupTiming: PickupTiming.AT_ORDER }),
+      order: order({ pickup: { type: PickupType.SELF } }),
+    });
+    await t.click('認領第 1 套的 J 款');
+    expect(t.groupBuys.saveMyOrder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the owner’s own bundle', () => {
+  const owned = (o: Record<string, unknown> = {}) =>
+    order({
+      items: [item('A'), item('B')],
+      bundles: [{ ...OWNED, selfOpened: true, ...o }],
+    });
+  const mine = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.bundle().querySelector('[data-testid="owned"]');
+  const lines = (t: Awaited<ReturnType<typeof setup>>) =>
+    [...must(mine(t)).querySelectorAll('p')].map((p) => t.text(p));
+
+  it('shows the three amounts as the server has them', async () => {
+    const t = await setup({ order: owned({ othersClaimed: true }) });
+    expect(lines(t)).toEqual([
+      '你是第 1 套的主人',
+      '截止時沒人認領的會歸你：3 個，NT$661。',
+      '你認領的 NT$441，加上歸你的，照現在的認領，這一套你要付 NT$1,103。',
+      '已經有人認領這一套，你不能退出。要換主人，請聯絡主辦人。',
+    ]);
+    expect(t.button('取消這一套')).toBeUndefined();
+  });
+
+  it('says what will fall while settling, and what fell once settled', async () => {
+    const t = await setup({ gb: groupBuy({ status: LifecycleStatus.CLOSED }), order: owned() });
+    expect(lines(t)[1]).toBe('正在結算，會歸你 3 個，NT$661');
+    TestBed.resetTestingModule();
+    const u = await setup({
+      gb: groupBuy({ status: LifecycleStatus.CLOSED }),
+      product: box({ bundles: [count(1, NINE, { settled: true })] }),
+      order: order({
+        items: [item('A'), item('J', { fallback: true }), item('K', { fallback: true })],
+        bundles: [{ ...OWNED, unclaimed: 0, settled: true }],
+      }),
+    });
+    expect(lines(u).slice(1)).toEqual([
+      '沒人認領、歸你的：2 個，NT$661。',
+      '你認領的 NT$441，加上歸你的，這一套你要付 NT$1,103。',
+    ]);
+  });
+
+  it('has no owner block for anyone else', async () => {
+    const t = await setup({ order: MINE() });
+    expect(mine(t)).toBeNull();
+    expect(t.button('取消這一套')).toBeUndefined();
+  });
+
+  it('keeps the last claim of a self-opened bundle', async () => {
+    const t = await setup({
+      order: order({ items: [item('A')], bundles: [{ ...OWNED, selfOpened: true }] }),
+    });
+    expect(t.button('取消認領第 1 套的 A 款')).toBeUndefined();
+    expect(t.text(t.piece('A'))).toContain('你開的這一套至少要留 1 個。都不要的話，請取消這一套。');
+  });
+
+  it('lets an appointed owner drop their last claim', async () => {
+    const t = await setup({ order: order({ items: [item('A')], bundles: [OWNED] }) });
+    expect(t.button('取消認領第 1 套的 A 款')).toBeDefined();
+  });
+
+  it('cancels only after saying what goes with it', async () => {
+    const t = await setup({ order: owned({ canCancel: true }) });
+    await t.click('取消這一套');
+    const dialog = must(document.querySelector('ui-dialog-frame'));
+    expect(t.text(dialog.querySelector('h3'))).toBe('取消第 1 套？');
+    expect(t.text(dialog.querySelector('p'))).toBe(
+      '你認領的 2 個也會一起取消。你的訂單沒有其他商品，會一起取消。',
+    );
+    expect(t.groupBuys.cancelMyBundle).not.toHaveBeenCalled();
+    t.groupBuys.cancelMyBundle.mockImplementationOnce(async () => {
+      t.server.order = undefined;
+      t.server.product = box({ bundles: [] });
+      return { order: undefined, cancelled: true };
+    });
+    must(
+      [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === '取消這一套'),
+    ).click();
+    await t.settle();
+    await new Promise((r) => setTimeout(r, 200));
+    await t.settle();
+    expect(t.groupBuys.cancelMyBundle.mock.calls).toEqual([['b1']]);
+    expect(t.el.querySelector('[data-bundle="b1"]')).toBeNull();
+  });
+
+  it('does not say the order goes when something else stays on it', async () => {
+    const t = await setup({
+      order: order({
+        items: [item('A'), item('D', { bundle: 'b2' })],
+        bundles: [{ ...OWNED, canCancel: true }],
+      }),
+    });
+    await t.click('取消這一套');
+    expect(t.text(document.querySelector('ui-dialog-frame p'))).toBe('你認領的 1 個也會一起取消。');
+  });
+
+  it('keeps the dialog with the reason when the cancel is refused', async () => {
+    const t = await setup({ order: owned({ canCancel: true }) });
+    t.groupBuys.cancelMyBundle.mockRejectedValueOnce(
+      refusal('BUNDLE_OWNER', { text: '這一套已經有別人認領，不能取消，請聯絡主辦人' }),
+    );
+    await t.click('取消這一套');
+    must(
+      [...document.querySelectorAll<HTMLButtonElement>('ui-dialog-frame button')].find(
+        (b) => b.textContent?.trim() === '取消這一套',
+      ),
+    ).click();
+    await t.settle();
+    expect(t.text(document.querySelector('ui-dialog-frame [role="alert"]'))).toBe(
+      '這一套已經有別人認領，不能取消，請聯絡主辦人',
+    );
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('opening a new bundle', () => {
+  const dialog = () => must(document.querySelector('ui-dialog-frame'));
+  const confirm = () =>
+    must(
+      [...dialog().querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === '開這一套，我當主人',
+      ),
+    );
+
+  async function choose(o: Options = {}) {
+    const t = await setup({ order: order(), ...o });
+    await t.click('開新的一套（我當主人）');
+    await t.click('增加 A 款');
+    await t.click('增加 B 款');
+    return t;
+  }
+
+  it('says what the owner takes on, with estimates, before anything is sent', async () => {
+    const t = await setup({ order: order() });
+    await t.click('開新的一套（我當主人）');
+    expect(confirm().disabled).toBe(true);
+    await t.click('增加 A 款');
+    await t.click('增加 B 款');
+    const paragraphs = [...dialog().querySelectorAll('.ui-dialog__body p')].map((p) => t.text(p));
+    expect(t.text(dialog().querySelector('h3'))).toBe('開新的一套');
+    expect(paragraphs).toEqual([
+      '你當主人。截止時沒有人認領的子項目會歸你，也由你付這部分的錢。',
+      '你認領 2 個，約 NT$440（估計）。如果都沒有人認領，照現在的價格你最多要付 NT$2,640（估計）。',
+      '主辦人也可能在截止前先下單，那時沒有人認領的就會歸你。',
+      '你的名稱會顯示給登入的人看',
+    ]);
+    expect(t.button('先不要')).toBeDefined();
+    expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+  });
+
+  it('sends the new bundle with its claims and no other item', async () => {
+    const t = await choose();
+    confirm().click();
+    await t.settle();
+    expect(t.groupBuys.saveMyOrder.mock.calls).toEqual([
+      [
+        {
+          groupBuyId: 'g1',
+          items: [],
+          openBundles: [
+            {
+              id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]/),
+              productId: 'box',
+              pieces: [
+                { specId: 'sA', quantity: 1 },
+                { specId: 'sB', quantity: 1 },
+              ],
+            },
+          ],
+          contact: { platform: ContactPlatform.LINE, handle: 'xiaoming', note: '晚上' },
+        },
+      ],
+    ]);
+  });
+
+  const sentIds = (t: Awaited<ReturnType<typeof setup>>) =>
+    (t.groupBuys.saveMyOrder.mock.calls as unknown as [{ openBundles: { id: string }[] }][]).map(
+      ([r]) => r.openBundles[0].id,
+    );
+
+  it('tries again with the same ID after a lost answer, also from a new dialog', async () => {
+    const t = await choose();
+    t.groupBuys.saveMyOrder.mockRejectedValue(new ConnectError('x', Code.Unavailable));
+    confirm().click();
+    await t.settle();
+    confirm().click();
+    await t.settle();
+    await t.click('先不要');
+    await new Promise((r) => setTimeout(r, 200));
+    await t.settle();
+    await t.click('開新的一套（我當主人）');
+    await t.click('增加 A 款');
+    confirm().click();
+    await t.settle();
+    const ids = sentIds(t);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  it('takes another ID once the bundle with the first one is there', async () => {
+    const t = await choose();
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.product = box({
+        bundles: [count(1, NINE), { ...count(2, {}), id: sentIds(t)[0] }],
+      });
+      throw new ConnectError('x', Code.Unavailable);
+    });
+    confirm().click();
+    await t.settle();
+    await t.click('先不要');
+    await new Promise((r) => setTimeout(r, 200));
+    await t.settle();
+    await t.click('開新的一套（我當主人）');
+    await t.click('增加 A 款');
+    confirm().click();
+    await t.settle();
+    const ids = sentIds(t);
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
+  it('writes the sentence for a full product in the dialog, with fresh counts behind', async () => {
+    const t = await choose({ product: box({ max: 2 }) });
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(refusal('BUNDLE_LIMIT'));
+    confirm().click();
+    await t.settle();
+    expect(t.text(dialog().querySelector('[role="alert"]'))).toBe('已經開滿 2 套了。');
+  });
+
+  it('waits for the ordering steps without an order, and can be taken back', async () => {
+    const t = await choose({ order: undefined });
+    confirm().click();
+    await t.settle();
+    await new Promise((r) => setTimeout(r, 200));
+    await t.settle();
+    expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+    expect(t.cart.openings()).toEqual([
+      expect.objectContaining({
+        productId: 'box',
+        pieces: [
+          { specId: 'sA', quantity: 1 },
+          { specId: 'sB', quantity: 1 },
+        ],
+      }),
+    ]);
+    const waiting = must(t.el.querySelector('[data-testid="opening"]'));
+    expect(t.text(waiting)).toContain('A 款 ×1、B 款 ×1');
+    expect(t.text(waiting)).toContain('送出訂單後才算認領');
+    expect(t.button('開新的一套（我當主人）')).toBeUndefined();
+    await t.click('不開這一套');
+    expect(t.cart.openings()).toEqual([]);
+  });
+
+  it('sends a guest to sign in', async () => {
+    const t = await setup({ signedIn: false });
+    await t.click('開新的一套（我當主人）');
+    expect(t.navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { redirect: '/g/g1/p/box' },
+    });
+    expect(document.querySelector('ui-dialog-frame')).toBeNull();
+  });
+});

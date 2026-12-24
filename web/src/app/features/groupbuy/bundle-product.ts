@@ -1,0 +1,482 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { Router } from '@angular/router';
+
+import {
+  BundleOpening,
+  type Bundle,
+  type BundleCount,
+  type GroupBuy,
+  type OwnedBundle,
+  type Product,
+  type ProductSpec,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { AuthService } from '../../core/auth/auth.service';
+import { GroupBuyCart, claimedQuantity, memberPrice } from '../../core/groupbuy/cart';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { formatTwd } from '../../core/groupbuy/money-format';
+import { contactInit } from '../../core/groupbuy/order-draft';
+import { bundleErrorMessage, type BundleNames } from '../../core/groupbuy/order-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
+import { UiButton } from '../../shared/ui/button/button';
+import { UiDialog } from '../../shared/ui/dialog/dialog.service';
+import { UiStepper } from '../../shared/ui/stepper/stepper';
+import { UiTag } from '../../shared/ui/tag/tag';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
+import {
+  BUNDLE_TICK_MS,
+  SETTLE_REREAD_MS,
+  bundleStateText,
+  cannotCancelText,
+  needsCheckout,
+} from './bundle';
+import { confirmCancelBundle, type CancelledBundle } from './cancel-bundle-dialog';
+import { OpenBundleDialog, type OpenBundleData } from './open-bundle-dialog';
+import { isOpen, openBundleCount, vipLead } from './shop';
+import { GroupBuyShop } from './shop.store';
+
+/** One holder of a piece as the row writes it. */
+interface Holder {
+  name: string;
+  /** It fell to them as the owner. */
+  fallen: boolean;
+}
+
+interface PieceRow {
+  specId: string;
+  name: string;
+  price: string;
+  total: number;
+  taken: number;
+  /** What the member has claimed of it here, a waiting claim included. */
+  own: number;
+  /** The member's claim of it waits for the ordering steps. */
+  waiting: boolean;
+  /** What a stepper or a button may take it to. */
+  min: number;
+  max: number;
+  holders: Holder[];
+  /** Names could not be read for pieces others hold. */
+  namesMissing: boolean;
+  /** 每人限購 N, once it stops the member. */
+  limit: string;
+  /** The self-opened bundle's last claim stays (BD-20). */
+  keptAsOwner: boolean;
+  /** 第 1 套的 A 款 */
+  label: string;
+}
+
+interface BundleRow {
+  id: string;
+  number: number;
+  /** 已認領 9 / 12, while claims are taken. */
+  tally: string;
+  /** 小美, 名稱讀不到, or empty for a guest. */
+  owner: string;
+  state: string;
+  claimable: boolean;
+  pieces: PieceRow[];
+  owned?: OwnedBundle;
+  /** The owner's lines: unclaimed pieces and the three server amounts. */
+  ownerLines: string[];
+  cannotCancel: string;
+}
+
+/**
+ * The page of a bundle product under its name: every opened bundle with its
+ * pieces, claiming and dropping claims on a named bundle, opening a new one,
+ * and the owner's own view of theirs. Counts are public (GetGroupBuy); names
+ * are read only for a signed-in reader (ListBundles).
+ */
+@Component({
+  selector: 'app-bundle-product',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [UiAlert, UiButton, UiStepper, UiTag],
+  templateUrl: './bundle-product.html',
+  styleUrl: './bundle-product.css',
+})
+export class BundleProductComponent {
+  private readonly auth = inject(AuthService);
+  private readonly groupBuys = inject(GroupBuyService);
+  private readonly dialogs = inject(UiDialog);
+  private readonly toast = inject(UiToastService);
+  private readonly router = inject(Router);
+  private readonly shop = inject(GroupBuyShop);
+  private readonly cart = inject(GroupBuyCart);
+
+  readonly groupBuy = input.required<GroupBuy>();
+  readonly product = input.required<Product>();
+
+  private readonly now = signal(new Date());
+  protected readonly signedIn = computed(() => this.auth.isAuthenticated());
+  protected readonly open = computed(() => isOpen(this.groupBuy(), this.now()));
+  private readonly productId = computed(() => this.product().id);
+
+  /** ListBundles; null until read (and always for a guest). */
+  private readonly list = signal<readonly Bundle[] | null>(null);
+  protected readonly listFailed = signal(false);
+  private listGeneration = 0;
+
+  /** The piece being saved, and the quantity its stepper shows meanwhile. */
+  protected readonly busy = signal<{ key: string; quantity: number } | null>(null);
+  protected readonly failure = signal<{ bundleId: string; text: string } | null>(null);
+  private settleTimer: ReturnType<typeof setTimeout> | undefined;
+  private rereadAfterDeadline = false;
+
+  private readonly order = computed(() => this.shop.order());
+  /** A claim goes through the ordering steps instead of being saved at once. */
+  private readonly checkout = computed(() => needsCheckout(this.groupBuy(), this.order()));
+  protected readonly openings = computed(() =>
+    this.cart
+      .openings()
+      .filter((o) => o.productId === this.productId())
+      .map((o) => ({
+        id: o.id,
+        pieces: o.pieces.map((p) => `${this.specName(p.specId)} ×${p.quantity}`).join('、'),
+      })),
+  );
+  /** Something of this product waits for the ordering steps. */
+  protected readonly waiting = computed(
+    () =>
+      this.openings().length > 0 ||
+      this.cart.pendingClaims().some((c) => this.product().specs.some((s) => s.id === c.specId)),
+  );
+
+  /** Nothing claimed and nothing owned here yet: the name has not been shown to anyone. */
+  private readonly firstTime = computed(() => {
+    const order = this.order();
+    return !order?.items.some((i) => i.bundleId) && !order?.bundles.length;
+  });
+  protected readonly bundles = computed(() => this.product().bundle?.bundles ?? []);
+  protected readonly rows = computed(() => this.bundles().map((b) => this.row(b)));
+  protected readonly canOpen = computed(() => {
+    const bundle = this.product().bundle;
+    return (
+      this.open() &&
+      bundle?.opening === BundleOpening.MEMBERS &&
+      openBundleCount(this.product()) < bundle.maxBundles &&
+      this.openings().length === 0
+    );
+  });
+  /** A member who could open one finds the product full. */
+  protected readonly full = computed(() => {
+    const bundle = this.product().bundle;
+    return this.open() &&
+      bundle?.opening === BundleOpening.MEMBERS &&
+      openBundleCount(this.product()) >= bundle.maxBundles
+      ? `已經開滿 ${bundle.maxBundles} 套了。`
+      : '';
+  });
+  protected readonly emptyWords = computed(() => {
+    if (!this.open()) return '還沒有人開套';
+    const members = this.product().bundle?.opening === BundleOpening.MEMBERS;
+    return `還沒有人開套，${members ? '你可以開第一套' : '等主辦人開'}`;
+  });
+  protected readonly showNameNote = computed(
+    () =>
+      this.signedIn() &&
+      this.open() &&
+      this.firstTime() &&
+      (this.canOpen() || this.rows().some((r) => r.claimable)),
+  );
+
+  constructor() {
+    effect(() => {
+      this.productId();
+      if (this.signedIn()) untracked(() => void this.readList());
+    });
+    // Between the deadline and the settlement: look once more in a minute.
+    effect(() => {
+      const unsettled = !this.open() && this.bundles().some((b) => !b.settled && !b.failed);
+      if (!unsettled || this.rereadAfterDeadline) return;
+      this.rereadAfterDeadline = true;
+      this.settleTimer = setTimeout(() => void this.reread(), SETTLE_REREAD_MS);
+    });
+    // The list brings a bundle opened with the kept ID: the next one needs another.
+    effect(() => {
+      for (const b of this.bundles()) this.cart.forgetOpeningId(this.productId(), b.id);
+    });
+    const clock = setInterval(() => this.now.set(new Date()), BUNDLE_TICK_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      clearTimeout(this.settleTimer);
+    });
+  }
+
+  private async readList(): Promise<void> {
+    const generation = ++this.listGeneration;
+    try {
+      const list = await this.groupBuys.listBundles(this.groupBuy().id, this.productId());
+      if (generation !== this.listGeneration) return;
+      this.list.set(list);
+      this.listFailed.set(false);
+    } catch {
+      if (generation === this.listGeneration) this.listFailed.set(true);
+    }
+  }
+
+  /** The counts, the member's order and the names, as they are now. */
+  protected async reread(): Promise<void> {
+    await Promise.all([
+      this.shop.load(this.groupBuy().id),
+      this.signedIn() ? this.readList() : undefined,
+    ]);
+  }
+
+  protected retryNames(): void {
+    this.listFailed.set(false);
+    void this.readList();
+  }
+
+  private specName(specId: string): string {
+    return this.product().specs.find((s) => s.id === specId)?.name ?? '';
+  }
+
+  private names(): BundleNames {
+    return {
+      piece: (id) => this.specName(id),
+      number: (id) => this.bundles().find((b) => b.id === id)?.number,
+      max: this.product().bundle?.maxBundles,
+    };
+  }
+
+  private row(count: BundleCount): BundleRow {
+    const listed = this.list()?.find((b) => b.id === count.id);
+    const open = this.open();
+    const claimable = open && !count.settled && !count.failed;
+    const owned = this.order()?.bundles.find((b) => b.bundleId === count.id);
+    const specs = this.product().specs;
+    const pieces = specs.map((spec) => this.piece(count, spec, listed, owned, claimable));
+    const taken = pieces.reduce((n, p) => n + p.taken, 0);
+    const total = pieces.reduce((n, p) => n + p.total, 0);
+    let owner = '';
+    if (this.signedIn()) {
+      owner = listed?.owner?.displayName ?? (this.listFailed() ? '名稱讀不到' : '');
+    }
+    return {
+      id: count.id,
+      number: count.number,
+      tally: count.settled || count.failed ? '' : `已認領 ${taken} / ${total}`,
+      owner,
+      state: bundleStateText(count, open),
+      claimable,
+      pieces,
+      owned,
+      ownerLines: owned ? this.ownerLines(owned, open) : [],
+      cannotCancel: owned ? cannotCancelText(owned, open) : '',
+    };
+  }
+
+  private piece(
+    count: BundleCount,
+    spec: ProductSpec,
+    listed: Bundle | undefined,
+    owned: OwnedBundle | undefined,
+    claimable: boolean,
+  ): PieceRow {
+    const total = spec.bundleQuantity ?? 0;
+    const onServer = count.pieces.find((p) => p.specId === spec.id)?.claimed ?? 0;
+    const held = claimedQuantity(this.order(), spec.id, count.id);
+    const own = claimable ? this.cart.claimed(spec.id, count.id) : held;
+    const taken = onServer + own - held;
+    const vip = this.cart.vip();
+    const shares = listed?.pieces.find((p) => p.specId === spec.id)?.shares ?? [];
+    // While claims are taken the member's own is said by 你認領了, not by name.
+    const holders = shares
+      .filter((s) => !claimable || !s.person?.me || s.fallback)
+      .map((s) => ({
+        name: `${s.person?.displayName ?? ''}${s.quantity > 1 ? ` ×${s.quantity}` : ''}`,
+        fallen: s.fallback,
+      }));
+    const limit = spec.perPersonLimit;
+    const spare =
+      limit === undefined ? total : Math.max(limit - this.cart.claimedOfSpec(spec.id), 0);
+    const max = own + Math.max(Math.min(total - taken, spare), 0);
+    const ownHere = this.product().specs.reduce(
+      (n, s) => n + (claimable ? this.cart.claimed(s.id, count.id) : 0),
+      0,
+    );
+    const lastAsOwner = !!owned?.selfOpened && own > 0 && ownHere === own;
+    return {
+      specId: spec.id,
+      name: spec.name,
+      price: `${vipLead(spec, vip)}${formatTwd(memberPrice(spec, vip))}`,
+      total,
+      taken,
+      own,
+      waiting: own !== held,
+      min: lastAsOwner ? 1 : 0,
+      max,
+      holders,
+      namesMissing: this.signedIn() && this.listFailed() && onServer - held > 0,
+      limit: spare === 0 && taken < total ? `每人限購 ${limit}` : '',
+      keptAsOwner: lastAsOwner && (total === 1 || own === 1),
+      label: `第 ${count.number} 套的 ${spec.name}`,
+    };
+  }
+
+  private ownerLines(owned: OwnedBundle, open: boolean): string[] {
+    const fall = formatTwd(owned.fallAmount);
+    const claimed = formatTwd(owned.claimedAmount);
+    const total = formatTwd(owned.ownerTotal);
+    let first: string;
+    if (owned.settled) {
+      const fallen = (this.order()?.items ?? [])
+        .filter((i) => i.bundleId === owned.bundleId && i.bundleFallback)
+        .reduce((n, i) => n + i.quantity, 0);
+      first = `沒人認領、歸你的：${fallen} 個，${fall}。`;
+    } else if (open) {
+      first = `截止時沒人認領的會歸你：${owned.unclaimed} 個，${fall}。`;
+    } else {
+      first = `正在結算，會歸你 ${owned.unclaimed} 個，${fall}`;
+    }
+    const basis = owned.settled ? '' : '照現在的認領，';
+    return [first, `你認領的 ${claimed}，加上歸你的，${basis}這一套你要付 ${total}。`];
+  }
+
+  private login(): void {
+    this.cart.stash('');
+    const redirect = `/g/${this.groupBuy().id}/p/${this.productId()}`;
+    void this.router.navigate(['/login'], { queryParams: { redirect } });
+  }
+
+  /**
+   * Takes the member's claim of a piece in a bundle to `quantity`: saved at
+   * once, that one line only, or kept for the ordering steps.
+   */
+  protected async claim(bundle: BundleRow, piece: PieceRow, quantity: number): Promise<void> {
+    if (!this.signedIn()) {
+      this.login();
+      return;
+    }
+    const order = this.order();
+    if (quantity === piece.own || this.busy()) return;
+    this.failure.set(null);
+    if (!order || this.checkout()) {
+      this.cart.setClaim(piece.specId, bundle.id, quantity);
+      return;
+    }
+    this.busy.set({ key: `${bundle.id}|${piece.specId}`, quantity });
+    try {
+      const res = await this.groupBuys.saveMyOrder({
+        groupBuyId: this.groupBuy().id,
+        items: [{ specId: piece.specId, bundleId: bundle.id, quantity }],
+        contact: this.contact(),
+      });
+      this.saved(res.order);
+      this.toast.show(`${quantity > piece.own ? '已認領' : '已取消認領'} ${piece.name}`);
+    } catch (err) {
+      this.failure.set({ bundleId: bundle.id, text: bundleErrorMessage(err, this.names()) });
+    }
+    // Also after a refusal or a lost answer: what is shown has to be the server's.
+    await this.reread();
+    this.busy.set(null);
+  }
+
+  private contact() {
+    const c = this.order()?.contact;
+    return contactInit({
+      platform: c?.platform ?? 0,
+      handle: c?.handle ?? '',
+      note: c?.note ?? '',
+    });
+  }
+
+  private saved(order: Parameters<GroupBuyShop['setOrder']>[0]): void {
+    this.shop.setOrder(order);
+    this.cart.updateOrder(order, this.open());
+  }
+
+  protected openNew(): void {
+    if (!this.signedIn()) {
+      this.login();
+      return;
+    }
+    if (this.dialogs.isOpen) return;
+    const product = this.product();
+    const vip = this.cart.vip();
+    // The same ID for every try from here, so a lost answer opens nothing twice (BD-10).
+    const id = this.cart.openingId(product.id);
+    const checkout = this.checkout();
+    let opened = false;
+    const data: OpenBundleData = {
+      pieces: product.specs.map((s) => ({
+        specId: s.id,
+        name: s.name,
+        price: memberPrice(s, vip),
+        max: Math.min(
+          s.bundleQuantity ?? 0,
+          s.perPersonLimit === undefined
+            ? Number.MAX_SAFE_INTEGER
+            : Math.max(s.perPersonLimit - this.cart.claimedOfSpec(s.id), 0),
+        ),
+      })),
+      bundlePrice: memberPrice(
+        {
+          priceFinal: product.bundle?.priceTotal ?? 0n,
+          vipPriceFinal: product.bundle?.vipPriceTotal,
+        },
+        vip,
+      ),
+      firstTime: this.firstTime(),
+      run: async (pieces) => {
+        const opening = { id, productId: product.id, pieces };
+        if (checkout) {
+          this.cart.addOpening(opening);
+          this.cart.forgetOpeningId(product.id, id);
+          return;
+        }
+        try {
+          const res = await this.groupBuys.saveMyOrder({
+            groupBuyId: this.groupBuy().id,
+            items: [],
+            openBundles: [opening],
+            contact: this.contact(),
+          });
+          this.saved(res.order);
+          this.cart.forgetOpeningId(product.id, id);
+          opened = true;
+        } catch (err) {
+          throw new Error(bundleErrorMessage(err, this.names()), { cause: err });
+        }
+      },
+    };
+    this.failure.set(null);
+    this.dialogs.open(OpenBundleDialog, { data, size: 'form' }).closed.subscribe(() => {
+      if (opened) this.toast.show('已開新的一套');
+      void this.reread();
+    });
+  }
+
+  protected removeOpening(id: string): void {
+    this.cart.removeOpening(id);
+  }
+
+  protected cancel(owned: OwnedBundle): void {
+    const order = this.order();
+    if (!order || this.dialogs.isOpen) return;
+    let result: CancelledBundle | undefined;
+    confirmCancelBundle(
+      this.dialogs,
+      this.groupBuys,
+      order,
+      owned,
+      (r) => (result = r),
+      () => void this.reread(),
+    ).subscribe(() => {
+      if (!result) return;
+      this.saved(result.order);
+      this.toast.show(result.cancelled ? '已取消這一套與訂單' : '已取消這一套');
+      void this.reread();
+    });
+  }
+}

@@ -12,12 +12,15 @@ import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { PriceLabelComponent } from './price-label';
+import { BundleProductComponent } from './bundle-product';
 import { ProductImageComponent } from './product-image';
 import {
   bundlePrice,
   externalLink,
   isOpen,
   isPlainProduct,
+  nextStepLabel,
+  nextStepPath,
   openBundleCount,
   priceParts,
   productCount,
@@ -34,7 +37,7 @@ import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
  * /g/:id/p/:productId, the product detail: big picture,
  * description, source link and every spec with a stepper, on the same
  * selection as the list, so going back shows the same quantities. A bundle
- * product has no steppers: what one costs and how many are open.
+ * product has its opened bundles instead (app-bundle-product).
  */
 @Component({
   selector: 'app-product-page',
@@ -49,6 +52,7 @@ import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
     UiLoadError,
     UiNotFound,
     UiTag,
+    BundleProductComponent,
     PriceLabelComponent,
     ProductImageComponent,
     SpecChoiceComponent,
@@ -90,7 +94,17 @@ export class ProductPageComponent {
   /** 最多 4 套，已開 2 套 of a bundle product; empty for an ordinary one. */
   protected readonly bundleNote = computed(() => {
     const p = this.product();
-    return p?.bundle ? `最多 ${p.bundle.maxBundles} 套，已開 ${openBundleCount(p)} 套` : '';
+    if (!p?.bundle) return '';
+    const n = openBundleCount(p);
+    return `最多 ${p.bundle.maxBundles} 套，${n > 0 ? `已開 ${n} 套` : '還沒有人開套'}`;
+  });
+  /** The ordering steps, while a claim or an opening waits for them. */
+  protected readonly next = computed(() => {
+    const gb = this.shop.groupBuy();
+    if (!gb || this.closed()) return null;
+    if (this.cart.pendingClaims().length + this.cart.openings().length === 0) return null;
+    const order = this.shop.order();
+    return { label: nextStepLabel(gb, order), path: nextStepPath(gb, order) };
   });
   protected readonly source = computed(() => externalLink(this.product()?.sourceUrl ?? ''));
   /** Said under the name only once nobody can order: 已截止 無法再下單. */
@@ -131,13 +145,15 @@ export class ProductPageComponent {
   });
   /** 共 4 件 NT$1,240 */
   protected readonly totalLine = computed(() => {
-    const goods = estimatedGoods(
-      this.picked(),
-      this.shop.products(),
-      this.cart.vip(),
-      this.cart.order(),
-      this.shop.proposedProducts(),
-    );
+    const goods = this.closed()
+      ? estimatedGoods(
+          this.picked(),
+          this.shop.products(),
+          this.cart.vip(),
+          this.cart.order(),
+          this.shop.proposedProducts(),
+        )
+      : this.cart.estimate();
     // As the shop page's bar: the saved proxy fee, or a word that it is left out.
     const fee = this.cart.savedProxyFee();
     // An unchanged order's total is the server's, not an estimate.
@@ -168,5 +184,9 @@ export class ProductPageComponent {
 
   protected back(): void {
     void this.router.navigate(['/g', this.id()]);
+  }
+
+  protected go(path: string): void {
+    void this.router.navigateByUrl(path);
   }
 }

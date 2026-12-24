@@ -1219,7 +1219,9 @@ describe('a bundle product', () => {
     expect(card?.querySelector('ui-stepper, app-spec-choice')).toBeNull();
     expect(text(card?.querySelector('ui-tag'))).toBe('套組');
     expect(text(card?.querySelector('.price'))).toBe('一套 NT$2,640 · ¥12,000');
-    expect(text(card?.querySelector('[data-testid="opened"]'))).toBe('已開 2 套');
+    expect(text(card?.querySelector('[data-testid="opened"]'))).toBe(
+      '已開 2 套，還有 24 個可以認領',
+    );
   });
 
   it('says nobody has opened one yet', async () => {

@@ -8,6 +8,7 @@ import { ProductImageComponent } from './product-image';
 import { PriceLabelComponent } from './price-label';
 import {
   bundlePrice,
+  claimablePieces,
   heldNote,
   isPlainProduct,
   openBundleCount,
@@ -26,8 +27,8 @@ import { StockNoteComponent } from './stock-note';
  * (已訂 N once the group buy is not open: then it is what the member ordered).
  * The name and the picture open the product's page; 詳情 is there as well
  * where there is room for it (from 900px). A bundle product has no stepper:
- * its pieces are claimed in a named bundle, so the row says what one costs
- * and how many are open.
+ * its pieces are claimed in a named bundle, so the row says what one costs,
+ * how many are open and how many pieces are still to be had.
  */
 @Component({
   selector: 'app-product-card',
@@ -124,7 +125,9 @@ export class ProductCardComponent {
   );
   protected readonly opened = computed(() => {
     const n = openBundleCount(this.product());
-    return n > 0 ? `已開 ${n} 套` : '還沒有人開套';
+    if (n === 0) return '還沒有人開套';
+    const left = this.closed() ? 0 : claimablePieces(this.product());
+    return left > 0 ? `已開 ${n} 套，還有 ${left} 個可以認領` : `已開 ${n} 套`;
   });
   /**
    * Held pieces at another price, a line for each spec that has some, with
