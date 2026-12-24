@@ -5,7 +5,7 @@ import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
-import type { SummaryLine } from './shop';
+import { lineAmount, type SummaryLine } from './shop';
 
 /**
  * What is chosen and the way on (frontend.md 團購頁的規則): a sheet in the
@@ -19,7 +19,7 @@ import type { SummaryLine } from './shop';
   template: `
     <ui-summary class="side" role="region" aria-label="你選的商品" [heading]="heading()">
       @for (line of lines(); track line.specId + (line.bundleId ?? '')) {
-        <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="digits(line.amount)" />
+        <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="amountOf(line)" />
       }
       <ui-summary-line sum label="商品小計（估計）" [value]="subtotal()" />
       @if (proxyFee()) {
@@ -30,6 +30,9 @@ import type { SummaryLine } from './shop';
       }
       @if (proxyFeeApart()) {
         <span uiSummaryFoot class="hint">{{ apart }}</span>
+      }
+      @if (!closed() && withClaims()) {
+        <span uiSummaryFoot class="hint">套組的認領到商品頁改</span>
       }
       @if (!closed()) {
         <span uiSummaryFoot class="hint">運費在下一步選取貨方式後加上。</span>
@@ -76,7 +79,11 @@ export class CartSummaryComponent {
   readonly proxyFeeApart = input(false);
   /** The group buy no longer takes changes: no word about the next step. */
   readonly closed = input(false);
+  /** Whole-order pricing: a bundle claim is written without an amount. */
+  readonly wholeOrder = input(false);
   readonly action = output<void>();
+
+  protected readonly withClaims = computed(() => this.lines().some((l) => !!l.bundleId));
 
   /** 你選了 3 件 while choosing; once nothing can change it is what was ordered. */
   protected readonly heading = computed(() =>
@@ -91,6 +98,10 @@ export class CartSummaryComponent {
     if (this.proxyFeeApart()) return '估計，未含運費與代購費';
     return this.closed() ? '估計' : '估計，未含運費';
   });
+
+  protected amountOf(line: SummaryLine): string {
+    return lineAmount(line, this.wholeOrder());
+  }
 
   protected digits(amount: bigint): string {
     return groupDigits(amount.toString());

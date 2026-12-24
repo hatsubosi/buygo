@@ -214,6 +214,13 @@ describe('order view', () => {
     expect(orderedItems(order).map(canFail)).toEqual([true, true, false, false]);
   });
 
+  it('locks only the ordinary pieces of a spec that bundles hold too', () => {
+    const order = create(OrderSchema, {
+      items: [item('a', 'm', 2, S.ORDERED), { ...item('b', 'm', 5, S.ORDERED), bundleId: 'b1' }],
+    });
+    expect(Object.fromEntries(lockedBySpec(order))).toEqual({ m: 2 });
+  });
+
   it('sends only changed specs, as locked + unordered totals', () => {
     const order = create(OrderSchema, { items: ITEMS });
     // m: 1 → 4 unordered (3 locked); c unchanged; x newly added; l untouched.

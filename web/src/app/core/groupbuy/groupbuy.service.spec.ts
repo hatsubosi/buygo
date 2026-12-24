@@ -553,3 +553,68 @@ describe('GroupBuyService VIP list', () => {
     ]);
   });
 });
+
+describe('GroupBuyService bundles', () => {
+  function setup() {
+    const calls = { list: [] as unknown[], cancel: [] as unknown[], save: [] as unknown[] };
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, {
+        listBundles: (req) => {
+          calls.list.push(req);
+          return {
+            bundles: [{ id: req.page?.offset ? 'b2' : 'b1' }],
+            pageInfo: { total: 2 },
+          };
+        },
+        cancelMyBundle: (req) => {
+          calls.cancel.push(req);
+          return { orderCancelled: true };
+        },
+        saveMyOrder: (req) => {
+          calls.save.push(req);
+          return {};
+        },
+      });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    return { service: TestBed.inject(GroupBuyService), calls };
+  }
+
+  it('reads every page of a product’s bundles', async () => {
+    const { service, calls } = setup();
+    expect((await service.listBundles('g1', 'box')).map((b) => b.id)).toEqual(['b1', 'b2']);
+    expect(calls.list).toEqual([
+      expect.objectContaining({ groupBuyId: 'g1', productId: 'box' }),
+      expect.objectContaining({ groupBuyId: 'g1', productId: 'box' }),
+    ]);
+  });
+
+  it('cancels a bundle by its ID and says whether the order went', async () => {
+    const { service, calls } = setup();
+    expect(await service.cancelMyBundle('b1')).toEqual({ order: undefined, cancelled: true });
+    expect(calls.cancel).toEqual([expect.objectContaining({ bundleId: 'b1' })]);
+  });
+
+  it('sends new bundles and the bundle of a claim with a save', async () => {
+    const { service, calls } = setup();
+    await service.saveMyOrder({
+      groupBuyId: 'g1',
+      items: [{ specId: 'a', bundleId: 'b1', quantity: 1 }],
+      openBundles: [{ id: 'new', productId: 'box', pieces: [{ specId: 'b', quantity: 2 }] }],
+      contact: { platform: ContactPlatform.LINE, handle: 'x' },
+    });
+    const req = calls.save[0] as SaveMyOrderRequest;
+    expect(req.items).toEqual([
+      expect.objectContaining({ specId: 'a', bundleId: 'b1', quantity: 1 }),
+    ]);
+    expect(req.openBundles).toEqual([
+      expect.objectContaining({
+        id: 'new',
+        productId: 'box',
+        pieces: [expect.objectContaining({ specId: 'b', quantity: 2 })],
+      }),
+    ]);
+  });
+});

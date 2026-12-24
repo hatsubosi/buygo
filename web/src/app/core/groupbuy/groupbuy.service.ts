@@ -11,6 +11,7 @@ import type {
 } from '../api/gen/buygo/v1/common_pb';
 import {
   GroupBuyService as ProjectServiceDef,
+  type Bundle,
   type CreateManagerInviteResponse,
   type GetGroupBuyResponse,
   type GroupBuy,
@@ -82,7 +83,10 @@ export interface MyPayment {
 /** One SaveMyOrder call (A-3). `items` come from GroupBuyCart.desired(). */
 export interface SaveMyOrderInput {
   groupBuyId: string;
-  items: { specId: string; quantity: number }[];
+  /** A bundle's piece names which bundle it is claimed in; the quantity is all the member claims there. */
+  items: { specId: string; quantity: number; bundleId?: string }[];
+  /** Bundles the member opens and owns with this save; the ID is the client's, so a retry opens nothing twice. */
+  openBundles?: { id: string; productId: string; pieces: { specId: string; quantity: number }[] }[];
   contact: ContactInit;
   /** Required on the first save when the pickup timing is AT_ORDER. */
   pickup?: PickupInit;
@@ -402,11 +406,28 @@ export class GroupBuyService {
     const res = await this.client.saveMyOrder({
       groupBuyId: input.groupBuyId,
       items: input.items,
+      openBundles: input.openBundles,
       contact: input.contact,
       pickup: input.pickup,
       noticeAgreed: input.noticeAgreed ?? false,
     });
     return { order: res.order, cancelled: res.cancelled };
+  }
+
+  // --- Bundles. ---
+
+  /** Every opened bundle of the product with who claimed what (BD-43); signed in only. */
+  async listBundles(groupBuyId: string, productId: string): Promise<Bundle[]> {
+    return readAllPages(async (page) => {
+      const res = await this.client.listBundles({ groupBuyId, productId, page });
+      return { rows: res.bundles, total: res.pageInfo?.total };
+    });
+  }
+
+  /** Gives up the member's own bundle (BD-21); the order goes with it when nothing is left. */
+  async cancelMyBundle(bundleId: string): Promise<{ order?: Order; cancelled: boolean }> {
+    const res = await this.client.cancelMyBundle({ bundleId });
+    return { order: res.order, cancelled: res.orderCancelled };
   }
 
   /**

@@ -3,12 +3,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { OrderItemStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { OrderItemStatus, PricingMode } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyCart, PROXY_FEE_APART } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, contactInit, pickupInit } from '../../core/groupbuy/order-draft';
-import { orderErrorDetail, orderErrorMessage } from '../../core/groupbuy/order-error';
+import {
+  bundleErrorMessage,
+  orderErrorDetail,
+  orderErrorMessage,
+} from '../../core/groupbuy/order-error';
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiColumns } from '../../shared/ui/columns/columns';
@@ -33,7 +37,14 @@ import {
   shippingEstimate,
 } from './checkout';
 import { OrderStepComponent } from './order-step';
-import { isOpen, lineName, paymentTimingLabel, summaryLines } from './shop';
+import {
+  isOpen,
+  lineAmount,
+  lineName,
+  paymentTimingLabel,
+  summaryLines,
+  type SummaryLine,
+} from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
 
@@ -82,7 +93,10 @@ export class ConfirmPageComponent {
   protected readonly id = signal('');
   protected readonly ready = signal(false);
   protected readonly sending = signal(false);
-  protected readonly failure = signal<{ text: string; adjust: boolean } | null>(null);
+  /** Why the order was not sent; `adjust` is where to go to change what was refused. */
+  protected readonly failure = signal<{ text: string; adjust: string[] | null } | null>(null);
+  /** The order holds or is about to hold a bundle claim: those are changed on the product's page. */
+  protected readonly withClaims = computed(() => this.cart.bundleLines().length > 0);
 
   protected readonly withNotice = computed(() => {
     const gb = this.shop.groupBuy();
@@ -187,6 +201,11 @@ export class ConfirmPageComponent {
     });
   }
 
+  protected amountOf(line: SummaryLine): string {
+    const mode = this.shop.groupBuy()?.settings?.pricingMode;
+    return lineAmount(line, mode === PricingMode.WHOLE_ORDER);
+  }
+
   protected digits(amount: bigint): string {
     return groupDigits(amount.toString());
   }
@@ -231,6 +250,7 @@ export class ConfirmPageComponent {
       const res = await this.groupBuys.saveMyOrder({
         groupBuyId: gb.id,
         items: this.cart.desired(),
+        ...(this.cart.openings().length > 0 ? { openBundles: [...this.cart.openings()] } : {}),
         contact: contactInit(this.draft.contact()),
         pickup: this.atOrder() ? pickupInit(this.draft.pickup(), external) : undefined,
         noticeAgreed: this.withNotice() ? this.draft.noticeAgreed() : undefined,
@@ -245,21 +265,47 @@ export class ConfirmPageComponent {
         await this.router.navigate(['/g', gb.id, 'order']);
       }
     } catch (err) {
-      this.failure.set(this.describe(err));
+      const failure = this.describe(err);
+      this.failure.set(failure.shown);
+      // What someone else took meanwhile leaves the list once it is read again.
+      if (failure.bundle) await this.shop.load(gb.id);
     } finally {
       this.sending.set(false);
     }
   }
 
   /** The reason to show; a quantity error names its spec and offers 回去調整. */
-  private describe(err: unknown): { text: string; adjust: boolean } {
+  private describe(err: unknown): {
+    shown: { text: string; adjust: string[] | null };
+    bundle: boolean;
+  } {
     const d = orderErrorDetail(err);
+    const list = ['/g', this.id()];
+    const ofBundle =
+      !!d && (!!d.bundleId || ['BUNDLE_LIMIT', 'BUNDLE_OWNER', 'CONFLICT'].includes(d.reason));
+    if (ofBundle) {
+      const opening = this.cart.openings()[0];
+      const product = this.shop
+        .products()
+        .find((p) =>
+          d.bundleId || d.specId
+            ? p.specs.some((s) => s.id === d.specId) ||
+              p.bundle?.bundles.some((b) => b.id === d.bundleId)
+            : p.id === opening?.productId,
+        );
+      const text = bundleErrorMessage(err, {
+        piece: (specId) => product?.specs.find((s) => s.id === specId)?.name ?? '',
+        number: (id) => product?.bundle?.bundles.find((b) => b.id === id)?.number,
+        max: product?.bundle?.maxBundles,
+      });
+      return { shown: { text, adjust: product ? [...list, 'p', product.id] : list }, bundle: true };
+    }
     const text = orderErrorMessage(err);
     if (d && QUANTITY_REASONS.includes(d.reason)) {
       const name = this.specName(d.specId);
-      return { text: name ? `「${name}」${text}` : text, adjust: true };
+      return { shown: { text: name ? `「${name}」${text}` : text, adjust: list }, bundle: false };
     }
-    return { text, adjust: false };
+    return { shown: { text, adjust: null }, bundle: false };
   }
 
   private specName(specId: string): string {

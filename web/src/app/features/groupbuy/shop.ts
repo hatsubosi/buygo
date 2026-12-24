@@ -96,6 +96,27 @@ export function openBundleCount(product: Product): number {
   return product.bundle?.bundles.filter((b) => !b.failed).length ?? 0;
 }
 
+/** How many pieces of the open bundles are still nobody's. */
+export function claimablePieces(product: Product): number {
+  let n = 0;
+  for (const b of product.bundle?.bundles ?? []) {
+    if (b.settled || b.failed) continue;
+    for (const s of product.specs) {
+      const taken = b.pieces.find((p) => p.specId === s.id)?.claimed ?? 0;
+      n += Math.max((s.bundleQuantity ?? 0) - taken, 0);
+    }
+  }
+  return n;
+}
+
+/** What stands where a claim's amount would under whole-order pricing: it has none of its own. */
+export const WHOLE_ORDER_AMOUNT = '整單結算';
+
+/** The amount beside a summary line: a bundle claim has none of its own under whole-order pricing. */
+export function lineAmount(line: SummaryLine, wholeOrder: boolean): string {
+  return line.bundleId && wholeOrder ? WHOLE_ORDER_AMOUNT : groupDigits(line.amount.toString());
+}
+
 /** Why the estimate differs from the price shown: held pieces keep theirs (VP-03). */
 export function heldNote(pieces: number): string {
   return pieces > 0 ? `已訂的 ${pieces} 件照下單時的單價` : '';

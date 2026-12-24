@@ -19,12 +19,12 @@
         <ui-sheet [heading]="'訂購內容 · ' + cart.count() + ' 件'">
           <a uiSheetAction class="change ui-hit" [routerLink]="['/g', id()]">修改</a>
           @for (line of lines(); track line.specId + (line.bundleId ?? '')) {
-            <ui-summary-line
-              [label]="line.name + ' ×' + line.quantity"
-              [value]="digits(line.amount)"
-            />
+            <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="amountOf(line)" />
           } @empty {
             <p class="muted empty">沒有選任何商品{{ cancels() ? '，這張訂單會整張取消' : '' }}</p>
+          }
+          @if (withClaims()) {
+            <p class="muted small empty">套組的認領到商品頁改</p>
           }
         </ui-sheet>
 
@@ -122,7 +122,7 @@
     <ui-alert class="failure">
       {{ f.text }}
       @if (f.adjust) {
-        <a uiAlertAction [routerLink]="['/g', id()]">回去調整</a>
+        <a uiAlertAction [routerLink]="f.adjust">回去調整</a>
       }
     </ui-alert>
   }

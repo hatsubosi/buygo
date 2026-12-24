@@ -45,10 +45,7 @@
       <ui-summary uiSide class="side" role="region" aria-label="訂單摘要" [heading]="heading()">
         <a uiSummaryAction class="change ui-hit" [routerLink]="['/g', id()]">改商品</a>
         @for (line of lines(); track line.specId + (line.bundleId ?? '')) {
-          <ui-summary-line
-            [label]="line.name + ' ×' + line.quantity"
-            [value]="digits(line.amount)"
-          />
+          <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="amountOf(line)" />
         }
         @if (cart.proposedLines().length > 0) {
           <span class="hint">含你提出的商品</span>

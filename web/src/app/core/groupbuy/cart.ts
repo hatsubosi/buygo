@@ -1,7 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import type { Order, OrderItem, Product, ProductSpec } from '../api/gen/buygo/v1/groupbuy_pb';
-import { ITEM_FAILED, ITEM_UNORDERED } from './enum-values';
+import { BUNDLE_MEMBERS, ITEM_FAILED, ITEM_UNORDERED } from './enum-values';
 
 /**
  * The most pieces one line of an order, or one item of a registration, may
@@ -18,6 +18,26 @@ interface StashedCart {
   /** Who chose it: '' for a guest. Only they, or anyone after a guest, get it back. */
   userId?: string;
   quantities: [string, number][];
+  claims?: PendingClaim[];
+  openings?: PendingOpening[];
+}
+
+/**
+ * A claim that waits for the ordering steps: what the member wants to have
+ * claimed of one piece in one bundle, in all.
+ */
+export interface PendingClaim {
+  specId: string;
+  bundleId: string;
+  quantity: number;
+}
+
+/** A new bundle that waits for the ordering steps, with the member's claims in it. */
+export interface PendingOpening {
+  /** Made here, so that sending it again opens nothing twice (BD-10). */
+  id: string;
+  productId: string;
+  pieces: { specId: string; quantity: number }[];
 }
 
 /** Said where a figure leaves out a proxy fee the saved order has (design 9.2). */
@@ -147,6 +167,11 @@ export function specGoods(
   const lines = (order?.items ?? []).filter(
     (i) => i.specId === spec.id && i.status !== ITEM_FAILED && !i.bundleId,
   );
+  return goodsOf(lines, today, quantity);
+}
+
+/** What `quantity` costs where `lines` are held already (specGoods). */
+function goodsOf(lines: readonly OrderItem[], today: bigint, quantity: number): bigint {
   let held = 0;
   let sum = 0n;
   for (const l of lines) {
@@ -196,14 +221,115 @@ export function proposedLines(
 /**
  * The non-failed lines of the member's bundle claims, one row per spec and
  * bundle, named 「…・第 1 套」. Priced as proposedLines, from the listed
- * products.
+ * products. Claims waiting for the ordering steps change their row, and a
+ * bundle still to be opened has rows of its own, named 「…・新的一套」.
  */
 export function bundleLines(
   order: Order | undefined,
   products: readonly Product[] = [],
   vip = false,
+  claims: readonly PendingClaim[] = [],
+  openings: readonly PendingOpening[] = [],
 ): ProposedLine[] {
-  return readOnlyLines(order, (it) => !!it.bundleId, products, vip);
+  const rows = readOnlyLines(order, (it) => !!it.bundleId, products, vip);
+  const add = (specId: string, bundleId: string, name: string, n: number, amount: bigint) => {
+    const row = rows.find((l) => l.specId === specId && l.bundleId === bundleId);
+    if (row) {
+      row.quantity += n;
+      row.amount += amount;
+    } else rows.push({ specId, bundleId, name, quantity: n, amount });
+  };
+  const named = (specId: string) => {
+    for (const p of products) {
+      const spec = p.specs.find((s) => s.id === specId);
+      if (spec) return { product: p, spec, name: spec.name ? `${p.name}・${spec.name}` : p.name };
+    }
+    return undefined;
+  };
+  for (const c of claims) {
+    const found = named(c.specId);
+    if (!found) continue;
+    const held = claimLines(order, c.specId, c.bundleId);
+    const today = memberPrice(found.spec, vip);
+    const have = held.reduce((n, i) => n + i.quantity, 0);
+    const number = found.product.bundle?.bundles.find((b) => b.id === c.bundleId)?.number;
+    add(
+      c.specId,
+      c.bundleId,
+      `${found.name}・第 ${number} 套`,
+      c.quantity - have,
+      goodsOf(held, today, c.quantity) - goodsOf(held, today, have),
+    );
+  }
+  for (const o of openings) {
+    for (const piece of o.pieces) {
+      const found = named(piece.specId);
+      if (!found) continue;
+      const amount = memberPrice(found.spec, vip) * BigInt(piece.quantity);
+      add(piece.specId, o.id, `${found.name}・新的一套`, piece.quantity, amount);
+    }
+  }
+  return rows.filter((l) => l.quantity > 0);
+}
+
+/**
+ * The lines of the order that the member claimed themself in one bundle: not
+ * the failed ones, nor what fell to them as its owner.
+ */
+export function claimLines(
+  order: Order | undefined,
+  specId: string,
+  bundleId: string,
+): OrderItem[] {
+  return (order?.items ?? []).filter(
+    (i) =>
+      i.specId === specId &&
+      i.bundleId === bundleId &&
+      !i.bundleFallback &&
+      i.status !== ITEM_FAILED,
+  );
+}
+
+/** How many of a piece the order holds as claimed in one bundle. */
+export function claimedQuantity(
+  order: Order | undefined,
+  specId: string,
+  bundleId: string,
+): number {
+  return claimLines(order, specId, bundleId).reduce((n, i) => n + i.quantity, 0);
+}
+
+/**
+ * The waiting claims and openings that the server could still take: a bundle
+ * that takes no more claims, a piece someone else got first, a product that
+ * is full and a bundle that is open already are dropped.
+ */
+function stillPossible(
+  products: readonly Product[],
+  order: Order | undefined,
+  claims: readonly PendingClaim[],
+  openings: readonly PendingOpening[],
+): { claims: PendingClaim[]; openings: PendingOpening[] } {
+  return {
+    claims: claims.filter((c) => {
+      const product = products.find((p) => p.specs.some((s) => s.id === c.specId));
+      const total = product?.specs.find((s) => s.id === c.specId)?.bundleQuantity ?? 0;
+      const bundle = product?.bundle?.bundles.find((b) => b.id === c.bundleId);
+      if (!bundle || bundle.settled || bundle.failed) return false;
+      const taken = bundle.pieces.find((x) => x.specId === c.specId)?.claimed ?? 0;
+      const more = c.quantity - claimedQuantity(order, c.specId, c.bundleId);
+      return more !== 0 && more <= total - taken;
+    }),
+    openings: openings.filter((o) => {
+      const bundle = products.find((p) => p.id === o.productId)?.bundle;
+      return (
+        !!bundle &&
+        bundle.opening === BUNDLE_MEMBERS &&
+        !bundle.bundles.some((b) => b.id === o.id) &&
+        bundle.bundles.filter((b) => !b.failed).length < bundle.maxBundles
+      );
+    }),
+  };
 }
 
 /** A line's name as the server has it, with which bundle a claim is in. */
@@ -259,13 +385,16 @@ export function estimatedGoods(
   vip = false,
   order?: Order,
   proposed: readonly Product[] = [],
+  claims: readonly PendingClaim[] = [],
+  openings: readonly PendingOpening[] = [],
 ): bigint {
-  if (order && desiredChanges(quantitiesFromOrder(order), quantities).length === 0) {
+  const waiting = claims.length > 0 || openings.length > 0;
+  if (order && !waiting && desiredChanges(quantitiesFromOrder(order), quantities).length === 0) {
     return order.goodsAmount;
   }
   let sum = 0n;
   for (const l of proposedLines(order, proposed, vip)) sum += l.amount;
-  for (const l of bundleLines(order, products, vip)) sum += l.amount;
+  for (const l of bundleLines(order, products, vip, claims, openings)) sum += l.amount;
   for (const p of products) {
     for (const s of p.specs) sum += specGoods(s, quantities.get(s.id) ?? 0, order, vip);
   }
@@ -306,6 +435,8 @@ export class GroupBuyCart {
     initial: Quantities;
     locked: Quantities;
     quantities: Quantities;
+    claims: readonly PendingClaim[];
+    openings: readonly PendingOpening[];
   }>({
     groupBuyId: '',
     products: [],
@@ -315,7 +446,17 @@ export class GroupBuyCart {
     initial: new Map(),
     locked: new Map(),
     quantities: new Map(),
+    claims: [],
+    openings: [],
   });
+
+  /** The ID to open a new bundle of a product with, until it is known to be open. */
+  private readonly openingIds = new Map<string, string>();
+
+  /** Claims waiting for the ordering steps. */
+  readonly pendingClaims = computed(() => this.state().claims);
+  /** Bundles to be opened by the ordering steps. */
+  readonly openings = computed(() => this.state().openings);
 
   /** The member's order as read last; its lines keep their prices. */
   readonly order = computed(() => this.state().order);
@@ -331,10 +472,11 @@ export class GroupBuyCart {
   readonly proposedLines = computed(() =>
     proposedLines(this.state().order, this.state().proposed, this.state().vip),
   );
-  /** The member's bundle claims: shown, not chosen. */
-  readonly bundleLines = computed(() =>
-    bundleLines(this.state().order, this.state().products, this.state().vip),
-  );
+  /** The member's bundle claims, the waiting ones included: shown, not chosen. */
+  readonly bundleLines = computed(() => {
+    const s = this.state();
+    return bundleLines(s.order, s.products, s.vip, s.claims, s.openings);
+  });
   /** Units in the summary: the choice, the bundle claims and the proposed lines. */
   readonly count = computed(
     () =>
@@ -349,11 +491,16 @@ export class GroupBuyCart {
       this.state().vip,
       this.state().order,
       this.state().proposed,
+      this.state().claims,
+      this.state().openings,
     ),
   );
   /** Whether anything differs from the order as read. */
   readonly changed = computed(
-    () => desiredChanges(this.state().initial, this.state().quantities).length > 0,
+    () =>
+      desiredChanges(this.state().initial, this.state().quantities).length > 0 ||
+      this.state().claims.length > 0 ||
+      this.state().openings.length > 0,
   );
 
   /**
@@ -382,6 +529,8 @@ export class GroupBuyCart {
       initial,
       locked: lockedFromOrder(order),
       quantities: new Map(initial),
+      claims: [],
+      openings: [],
     });
   }
 
@@ -396,7 +545,10 @@ export class GroupBuyCart {
       initial: new Map(),
       locked: new Map(),
       quantities: new Map(),
+      claims: [],
+      openings: [],
     });
+    this.openingIds.clear();
   }
 
   /**
@@ -426,7 +578,10 @@ export class GroupBuyCart {
         if (quantity === 0) quantities.delete(specId);
         else quantities.set(specId, quantity);
       }
-      return { ...s, order, initial, locked: lockedFromOrder(order), quantities };
+      const waiting = editable
+        ? stillPossible(s.products, order, s.claims, s.openings)
+        : { claims: [], openings: [] };
+      return { ...s, ...waiting, order, initial, locked: lockedFromOrder(order), quantities };
     });
   }
 
@@ -442,6 +597,8 @@ export class GroupBuyCart {
       groupBuyId: s.groupBuyId,
       userId,
       quantities: [...s.quantities],
+      ...(s.claims.length > 0 ? { claims: [...s.claims] } : {}),
+      ...(s.openings.length > 0 ? { openings: [...s.openings] } : {}),
     };
     try {
       sessionStorage.setItem(CART_STASH_KEY, JSON.stringify(saved));
@@ -473,7 +630,71 @@ export class GroupBuyCart {
         this.set(entry[0], entry[1]);
       }
     }
+    this.state.update((s) => ({
+      ...s,
+      ...stillPossible(
+        s.products,
+        s.order,
+        Array.isArray(saved.claims) ? saved.claims : [],
+        Array.isArray(saved.openings) ? saved.openings : [],
+      ),
+    }));
     return true;
+  }
+
+  /** What the member has of a piece in a bundle: the waiting claim, else the order's. */
+  claimed(specId: string, bundleId: string): number {
+    const waiting = this.state().claims.find((c) => c.specId === specId && c.bundleId === bundleId);
+    return waiting?.quantity ?? claimedQuantity(this.state().order, specId, bundleId);
+  }
+
+  /** What the member has claimed of a piece over every bundle (BD-17), waiting ones included. */
+  claimedOfSpec(specId: string): number {
+    const s = this.state();
+    return claimedOver(s.order, specId, s.claims, s.openings);
+  }
+
+  /**
+   * Keeps a claim for the ordering steps: `quantity` is all the member wants
+   * of the piece in that bundle. What the order holds already needs no saving.
+   */
+  setClaim(specId: string, bundleId: string, quantity: number): void {
+    this.state.update((s) => {
+      const claims = s.claims.filter((c) => c.specId !== specId || c.bundleId !== bundleId);
+      if (quantity !== claimedQuantity(s.order, specId, bundleId)) {
+        claims.push({ specId, bundleId, quantity });
+      }
+      return { ...s, claims };
+    });
+  }
+
+  addOpening(opening: PendingOpening): void {
+    this.state.update((s) => ({
+      ...s,
+      openings: [...s.openings.filter((o) => o.id !== opening.id), opening],
+    }));
+  }
+
+  removeOpening(id: string): void {
+    this.state.update((s) => ({ ...s, openings: s.openings.filter((o) => o.id !== id) }));
+  }
+
+  /**
+   * The ID a new bundle of the product is opened with. It stays the same until
+   * forgetOpeningId, so a try after a lost answer opens nothing twice.
+   */
+  openingId(productId: string): string {
+    let id = this.openingIds.get(productId);
+    if (!id) {
+      id = newBundleId();
+      this.openingIds.set(productId, id);
+    }
+    return id;
+  }
+
+  /** The bundle with the kept ID is open (or waits in the cart): the next one takes another. */
+  forgetOpeningId(productId: string, id: string): void {
+    if (this.openingIds.get(productId) === id) this.openingIds.delete(productId);
   }
 
   /** Forgets a kept selection (signing out, or another user signed in). */
@@ -551,8 +772,44 @@ export class GroupBuyCart {
     return this.set(specId, this.quantity(specId) - 1);
   }
 
-  /** The SaveMyOrder items for the selection (see desiredChanges). */
-  desired(): { specId: string; quantity: number }[] {
-    return desiredChanges(this.state().initial, this.state().quantities);
+  /**
+   * The SaveMyOrder items for the selection (see desiredChanges) and for the
+   * waiting claims; claims that did not change are left out.
+   */
+  desired(): { specId: string; quantity: number; bundleId?: string }[] {
+    return [
+      ...desiredChanges(this.state().initial, this.state().quantities),
+      ...this.state().claims.map((c) => ({ ...c })),
+    ];
   }
+}
+
+function claimedOver(
+  order: Order | undefined,
+  specId: string,
+  claims: readonly PendingClaim[],
+  openings: readonly PendingOpening[],
+): number {
+  let n = 0;
+  for (const i of order?.items ?? []) {
+    if (i.specId === specId && i.bundleId && !i.bundleFallback && i.status !== ITEM_FAILED) {
+      n += i.quantity;
+    }
+  }
+  for (const c of claims) {
+    if (c.specId === specId) n += c.quantity - claimedQuantity(order, specId, c.bundleId);
+  }
+  for (const o of openings) {
+    for (const p of o.pieces) if (p.specId === specId) n += p.quantity;
+  }
+  return n;
+}
+
+/** A random UUID. crypto.randomUUID is only there in a secure context; this is everywhere. */
+export function newBundleId(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

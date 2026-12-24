@@ -11,7 +11,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ContactPlatform } from '../../core/api/gen/buygo/v1/common_pb';
-import { PickupType, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { PickupType, PricingMode, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart, PROXY_FEE_APART } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
@@ -39,7 +39,7 @@ import {
 } from './checkout';
 import { OrderStepComponent } from './order-step';
 import { PickupFieldsComponent } from './pickup-fields';
-import { summaryLines } from './shop';
+import { lineAmount, summaryLines, type SummaryLine } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
 
@@ -245,6 +245,11 @@ export class CheckoutPageComponent {
   }
 
   protected readonly errorOf = (field: Field): string => this.error(field);
+
+  protected amountOf(line: SummaryLine): string {
+    const mode = this.shop.groupBuy()?.settings?.pricingMode;
+    return lineAmount(line, mode === PricingMode.WHOLE_ORDER);
+  }
 
   protected digits(amount: bigint): string {
     return groupDigits(amount.toString());

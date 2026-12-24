@@ -10,13 +10,17 @@ export interface OrderErrorDetail {
   specId: string;
   /** What is still available, for QUANTITY_EXCEEDED. */
   remaining: number;
+  /** Set when the error is about one opened bundle. */
+  bundleId?: string;
 }
 
 /** The ErrorDetail an RPC error carries, or undefined when it has none. */
 export function orderErrorDetail(err: unknown): OrderErrorDetail | undefined {
   if (!(err instanceof ConnectError)) return undefined;
   const d = err.findDetails(ErrorDetailSchema)[0];
-  return d ? { reason: d.reason, specId: d.specId, remaining: d.remaining } : undefined;
+  if (!d) return undefined;
+  const out = { reason: d.reason, specId: d.specId, remaining: d.remaining };
+  return d.bundleId ? { ...out, bundleId: d.bundleId } : out;
 }
 
 /**
@@ -31,4 +35,40 @@ export function orderErrorMessage(err: unknown): string {
   }
   if (err instanceof ConnectError) return serverText(err);
   return '發生錯誤，請稍後再試';
+}
+
+/** What the screen knows of the bundle an action was about, to name it. */
+export interface BundleNames {
+  /** The piece's name, e.g. A 款. */
+  piece: (specId: string) => string;
+  /** 第 N 套 of the bundle. */
+  number: (bundleId: string) => number | undefined;
+  /** How many bundles the product may have. */
+  max: number | undefined;
+}
+
+/**
+ * The sentence for a refused open, claim, unclaim or cancel of a bundle. The
+ * screen reads the bundle again after any of them, so what it shows beside
+ * the sentence is what the server has now.
+ */
+export function bundleErrorMessage(err: unknown, names: BundleNames): string {
+  const d = orderErrorDetail(err);
+  switch (d?.reason) {
+    case 'QUANTITY_EXCEEDED': {
+      // Without a bundle it is not a claim somebody else got first.
+      if (!d.bundleId) break;
+      return `${names.piece(d.specId) || '這個子項目'}剛剛被認領了。`;
+    }
+    case 'BUNDLE_SETTLED': {
+      const n = names.number(d.bundleId ?? '');
+      return `${n === undefined ? '這一套' : `第 ${n} 套`}已經結算，不能再改。`;
+    }
+    case 'BUNDLE_LIMIT':
+      return names.max === undefined ? orderErrorMessage(err) : `已經開滿 ${names.max} 套了。`;
+    case 'CONFLICT':
+      return '剛剛有人改過，請再看一次。';
+  }
+  // BUNDLE_OWNER, NOT_OPEN and the rest: the server writes them for the member.
+  return orderErrorMessage(err);
 }

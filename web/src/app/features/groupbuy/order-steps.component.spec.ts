@@ -12,11 +12,13 @@ import {
   LifecycleStatus,
 } from '../../core/api/gen/buygo/v1/common_pb';
 import {
+  BundleOpening,
   GroupBuySchema,
   OrderItemStatus,
   OrderSchema,
   PaymentTiming,
   PickupType,
+  PricingMode,
   ProductSchema,
   type GroupBuy,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
@@ -674,4 +676,114 @@ describe('the amounts of an order with a proxy fee', () => {
     ]);
     expect(r.el.querySelector('.foot .sum .big')?.textContent).toBe('NT$5,440');
   });
+});
+
+/** The box with its two opened bundles, as GetGroupBuy has them. */
+function opened(claimedInTwo = 0) {
+  return create(ProductSchema, {
+    id: BOX.id,
+    name: BOX.name,
+    specs: [{ id: 'a', name: 'A 款', priceFinal: 220n, bundleQuantity: 1 }],
+    bundle: {
+      opening: BundleOpening.MEMBERS,
+      maxBundles: 4,
+      priceTotal: 2640n,
+      bundles: [
+        { id: 'b1', number: 1, pieces: [{ specId: 'a', claimed: 0 }] },
+        { id: 'b2', number: 2, pieces: [{ specId: 'a', claimed: claimedInTwo }] },
+      ],
+    },
+  });
+}
+
+describe('claims sent with the ordering steps', () => {
+  const opening = { id: 'new', productId: 'box', pieces: [{ specId: 'a', quantity: 1 }] };
+
+  async function waiting() {
+    const t = await setup(ConfirmPageComponent, groupBuy(), [...PRODUCTS, opened()]);
+    filled(t);
+    const r = await render(t);
+    t.cart.set('s1', 1);
+    t.cart.setClaim('a', 'b2', 1);
+    t.cart.addOpening(opening);
+    await r.settle();
+    return { t, r };
+  }
+
+  it('sends the items, the claim by its bundle and the new bundle in one save', async () => {
+    const { t, r } = await waiting();
+    const text = r.el.textContent ?? '';
+    expect(text).toContain('公仔・A 款・第 2 套 ×1');
+    expect(text).toContain('公仔・A 款・新的一套 ×1');
+    expect(text).toContain('套組的認領到商品頁改');
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    const sent = t.groupBuys.saveMyOrder.mock.calls[0][0];
+    expect(sent.items).toEqual([
+      { specId: 's1', quantity: 1 },
+      { specId: 'a', bundleId: 'b2', quantity: 1 },
+    ]);
+    expect(sent.openBundles).toEqual([opening]);
+  });
+
+  it('says who took the piece, reads again, drops the claim and links to the product', async () => {
+    const { t, r } = await waiting();
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: groupBuy(),
+      products: [...PRODUCTS, opened(1)],
+    });
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(
+      new ConnectError('x', Code.FailedPrecondition, undefined, [
+        {
+          desc: ErrorDetailSchema,
+          value: create(ErrorDetailSchema, {
+            reason: 'QUANTITY_EXCEEDED',
+            specId: 'a',
+            bundleId: 'b2',
+          }),
+        },
+      ]),
+    );
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    expect(must(r.el.querySelector('[role="alert"]')).textContent).toContain('A 款剛剛被認領了。');
+    expect(t.cart.pendingClaims()).toEqual([]);
+    expect(t.cart.openings()).toEqual([opening]);
+    const back = [...r.el.querySelectorAll('a')].find((a) => a.textContent?.includes('回去調整'));
+    expect(back?.getAttribute('href')).toBe('/g/g1/p/box');
+  });
+});
+
+describe('a claim under whole-order pricing', () => {
+  it.each([
+    [ShopPageComponent, 'app-cart-summary ui-summary'],
+    [CheckoutPageComponent, 'ui-summary'],
+    [ConfirmPageComponent, 'ui-columns'],
+  ])(
+    'writes 整單結算 for the row and shows only the server’s total',
+    async (page: new () => unknown, where) => {
+      const gb = groupBuy();
+      must(gb.settings).pricingMode = PricingMode.WHOLE_ORDER;
+      const t = await setup(page, gb, [opened()]);
+      t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(
+        create(OrderSchema, {
+          id: 'o1',
+          groupBuyId: 'g1',
+          goodsAmount: 1234n,
+          noticeAgreedAt: timestampFromDate(new Date()),
+          items: [{ ...claim(1), unitPrice: undefined }],
+        }),
+      );
+      filled(t);
+      const r = await render(t);
+      const side = must(r.el.querySelector(where));
+      const row = [...side.querySelectorAll('ui-summary-line')].find((l) =>
+        l.textContent?.includes('第 1 套'),
+      );
+      expect(must(row).textContent).toContain('整單結算');
+      expect(r.el.textContent).not.toContain('220');
+      expect(r.el.textContent).not.toContain('照下單時的單價');
+      if (where.startsWith('app-')) expect(side.textContent).toContain('1,234');
+    },
+  );
 });

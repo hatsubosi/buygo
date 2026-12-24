@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   OrderItemSchema,
@@ -18,6 +18,7 @@ import {
   desiredChanges,
   estimatedGoods,
   lockedFromOrder,
+  newBundleId,
   proposedLines,
   MAX_ITEM_QUANTITY,
   quantitiesFromOrder,
@@ -523,5 +524,145 @@ describe('specGoods', () => {
       status: ITEM_UNORDERED,
     });
     expect(specGoods(spec, 1, create(OrderSchema, { items: [two] }), false)).toBe(215n);
+  });
+});
+
+describe('claims waiting for the ordering steps', () => {
+  const claim = (bundle: string, quantity: number) =>
+    create(OrderItemSchema, {
+      specId: 'a',
+      bundleId: bundle,
+      bundleNumber: 1,
+      productName: '公仔',
+      specName: 'A 款',
+      quantity,
+      unitPrice: 200n,
+      status: OrderItemStatus.UNORDERED,
+    });
+  const box = (o: { claimed?: number; settled?: boolean; opening?: number; max?: number } = {}) =>
+    create(ProductSchema, {
+      id: 'box',
+      name: '公仔',
+      bundle: {
+        opening: o.opening ?? 2,
+        maxBundles: o.max ?? 4,
+        bundles: [
+          {
+            id: 'b1',
+            number: 1,
+            settled: o.settled,
+            pieces: [{ specId: 'a', claimed: o.claimed ?? 1 }],
+          },
+        ],
+      },
+      specs: [{ id: 'a', name: 'A 款', priceFinal: 220n, bundleQuantity: 3 }],
+    });
+  const mine = () => create(OrderSchema, { items: [claim('b1', 1)], goodsAmount: 200n });
+  const opening = { id: 'new', productId: 'box', pieces: [{ specId: 'a', quantity: 2 }] };
+  const started = (product = box(), order: Order | undefined = mine()) => {
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', [product], order);
+    return c;
+  };
+
+  afterEach(() => sessionStorage.clear());
+
+  it('are sent as totals naming their bundle, beside the choice', () => {
+    const c = started();
+    c.setClaim('a', 'b1', 3);
+    expect(c.desired()).toEqual([{ specId: 'a', bundleId: 'b1', quantity: 3 }]);
+    expect(c.claimed('a', 'b1')).toBe(3);
+    expect(c.changed()).toBe(true);
+    // Back to what the order holds: nothing to send.
+    c.setClaim('a', 'b1', 1);
+    expect(c.desired()).toEqual([]);
+    expect(c.changed()).toBe(false);
+  });
+
+  it('price the added pieces at today’s price and the held ones at theirs', () => {
+    const c = started();
+    c.setClaim('a', 'b1', 3);
+    expect(c.bundleLines()).toEqual([
+      { specId: 'a', bundleId: 'b1', name: '公仔・A 款・第 1 套', quantity: 3, amount: 640n },
+    ]);
+    expect(c.estimate()).toBe(640n);
+    c.setClaim('a', 'b1', 0);
+    expect(c.bundleLines()).toEqual([]);
+    expect(c.estimate()).toBe(0n);
+  });
+
+  it('show a bundle still to be opened as rows of its own', () => {
+    const c = started(box(), create(OrderSchema));
+    c.addOpening(opening);
+    expect(c.bundleLines()).toEqual([
+      { specId: 'a', bundleId: 'new', name: '公仔・A 款・新的一套', quantity: 2, amount: 440n },
+    ]);
+    expect(c.count()).toBe(2);
+    expect(c.openings()).toEqual([opening]);
+    expect(c.desired()).toEqual([]);
+    c.removeOpening('new');
+    expect(c.changed()).toBe(false);
+  });
+
+  it('count against the per-person limit across bundles', () => {
+    const c = started();
+    c.setClaim('a', 'b2', 2);
+    c.addOpening(opening);
+    expect(c.claimedOfSpec('a')).toBe(5);
+  });
+
+  it('are kept over a sign-in', () => {
+    const c = started();
+    c.setClaim('a', 'b1', 2);
+    c.addOpening(opening);
+    c.stash('u1');
+    c.start('gb', [box()], mine());
+    expect(c.pendingClaims()).toEqual([]);
+    c.restore('u1');
+    expect(c.pendingClaims()).toEqual([{ specId: 'a', bundleId: 'b1', quantity: 2 }]);
+    expect(c.openings()).toEqual([opening]);
+  });
+
+  it.each([
+    ['the bundle is settled', box({ settled: true })],
+    ['someone else took the last piece', box({ claimed: 3 })],
+  ])('are dropped when %s', (_why, product) => {
+    const c = started();
+    c.setClaim('a', 'b1', 2);
+    c.stash('u1');
+    c.start('gb', [product], mine());
+    c.restore('u1');
+    expect(c.pendingClaims()).toEqual([]);
+  });
+
+  it.each([
+    ['the product is full', box({ max: 1 })],
+    ['members may not open', box({ opening: 1 })],
+  ])('drop an opening when %s', (_why, product) => {
+    const c = started();
+    c.addOpening(opening);
+    c.updateOrder(mine(), true);
+    c.stash('u1');
+    c.start('gb', [product], mine());
+    c.restore('u1');
+    expect(c.openings()).toEqual([]);
+  });
+
+  it('go when the group buy takes no more changes', () => {
+    const c = started();
+    c.setClaim('a', 'b1', 2);
+    c.updateOrder(mine(), false);
+    expect(c.pendingClaims()).toEqual([]);
+  });
+
+  it('keep the ID of a new bundle until it is known to be open', () => {
+    const c = started();
+    const id = c.openingId('box');
+    expect(c.openingId('box')).toBe(id);
+    c.forgetOpeningId('box', 'another');
+    expect(c.openingId('box')).toBe(id);
+    c.forgetOpeningId('box', id);
+    expect(c.openingId('box')).not.toBe(id);
+    expect(newBundleId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-/);
   });
 });

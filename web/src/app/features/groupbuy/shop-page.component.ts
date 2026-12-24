@@ -10,6 +10,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { PricingMode } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
@@ -124,6 +125,9 @@ export class ShopPageComponent {
     const contacts = this.groupBuy()?.settings?.organizerContacts;
     return isPublic(contacts) ? contacts : undefined;
   });
+  protected readonly wholeOrder = computed(
+    () => this.groupBuy()?.settings?.pricingMode === PricingMode.WHOLE_ORDER,
+  );
   protected readonly lines = computed(() => [
     ...summaryLines(
       this.shop.products(),
