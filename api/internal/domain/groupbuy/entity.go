@@ -470,6 +470,8 @@ type ManagedGroupBuy struct {
 type SettingsTx interface {
 	// HasOrderItems reports whether any order of the group buy has an item (GB-17).
 	HasOrderItems() (bool, error)
+	// HasPendingProposals reports whether a proposal waits for review (PX-34).
+	HasPendingProposals() (bool, error)
 	// CountOrdersWithPickup counts the orders that chose the pickup type (GB-20).
 	CountOrdersWithPickup(t PickupType) (int, error)
 	// Costs lists the group buy's costs, without their shares. The group
@@ -487,6 +489,8 @@ type SettingsTx interface {
 type LifecycleTx interface {
 	// CountOrders counts the orders of the group buy.
 	CountOrders() (int, error)
+	// HasPendingProposals reports whether a proposal waits for review (PX-34).
+	HasPendingProposals() (bool, error)
 	// Announce records a channel message with the write (NT-26). With
 	// oncePerDeadline it does so only if the closing at the current deadline
 	// has not been said, and marks it said.

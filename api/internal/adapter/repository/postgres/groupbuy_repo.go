@@ -300,6 +300,18 @@ func (s settingsTx) HasOrderItems() (bool, error) {
 	return exists, err
 }
 
+func (s settingsTx) HasPendingProposals() (bool, error) {
+	return hasPendingProposals(s.tx, s.id)
+}
+
+// hasPendingProposals is read with the group buy row held FOR UPDATE, and a
+// proposal is written holding it FOR SHARE, so none arrives meanwhile.
+func hasPendingProposals(tx *gorm.DB, groupBuyID string) (bool, error) {
+	var exists bool
+	err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM proposals WHERE group_buy_id = ? AND status = 'pending')`, groupBuyID).Scan(&exists).Error
+	return exists, err
+}
+
 // Costs lists the group buy's costs, oldest first, without their shares.
 func (s settingsTx) Costs() ([]*groupbuy.Cost, error) {
 	var models []*model.GroupBuyCost
@@ -422,6 +434,10 @@ func (l lifecycleTx) CountOrders() (int, error) {
 	var n int64
 	err := l.tx.Raw(`SELECT count(*) FROM orders WHERE group_buy_id = ?`, l.id).Scan(&n).Error
 	return int(n), err
+}
+
+func (l lifecycleTx) HasPendingProposals() (bool, error) {
+	return hasPendingProposals(l.tx, l.id)
 }
 
 // pgForeignKeyViolation is the PostgreSQL error code for a foreign key that

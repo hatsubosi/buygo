@@ -51,6 +51,14 @@ func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, t
 			if n > 0 {
 				return nil, failed("團購已經有人下單，不能改回草稿")
 			}
+			// PX-34: its proposer could neither see nor withdraw it in a draft.
+			pending, err := tx.HasPendingProposals()
+			if err != nil {
+				return nil, err
+			}
+			if pending {
+				return nil, failed("團購有待審核的提出，不能改回草稿")
+			}
 		}
 
 		if s.discordOn {
@@ -104,6 +112,13 @@ func (s *GroupBuyService) DeleteGroupBuy(ctx context.Context, id string) error {
 		}
 		if n > 0 {
 			return failed("團購已經有人下單，不能刪除；請改用封存")
+		}
+		pending, err := tx.HasPendingProposals()
+		if err != nil {
+			return err
+		}
+		if pending {
+			return failed("團購有待審核的提出，不能刪除；請改用封存")
 		}
 		return nil
 	})
