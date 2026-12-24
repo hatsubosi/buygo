@@ -29,6 +29,19 @@ func (r *GroupBuyRepository) WriteBundles(ctx context.Context, groupBuyID string
 	return txError(err)
 }
 
+// LocateItem: see groupbuy.Repository.
+func (r *GroupBuyRepository) LocateItem(ctx context.Context, itemID string) (string, string, string, error) {
+	var rows []struct{ GroupBuyID, ProductID, BundleID string }
+	if err := r.db.WithContext(ctx).Raw(`SELECT o.group_buy_id, i.product_id, COALESCE(i.bundle_id::text, '') AS bundle_id
+		FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.id = ?`, itemID).Scan(&rows).Error; err != nil {
+		return "", "", "", err
+	}
+	if len(rows) == 0 {
+		return "", "", "", domainerr.ErrNotFound
+	}
+	return rows[0].GroupBuyID, rows[0].ProductID, rows[0].BundleID, nil
+}
+
 // ReadBundleChange: see groupbuy.Repository.
 func (r *GroupBuyRepository) ReadBundleChange(ctx context.Context, groupBuyID string, read func(tx groupbuy.BundleTx) error) error {
 	return r.snapshot(ctx, func(tx *gorm.DB) error { return read(bundleTx{tx: tx, gb: groupBuyID}) })
@@ -184,4 +197,22 @@ func (b bundleTx) ChangeOwner(bundleID, from, to string) error {
 
 func (b bundleTx) TouchOrders(orderIDs []string, now time.Time) error {
 	return b.tx.Exec(`UPDATE orders SET updated_at = ? WHERE id IN ?`, now, orderIDs).Error
+}
+
+func (b bundleTx) MoveItem(from, line *groupbuy.OrderItem) error {
+	const asRead = ` WHERE id = ? AND order_id = ? AND status = ? AND quantity = ?`
+	args := []any{from.ID, from.OrderID, string(groupbuy.OrderItemStatusUnordered), from.Quantity}
+	var res *gorm.DB
+	if line.Quantity == from.Quantity {
+		res = b.tx.Exec(`DELETE FROM order_items`+asRead, args...)
+	} else {
+		res = b.tx.Exec(`UPDATE order_items SET quantity = quantity - ?`+asRead, append([]any{line.Quantity}, args...)...)
+	}
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return conflict()
+	}
+	return b.tx.Create(model.FromDomainOrderItem(line)).Error
 }

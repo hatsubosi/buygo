@@ -202,19 +202,25 @@ func seenChanged(tx groupbuy.BundleTx, gb *groupbuy.GroupBuy, at locatedBundle, 
 	return bundleChanged(tx, []domainerr.BundleSeen{seen})
 }
 
-// BundleChangeInput names one change to preview; just one of the IDs is set.
+// BundleChangeInput names one change to preview; just one of the three IDs is
+// set, and Quantity goes with a move.
 type BundleChangeInput struct {
 	OpenProductID, ChangeBundleID string
 	UserID                        string
+	MoveItemID                    string
+	Quantity                      int
 }
 
 // BundlePreview is what a change would do (BD-53): the bundle now (nil for a
 // new one), how much the receiver's goods go up and the giver's down at once,
-// and how much the receiver's could go up in all.
+// how much the receiver's could go up in all, and for a move whose line it is
+// and how many are on it.
 type BundlePreview struct {
 	Seen                                         *domainerr.BundleSeen
 	ReceiverAmount, GiverAmount, WorstCaseAmount int64
 	ReceiverHasOrder, HasConfirmedShare          bool
+	GiverUserID                                  string
+	LineQuantity                                 int
 }
 
 // receiver is the member's order in the group buy, or, for one without, an
@@ -239,13 +245,21 @@ func (s *GroupBuyService) PreviewBundleChange(ctx context.Context, in BundleChan
 		return nil, err
 	}
 	userID := strings.ToLower(in.UserID)
+	named := 0
+	for _, id := range []string{in.OpenProductID, in.ChangeBundleID, in.MoveItemID} {
+		if id != "" {
+			named++
+		}
+	}
 	switch {
-	case in.OpenProductID != "" && in.ChangeBundleID == "":
+	case named != 1:
+		return nil, invalid("要選一種要預覽的動作")
+	case in.OpenProductID != "":
 		return s.previewOpening(ctx, c, strings.ToLower(in.OpenProductID), userID)
-	case in.ChangeBundleID != "" && in.OpenProductID == "":
+	case in.ChangeBundleID != "":
 		return s.previewOwner(ctx, c, in.ChangeBundleID, userID)
 	}
-	return nil, invalid("要選一種要預覽的動作")
+	return s.previewMove(ctx, c, strings.ToLower(in.MoveItemID), userID, in.Quantity)
 }
 
 func (s *GroupBuyService) previewOpening(ctx context.Context, c caller, productID, userID string) (*BundlePreview, error) {

@@ -123,6 +123,9 @@ const (
 	// GroupBuyServiceChangeBundleOwnerProcedure is the fully-qualified name of the GroupBuyService's
 	// ChangeBundleOwner RPC.
 	GroupBuyServiceChangeBundleOwnerProcedure = "/buygo.v1.GroupBuyService/ChangeBundleOwner"
+	// GroupBuyServiceMoveBundleItemProcedure is the fully-qualified name of the GroupBuyService's
+	// MoveBundleItem RPC.
+	GroupBuyServiceMoveBundleItemProcedure = "/buygo.v1.GroupBuyService/MoveBundleItem"
 	// GroupBuyServicePreviewBundleChangeProcedure is the fully-qualified name of the GroupBuyService's
 	// PreviewBundleChange RPC.
 	GroupBuyServicePreviewBundleChangeProcedure = "/buygo.v1.GroupBuyService/PreviewBundleChange"
@@ -415,8 +418,11 @@ type GroupBuyServiceClient interface {
 	// the new owner at their price. Not once ordered.
 	// Access: Authenticated (creator or manager)
 	ChangeBundleOwner(context.Context, *connect.Request[v1.ChangeBundleOwnerRequest]) (*connect.Response[v1.ChangeBundleOwnerResponse], error)
-	// What appointing an owner or changing one would do, computed as the write does, without
-	// changing anything (BD-53).
+	// Moves all or part of a line in a settled, not yet ordered bundle to another member (BD-39).
+	// Access: Authenticated (creator or manager)
+	MoveBundleItem(context.Context, *connect.Request[v1.MoveBundleItemRequest]) (*connect.Response[v1.MoveBundleItemResponse], error)
+	// What appointing an owner, changing one or moving a piece would do, computed as the write
+	// does, without changing anything (BD-53).
 	// Access: Authenticated (creator or manager)
 	PreviewBundleChange(context.Context, *connect.Request[v1.PreviewBundleChangeRequest]) (*connect.Response[v1.PreviewBundleChangeResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
@@ -799,6 +805,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("ChangeBundleOwner")),
 			connect.WithClientOptions(opts...),
 		),
+		moveBundleItem: connect.NewClient[v1.MoveBundleItemRequest, v1.MoveBundleItemResponse](
+			httpClient,
+			baseURL+GroupBuyServiceMoveBundleItemProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("MoveBundleItem")),
+			connect.WithClientOptions(opts...),
+		),
 		previewBundleChange: connect.NewClient[v1.PreviewBundleChangeRequest, v1.PreviewBundleChangeResponse](
 			httpClient,
 			baseURL+GroupBuyServicePreviewBundleChangeProcedure,
@@ -1164,6 +1176,7 @@ type groupBuyServiceClient struct {
 	advanceBundles               *connect.Client[v1.AdvanceBundlesRequest, v1.AdvanceBundlesResponse]
 	failBundle                   *connect.Client[v1.FailBundleRequest, v1.FailBundleResponse]
 	changeBundleOwner            *connect.Client[v1.ChangeBundleOwnerRequest, v1.ChangeBundleOwnerResponse]
+	moveBundleItem               *connect.Client[v1.MoveBundleItemRequest, v1.MoveBundleItemResponse]
 	previewBundleChange          *connect.Client[v1.PreviewBundleChangeRequest, v1.PreviewBundleChangeResponse]
 	saveMyOrder                  *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
 	getMyGroupBuyOrder           *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
@@ -1369,6 +1382,11 @@ func (c *groupBuyServiceClient) FailBundle(ctx context.Context, req *connect.Req
 // ChangeBundleOwner calls buygo.v1.GroupBuyService.ChangeBundleOwner.
 func (c *groupBuyServiceClient) ChangeBundleOwner(ctx context.Context, req *connect.Request[v1.ChangeBundleOwnerRequest]) (*connect.Response[v1.ChangeBundleOwnerResponse], error) {
 	return c.changeBundleOwner.CallUnary(ctx, req)
+}
+
+// MoveBundleItem calls buygo.v1.GroupBuyService.MoveBundleItem.
+func (c *groupBuyServiceClient) MoveBundleItem(ctx context.Context, req *connect.Request[v1.MoveBundleItemRequest]) (*connect.Response[v1.MoveBundleItemResponse], error) {
+	return c.moveBundleItem.CallUnary(ctx, req)
 }
 
 // PreviewBundleChange calls buygo.v1.GroupBuyService.PreviewBundleChange.
@@ -1772,8 +1790,11 @@ type GroupBuyServiceHandler interface {
 	// the new owner at their price. Not once ordered.
 	// Access: Authenticated (creator or manager)
 	ChangeBundleOwner(context.Context, *connect.Request[v1.ChangeBundleOwnerRequest]) (*connect.Response[v1.ChangeBundleOwnerResponse], error)
-	// What appointing an owner or changing one would do, computed as the write does, without
-	// changing anything (BD-53).
+	// Moves all or part of a line in a settled, not yet ordered bundle to another member (BD-39).
+	// Access: Authenticated (creator or manager)
+	MoveBundleItem(context.Context, *connect.Request[v1.MoveBundleItemRequest]) (*connect.Response[v1.MoveBundleItemResponse], error)
+	// What appointing an owner, changing one or moving a piece would do, computed as the write
+	// does, without changing anything (BD-53).
 	// Access: Authenticated (creator or manager)
 	PreviewBundleChange(context.Context, *connect.Request[v1.PreviewBundleChangeRequest]) (*connect.Response[v1.PreviewBundleChangeResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
@@ -2150,6 +2171,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		GroupBuyServiceChangeBundleOwnerProcedure,
 		svc.ChangeBundleOwner,
 		connect.WithSchema(groupBuyServiceMethods.ByName("ChangeBundleOwner")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceMoveBundleItemHandler := connect.NewUnaryHandler(
+		GroupBuyServiceMoveBundleItemProcedure,
+		svc.MoveBundleItem,
+		connect.WithSchema(groupBuyServiceMethods.ByName("MoveBundleItem")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServicePreviewBundleChangeHandler := connect.NewUnaryHandler(
@@ -2544,6 +2571,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceFailBundleHandler.ServeHTTP(w, r)
 		case GroupBuyServiceChangeBundleOwnerProcedure:
 			groupBuyServiceChangeBundleOwnerHandler.ServeHTTP(w, r)
+		case GroupBuyServiceMoveBundleItemProcedure:
+			groupBuyServiceMoveBundleItemHandler.ServeHTTP(w, r)
 		case GroupBuyServicePreviewBundleChangeProcedure:
 			groupBuyServicePreviewBundleChangeHandler.ServeHTTP(w, r)
 		case GroupBuyServiceSaveMyOrderProcedure:
@@ -2781,6 +2810,10 @@ func (UnimplementedGroupBuyServiceHandler) FailBundle(context.Context, *connect.
 
 func (UnimplementedGroupBuyServiceHandler) ChangeBundleOwner(context.Context, *connect.Request[v1.ChangeBundleOwnerRequest]) (*connect.Response[v1.ChangeBundleOwnerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ChangeBundleOwner is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) MoveBundleItem(context.Context, *connect.Request[v1.MoveBundleItemRequest]) (*connect.Response[v1.MoveBundleItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.MoveBundleItem is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) PreviewBundleChange(context.Context, *connect.Request[v1.PreviewBundleChangeRequest]) (*connect.Response[v1.PreviewBundleChangeResponse], error) {

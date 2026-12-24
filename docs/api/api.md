@@ -235,6 +235,8 @@
     - [ManagerGroupBuy](#buygo-v1-ManagerGroupBuy)
     - [MarkOrderDeliveredRequest](#buygo-v1-MarkOrderDeliveredRequest)
     - [MarkOrderDeliveredResponse](#buygo-v1-MarkOrderDeliveredResponse)
+    - [MoveBundleItemRequest](#buygo-v1-MoveBundleItemRequest)
+    - [MoveBundleItemResponse](#buygo-v1-MoveBundleItemResponse)
     - [NewBundle](#buygo-v1-NewBundle)
     - [OpenBundleRequest](#buygo-v1-OpenBundleRequest)
     - [OpenBundleResponse](#buygo-v1-OpenBundleResponse)
@@ -4200,6 +4202,45 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+<a name="buygo-v1-MoveBundleItemRequest"></a>
+
+### MoveBundleItemRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_item_id | [string](#string) |  |  |
+| quantity | [int32](#int32) |  | 1 to the line&#39;s |
+| to_user_id | [string](#string) |  | required; the screen fills in the owner |
+| contact | [Contact](#buygo-v1-Contact) |  | required when they have no order |
+| expected_from_user_id | [string](#string) |  | What the manager saw; anything else now is a CONFLICT (BD-39). |
+| expected_owner_user_id | [string](#string) |  |  |
+| expected_line_quantity | [int32](#int32) |  |  |
+| expected_receiver_amount | [int64](#int64) |  | PreviewBundleChange&#39;s receiver_amount and giver_amount. |
+| expected_giver_amount | [int64](#int64) |  |  |
+| expected_confirmed_share | [bool](#bool) |  | PreviewBundleChange&#39;s has_confirmed_share; a share confirmed since is a CONFLICT. |
+
+
+
+
+
+
+<a name="buygo-v1-MoveBundleItemResponse"></a>
+
+### MoveBundleItemResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle | [Bundle](#buygo-v1-Bundle) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-NewBundle"></a>
 
 ### NewBundle
@@ -4524,6 +4565,8 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | ----- | ---- | ----- | ----------- |
 | open_product_id | [string](#string) |  | appoint user_id as a new bundle&#39;s owner |
 | change_bundle_id | [string](#string) |  | make user_id its owner |
+| move_order_item_id | [string](#string) |  | move quantity of the line to user_id |
+| quantity | [int32](#int32) |  | for a move |
 | user_id | [string](#string) |  |  |
 
 
@@ -4545,6 +4588,8 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | worst_case_amount | [int64](#int64) |  | how much user_id&#39;s could go up in all, if everyone else unclaims |
 | receiver_has_order | [bool](#bool) |  | false: ask for a contact |
 | has_confirmed_share | [bool](#bool) |  | the group buy has a confirmed cost share |
+| giver_user_id | [string](#string) |  | for a move |
+| line_quantity | [int32](#int32) |  | for a move |
 
 
 
@@ -5966,7 +6011,8 @@ GroupBuyService manages group buying projects, products, and pricing.
 | AdvanceBundles | [AdvanceBundlesRequest](#buygo-v1-AdvanceBundlesRequest) | [AdvanceBundlesResponse](#buygo-v1-AdvanceBundlesResponse) | Moves whole bundles, or some of their pieces, to a later status (BD-36). Leaving &#34;unordered&#34; settles those not yet settled first (BD-32). Access: Authenticated (creator or manager) |
 | FailBundle | [FailBundleRequest](#buygo-v1-FailBundleRequest) | [FailBundleResponse](#buygo-v1-FailBundleResponse) | Fails one whole bundle: every line in it (BD-38). No piece of it may be delivered. Access: Authenticated (creator or manager) |
 | ChangeBundleOwner | [ChangeBundleOwnerRequest](#buygo-v1-ChangeBundleOwnerRequest) | [ChangeBundleOwnerResponse](#buygo-v1-ChangeBundleOwnerResponse) | Makes another member a bundle&#39;s owner (BD-23, BD-24). Once settled, the fallen lines move to the new owner at their price. Not once ordered. Access: Authenticated (creator or manager) |
-| PreviewBundleChange | [PreviewBundleChangeRequest](#buygo-v1-PreviewBundleChangeRequest) | [PreviewBundleChangeResponse](#buygo-v1-PreviewBundleChangeResponse) | What appointing an owner or changing one would do, computed as the write does, without changing anything (BD-53). Access: Authenticated (creator or manager) |
+| MoveBundleItem | [MoveBundleItemRequest](#buygo-v1-MoveBundleItemRequest) | [MoveBundleItemResponse](#buygo-v1-MoveBundleItemResponse) | Moves all or part of a line in a settled, not yet ordered bundle to another member (BD-39). Access: Authenticated (creator or manager) |
+| PreviewBundleChange | [PreviewBundleChangeRequest](#buygo-v1-PreviewBundleChangeRequest) | [PreviewBundleChangeResponse](#buygo-v1-PreviewBundleChangeResponse) | What appointing an owner, changing one or moving a piece would do, computed as the write does, without changing anything (BD-53). Access: Authenticated (creator or manager) |
 | SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |

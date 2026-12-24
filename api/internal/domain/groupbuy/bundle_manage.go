@@ -194,3 +194,47 @@ func (g *GroupBuy) newUnitPrice(o *Order, p *Product, specID string) *int64 {
 	}
 	return nil
 }
+
+// Move is what moving a piece to another member does.
+type Move struct {
+	// Line is the new line on the receiver's order, without an ID.
+	Line *OrderItem
+	// Receiver and Giver are how much the receiver's goods go up and the
+	// giver's down.
+	Receiver, Giver int64
+}
+
+// PlanMove computes the move of quantity of the line it, in p's bundle b,
+// from the giver's order to the receiver's (BD-39): a new line at the
+// receiver's price with the old order time, fallen when the receiver owns the
+// bundle and their claim otherwise.
+func (g *GroupBuy) PlanMove(p *Product, b *Bundle, giver, receiver *Order, it *OrderItem, quantity int) (*Move, error) {
+	line := *it
+	line.ID, line.OrderID, line.Quantity = "", receiver.ID, quantity
+	line.UnitPrice, line.UnitFee = g.newUnitPrice(receiver, p, it.SpecID), 0
+	line.BundleFallback = receiver.UserID == b.OwnerID
+	out := &Move{Line: &line}
+	var err error
+	if out.Receiver, err = g.goodsAdded(receiver, []*OrderItem{&line}); err != nil {
+		return nil, err
+	}
+	var kept []*OrderItem
+	for _, x := range giver.Items {
+		if x.ID == it.ID {
+			if x.Quantity == quantity {
+				continue
+			}
+			left := *x
+			left.Quantity -= quantity
+			x = &left
+		}
+		kept = append(kept, x)
+	}
+	before, err := g.GoodsOf(giver, giver.Items)
+	if err != nil {
+		return nil, err
+	}
+	after, err := g.GoodsOf(giver, kept)
+	out.Giver = before - after
+	return out, err
+}

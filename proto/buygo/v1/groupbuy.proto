@@ -247,8 +247,11 @@ service GroupBuyService {
   // the new owner at their price. Not once ordered.
   // Access: Authenticated (creator or manager)
   rpc ChangeBundleOwner(ChangeBundleOwnerRequest) returns (ChangeBundleOwnerResponse);
-  // What appointing an owner or changing one would do, computed as the write does, without
-  // changing anything (BD-53).
+  // Moves all or part of a line in a settled, not yet ordered bundle to another member (BD-39).
+  // Access: Authenticated (creator or manager)
+  rpc MoveBundleItem(MoveBundleItemRequest) returns (MoveBundleItemResponse);
+  // What appointing an owner, changing one or moving a piece would do, computed as the write
+  // does, without changing anything (BD-53).
   // Access: Authenticated (creator or manager)
   rpc PreviewBundleChange(PreviewBundleChangeRequest) returns (PreviewBundleChangeResponse);
 
@@ -1129,11 +1132,33 @@ message ChangeBundleOwnerResponse {
   Bundle bundle = 1;
 }
 
+message MoveBundleItemRequest {
+  string order_item_id = 1;
+  int32 quantity = 2;     // 1 to the line's
+  string to_user_id = 3;  // required; the screen fills in the owner
+  Contact contact = 4;    // required when they have no order
+  // What the manager saw; anything else now is a CONFLICT (BD-39).
+  string expected_from_user_id = 5;
+  string expected_owner_user_id = 6;
+  int32 expected_line_quantity = 7;
+  // PreviewBundleChange's receiver_amount and giver_amount.
+  int64 expected_receiver_amount = 8;
+  int64 expected_giver_amount = 9;
+  // PreviewBundleChange's has_confirmed_share; a share confirmed since is a CONFLICT.
+  bool expected_confirmed_share = 10;
+}
+
+message MoveBundleItemResponse {
+  Bundle bundle = 1;
+}
+
 message PreviewBundleChangeRequest {
   oneof change {
     string open_product_id = 1;   // appoint user_id as a new bundle's owner
     string change_bundle_id = 2;  // make user_id its owner
+    string move_order_item_id = 3;  // move quantity of the line to user_id
   }
+  int32 quantity = 4;  // for a move
   string user_id = 5;
 }
 
@@ -1144,6 +1169,8 @@ message PreviewBundleChangeResponse {
   int64 worst_case_amount = 4;     // how much user_id's could go up in all, if everyone else unclaims
   bool receiver_has_order = 5;     // false: ask for a contact
   bool has_confirmed_share = 6;    // the group buy has a confirmed cost share
+  string giver_user_id = 7;        // for a move
+  int32 line_quantity = 8;         // for a move
 }
 
 message ListPastBundlesRequest {

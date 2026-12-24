@@ -45,6 +45,26 @@ func TestRule_AZ01_ForeignIdsRejected_BundleManagement(t *testing.T) {
 			return err
 		},
 	}
+	var item string
+	require.NoError(t, sh.db.Raw(`SELECT id FROM order_items WHERE bundle_id = ?`, id).Scan(&item).Error)
+	for name, call := range map[string]func(ctx context.Context, itemID string) error{
+		"MoveBundleItem": func(ctx context.Context, itemID string) error {
+			_, err := sh.svc.MoveBundleItem(ctx, service.MoveBundleItemInput{ItemID: itemID, Quantity: 1, ToUserID: seen.OwnerUserID,
+				ExpectedFromUserID: seen.OwnerUserID, ExpectedOwnerUserID: seen.OwnerUserID, ExpectedLineQuantity: 1})
+			return err
+		},
+		"PreviewBundleChange a move": func(ctx context.Context, itemID string) error {
+			_, err := sh.svc.PreviewBundleChange(ctx, service.BundleChangeInput{MoveItemID: itemID, Quantity: 1, UserID: seen.OwnerUserID})
+			return err
+		},
+	} {
+		calls[name] = func(ctx context.Context, bundleID string) error {
+			if bundleID != id {
+				return call(ctx, bundleID) // an unknown line
+			}
+			return call(ctx, item)
+		}
+	}
 	// Past the deadline, too: nothing is settled for a refused request.
 	sh.passDeadline(t)
 	before := sh.snapshotAll(t)

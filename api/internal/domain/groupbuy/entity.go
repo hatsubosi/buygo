@@ -677,6 +677,9 @@ type Repository interface {
 	// WriteBundles runs a manager's write of bundles in one transaction,
 	// with the group buy row FOR SHARE.
 	WriteBundles(ctx context.Context, groupBuyID string, write func(tx BundleTx) error) error
+	// LocateItem finds the group buy, product and bundle of an order line;
+	// the bundle is empty for an ordinary line.
+	LocateItem(ctx context.Context, itemID string) (groupBuyID, productID, bundleID string, err error)
 	// ReadBundleChange reads, in one snapshot, what a change of a bundle
 	// would read; it writes nothing.
 	ReadBundleChange(ctx context.Context, groupBuyID string, read func(tx BundleTx) error) error
@@ -1003,6 +1006,10 @@ type BundleTx interface {
 	// quantity, from one order to another at their UnitPrice; a conflict when
 	// one of them is not as it was.
 	MoveFallen(lines []*OrderItem, fromOrderID, toOrderID string) error
+	// MoveItem takes line.Quantity off from, still unordered and as read,
+	// deleting it when nothing is left, and stores line; a conflict when from
+	// is not as it was.
+	MoveItem(from, line *OrderItem) error
 	// ChangeOwner gives the bundle, not yet ordered or failed, from one
 	// member to another; a conflict otherwise.
 	ChangeOwner(bundleID, from, to string) error

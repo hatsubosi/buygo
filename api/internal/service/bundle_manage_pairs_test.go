@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -540,5 +541,150 @@ func TestBundleChangeOwnerAgainstReprice(t *testing.T) {
 		require.NoError(t, repriceErr)
 		require.ErrorIs(t, changeErr, domainerr.ErrAborted)
 		assert.Empty(t, f.broken(t))
+	})
+}
+
+// moveSetup is the settled figures' box and the move of one line as
+// previewed: the owner's J to the claimer, or with claimed the claimer's C to
+// a member of its own.
+func moveSetup(t *testing.T, claimed bool) (f *figures, in service.MoveBundleItemInput, to string) {
+	t.Helper()
+	f = newFigures(t, nil)
+	pgtest.FailOnDeadlock(t, f.db)
+	to = f.other
+	from, spec := f.owner, f.s[9]
+	if claimed {
+		u, ctx := f.buyer(t)
+		f.save(t, ctx, f.order(want(f.snack, 1)))
+		to, from, spec = u.ID, f.other, f.s[2]
+	}
+	f.to(t, groupbuy.GroupBuyStatusEnded)
+	return f, f.previewedMove(t, f.lineOf(t, from, f.id, spec), to, 1), to
+}
+
+// P28: moving a piece against changing the owner.
+func TestBundleMoveAgainstChangeOwner(t *testing.T) {
+	t.Run("the change first", func(t *testing.T) {
+		f, in, _ := moveSetup(t, false)
+		changeErr, moveErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner),
+			f.changeCall(f.ownerChange(f.other, true)), f.moveCall(in))
+		require.NoError(t, changeErr)
+		require.ErrorIs(t, moveErr, domainerr.ErrAborted)
+		assert.Empty(t, f.broken(t))
+	})
+	t.Run("the move first", func(t *testing.T) {
+		f, in, _ := moveSetup(t, false)
+		moveErr, changeErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner),
+			f.moveCall(in), f.changeCall(f.ownerChange(f.other, true)))
+		require.NoError(t, moveErr)
+		require.ErrorIs(t, changeErr, domainerr.ErrAborted, "two pieces fall now, not three")
+		assert.Empty(t, f.broken(t))
+	})
+	t.Run("racing", func(t *testing.T) {
+		f, in, _ := moveSetup(t, false)
+		change := f.changeCall(f.ownerChange(f.other, true))
+		j := f.lineOf(t, f.owner, f.id, f.s[9])
+		for round := range raceRounds {
+			in.ItemID = j
+			errs := released(2, func(i int) error { return []func() error{change, f.moveCall(in)}[i]() })
+			require.True(t, (errs[0] == nil) != (errs[1] == nil), "round %d: %v / %v", round, errs[0], errs[1])
+			for _, err := range errs {
+				if err != nil {
+					require.ErrorIs(t, err, domainerr.ErrAborted, "round %d", round)
+				}
+			}
+			require.Empty(t, f.wrongPieces(t), "round %d", round)
+			// Settle afresh, the owner's again.
+			f.untouched(t)
+			require.NoError(t, f.db.Exec(`UPDATE bundles SET owner_id = ?, self_opened = true`, f.owner).Error)
+			require.NoError(t, f.db.Exec(`DELETE FROM order_items WHERE spec_id = ? AND order_id = ?`, f.s[9].ID, f.orderOfUser(t, f.other)).Error)
+			require.Equal(t, 1, f.job(t))
+			j = f.lineOf(t, f.owner, f.id, f.s[9])
+		}
+	})
+}
+
+// P29: moving a piece against ordering the box.
+func TestBundleMoveAgainstAdvance(t *testing.T) {
+	for name, claimed := range map[string]bool{"a claim moved": true, "a fallen piece moved": false} {
+		t.Run(name+", the move first", func(t *testing.T) {
+			f, in, to := moveSetup(t, claimed)
+			early := f.earlyCall(f.settledSeen())
+			moveErr, earlyErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), f.moveCall(in), early)
+			require.NoError(t, moveErr)
+			if claimed {
+				// What falls to the owner is as seen: the new line goes too.
+				require.NoError(t, earlyErr)
+				assert.Equal(t, 1, f.count2(t, `SELECT count(*) FROM order_items WHERE order_id = ? AND bundle_id = ? AND status = 'ordered'`,
+					f.orderOfUser(t, to), f.id))
+			} else {
+				require.ErrorIs(t, earlyErr, domainerr.ErrAborted)
+			}
+			assert.Empty(t, f.broken(t))
+		})
+		t.Run(name+", the advance first", func(t *testing.T) {
+			f, in, _ := moveSetup(t, claimed)
+			earlyErr, moveErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), f.earlyCall(f.settledSeen()), f.moveCall(in))
+			require.NoError(t, earlyErr)
+			require.ErrorIs(t, moveErr, service.ErrFailedPrecondition)
+			assert.Empty(t, f.broken(t))
+		})
+	}
+	t.Run("racing", func(t *testing.T) {
+		f, in, _ := moveSetup(t, true)
+		early := f.earlyCall(f.settledSeen())
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{f.moveCall(in), early}[i]() })
+			require.NoError(t, errs[1], "round %d", round)
+			if errs[0] != nil {
+				require.ErrorIs(t, errs[0], service.ErrFailedPrecondition, "round %d", round)
+			}
+			require.Empty(t, f.broken(t), "round %d", round)
+			// The line back where it was, the box unordered again.
+			require.NoError(t, f.db.Exec(`UPDATE order_items SET status = 'unordered'`).Error)
+			require.NoError(t, f.db.Exec(`UPDATE bundles SET ordered_at = NULL`).Error)
+			require.NoError(t, f.db.Exec(`UPDATE order_items SET order_id = ? WHERE spec_id = ?`, f.orderOfUser(t, f.other), f.s[2].ID).Error)
+			require.NoError(t, f.db.Raw(`SELECT id FROM order_items WHERE spec_id = ?`, f.s[2].ID).Scan(&in.ItemID).Error)
+		}
+	})
+}
+
+// P30: moving a piece against a reopening.
+func TestBundleMoveAgainstReopen(t *testing.T) {
+	t.Run("a claim moved first stays theirs", func(t *testing.T) {
+		f, in, to := moveSetup(t, true)
+		moveErr, reopenErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), f.moveCall(in), f.reopening())
+		require.NoError(t, moveErr)
+		require.NoError(t, reopenErr)
+		assert.Equal(t, 1, f.count2(t, `SELECT count(*) FROM order_items WHERE order_id = ? AND bundle_id = ?`, f.orderOfUser(t, to), f.id))
+		assert.Empty(t, f.marks(t, f.id))
+		assert.Empty(t, f.broken(t))
+	})
+	for name, claimed := range map[string]bool{"a claim": true, "a fallen piece": false} {
+		t.Run("the reopening first, "+name, func(t *testing.T) {
+			f, in, _ := moveSetup(t, claimed)
+			reopenErr, moveErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), f.reopening(), f.moveCall(in))
+			require.NoError(t, reopenErr)
+			require.Error(t, moveErr)
+			assert.True(t, errors.Is(moveErr, service.ErrNotFound) || errors.Is(moveErr, domainerr.ErrAborted) ||
+				errors.Is(moveErr, service.ErrFailedPrecondition), "%v", moveErr)
+			assert.Empty(t, f.fallen(t, f.id))
+			assert.Empty(t, f.broken(t))
+		})
+	}
+	t.Run("racing", func(t *testing.T) {
+		f, in, _ := moveSetup(t, false)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{f.moveCall(in), f.reopening()}[i]() })
+			require.NoError(t, errs[1], "round %d", round)
+			if errs[0] != nil {
+				require.True(t, errors.Is(errs[0], service.ErrNotFound) || errors.Is(errs[0], domainerr.ErrAborted) ||
+					errors.Is(errs[0], service.ErrFailedPrecondition), "round %d: %v", round, errs[0])
+			}
+			require.Empty(t, f.broken(t), "round %d", round)
+			require.NoError(t, f.db.Exec(`DELETE FROM order_items WHERE spec_id = ? AND bundle_id = ?`, f.s[9].ID, f.id).Error)
+			f.to(t, groupbuy.GroupBuyStatusEnded)
+			in.ItemID = f.lineOf(t, f.owner, f.id, f.s[9])
+		}
 	})
 }

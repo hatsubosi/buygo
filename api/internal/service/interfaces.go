@@ -23,6 +23,7 @@ type GroupBuyServiceInterface interface {
 	AdvanceBundles(ctx context.Context, in AdvanceBundlesInput) (*AdvanceBundlesResult, error)
 	FailBundle(ctx context.Context, bundleID string, expectedConfirmedShare bool) (*BundleView, error)
 	ChangeBundleOwner(ctx context.Context, in ChangeBundleOwnerInput) (*BundleView, error)
+	MoveBundleItem(ctx context.Context, in MoveBundleItemInput) (*BundleView, error)
 	PreviewBundleChange(ctx context.Context, in BundleChangeInput) (*BundlePreview, error)
 	ListAllGroupBuys(ctx context.Context, query string, limit, offset int) ([]*GroupBuyView, int, error)
 	UpdateGroupBuy(ctx context.Context, id string, in GroupBuySettingsInput) (*GroupBuyView, []*groupbuy.Product, error)

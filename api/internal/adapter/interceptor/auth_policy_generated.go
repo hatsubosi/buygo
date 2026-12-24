@@ -91,6 +91,7 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.GroupBuyServiceListRateRoundingTemplatesProcedure:    accessAuthenticated,
 	buygov1connect.GroupBuyServiceListSpecTemplatesProcedure:            accessAuthenticated,
 	buygov1connect.GroupBuyServiceMarkOrderDeliveredProcedure:           accessAuthenticated,
+	buygov1connect.GroupBuyServiceMoveBundleItemProcedure:               accessAuthenticated,
 	buygov1connect.GroupBuyServiceOpenBundleProcedure:                   accessAuthenticated,
 	buygov1connect.GroupBuyServicePreviewAdvanceProcedure:               accessAuthenticated,
 	buygov1connect.GroupBuyServicePreviewBundleChangeProcedure:          accessAuthenticated,

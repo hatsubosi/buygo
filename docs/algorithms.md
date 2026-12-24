@@ -57,7 +57,7 @@
 
 1. **任何會新增、修改、刪除 `order_items` 的交易，都要先用 `FOR UPDATE` 鎖住它會碰到的規格列**（依規格 ID 由小到大）。
    開一套（`SaveMyOrder` 的 `open_bundles`）與取消一套另外鎖那項商品的全部規格。
-   這包含：結算（A-23）、重新開放的收回（A-23，刪明細）、SaveMyOrder、AdjustOrder、AdvanceStatus、AdvanceBundles、FailBundle、ChangeBundleOwner、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
+   這包含：結算（A-23）、重新開放的收回（A-23，刪明細）、SaveMyOrder、AdjustOrder、AdvanceStatus、AdvanceBundles、FailBundle、ChangeBundleOwner、MoveBundleItem、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
    改規格的數量上限（UpdateProduct）也要先鎖那一列。這樣同一個規格上的所有寫入都是排隊的，不會互相看到過期的資料，也不會死結。
    活動相同：任何會動 `registration_items` 的**名額數或列的增減**的交易先鎖它碰到的 `event_items` 列；改項目的上限也是。
    例外：`AcceptProposal` 的規格是同一筆交易剛建的，提交之前別人看不到，不用鎖，也不會有人等它。
@@ -1219,6 +1219,13 @@ ChangeBundleOwner（BD-23、BD-24）
    AND status = 'unordered' AND quantity = 讀到的，各一列；兩張訂單的 updated_at
 7. UPDATE bundles SET owner_id = 新, self_opened = false WHERE id = ? AND owner_id = 舊 AND ordered_at IS NULL
    AND failed_at IS NULL，一列
+
+MoveBundleItem（BD-39）：第 2 步鎖的是那一項商品的全部規格
+3'. 重讀之後：沒結算（開放中 → FailedPrecondition，否則 CONFLICT）、已下單、失敗；主人不是看到的 → CONFLICT
+4'. 對方沒有訂單就先 INSERT，再依 ID 一次鎖原持有人、對方、主人的訂單
+5. 讀那筆明細：不在、持有人或數量和看到的不同 → CONFLICT；之後是狀態、對象、數量、上限、分攤與兩邊金額
+6. 原明細減掉或刪除（WHERE … AND status = 'unordered' AND quantity = 讀到的，一列）、INSERT 一筆給對方；兩張訂單的 updated_at
+7. 對方應付變高的 amount_due 最後寫
 
 PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不鎖、不寫、不替人結算。
 

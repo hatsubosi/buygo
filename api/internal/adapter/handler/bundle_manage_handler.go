@@ -97,8 +97,9 @@ func (h *GroupBuyHandler) PreviewBundleChange(ctx context.Context, req *connect.
 	if err := checkID(m.UserId); err != nil {
 		return nil, err
 	}
-	in := service.BundleChangeInput{OpenProductID: m.GetOpenProductId(), ChangeBundleID: m.GetChangeBundleId(), UserID: m.UserId}
-	for _, id := range []string{in.OpenProductID, in.ChangeBundleID} {
+	in := service.BundleChangeInput{OpenProductID: m.GetOpenProductId(), ChangeBundleID: m.GetChangeBundleId(),
+		MoveItemID: m.GetMoveOrderItemId(), Quantity: int(m.Quantity), UserID: m.UserId}
+	for _, id := range []string{in.OpenProductID, in.ChangeBundleID, in.MoveItemID} {
 		if id != "" {
 			if err := checkID(id); err != nil {
 				return nil, err
@@ -110,9 +111,31 @@ func (h *GroupBuyHandler) PreviewBundleChange(ctx context.Context, req *connect.
 		return nil, mapError(err)
 	}
 	out := &v1.PreviewBundleChangeResponse{ReceiverAmount: p.ReceiverAmount, GiverAmount: p.GiverAmount,
-		WorstCaseAmount: p.WorstCaseAmount, ReceiverHasOrder: p.ReceiverHasOrder, HasConfirmedShare: p.HasConfirmedShare}
+		WorstCaseAmount: p.WorstCaseAmount, ReceiverHasOrder: p.ReceiverHasOrder, HasConfirmedShare: p.HasConfirmedShare,
+		GiverUserId: p.GiverUserID, LineQuantity: safeIntToInt32(p.LineQuantity)}
 	if p.Seen != nil {
 		out.Seen = toProtoBundlesSeen([]domainerr.BundleSeen{*p.Seen})[0]
 	}
 	return connect.NewResponse(out), nil
+}
+
+// MoveBundleItem moves a piece of a settled bundle to another member (BD-39).
+func (h *GroupBuyHandler) MoveBundleItem(ctx context.Context, req *connect.Request[v1.MoveBundleItemRequest]) (*connect.Response[v1.MoveBundleItemResponse], error) {
+	m := req.Msg
+	if err := checkIDs([]string{m.OrderItemId, m.ToUserId, m.ExpectedFromUserId, m.ExpectedOwnerUserId}); err != nil {
+		return nil, err
+	}
+	in := service.MoveBundleItemInput{ItemID: m.OrderItemId, Quantity: int(m.Quantity), ToUserID: m.ToUserId,
+		ExpectedFromUserID: m.ExpectedFromUserId, ExpectedOwnerUserID: m.ExpectedOwnerUserId,
+		ExpectedLineQuantity: int(m.ExpectedLineQuantity), ExpectedReceiverAmount: m.ExpectedReceiverAmount,
+		ExpectedGiverAmount: m.ExpectedGiverAmount, ExpectedConfirmedShare: m.ExpectedConfirmedShare}
+	if c := m.Contact; c != nil {
+		platform, _ := fromProtoContactPlatform(c.Platform)
+		in.Contact = &service.ContactInput{Platform: platform, Handle: c.Handle, Note: c.Note}
+	}
+	view, err := h.svc.MoveBundleItem(ctx, in)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.MoveBundleItemResponse{Bundle: toProtoOpenBundle(view)}), nil
 }
