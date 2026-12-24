@@ -197,6 +197,8 @@ const (
 	DeletionBlockerKind_DELETION_BLOCKER_KIND_GROUP_BUY_NOT_ARCHIVED DeletionBlockerKind = 5
 	// The caller created an event that is not archived.
 	DeletionBlockerKind_DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED DeletionBlockerKind = 6
+	// The caller owns a bundle that is not ordered yet, in a group buy that is not archived.
+	DeletionBlockerKind_DELETION_BLOCKER_KIND_BUNDLE_OWNER DeletionBlockerKind = 7
 )
 
 // Enum value maps for DeletionBlockerKind.
@@ -209,6 +211,7 @@ var (
 		4: "DELETION_BLOCKER_KIND_REGISTRATION_NOT_ENDED",
 		5: "DELETION_BLOCKER_KIND_GROUP_BUY_NOT_ARCHIVED",
 		6: "DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED",
+		7: "DELETION_BLOCKER_KIND_BUNDLE_OWNER",
 	}
 	DeletionBlockerKind_value = map[string]int32{
 		"DELETION_BLOCKER_KIND_UNSPECIFIED":            0,
@@ -218,6 +221,7 @@ var (
 		"DELETION_BLOCKER_KIND_REGISTRATION_NOT_ENDED": 4,
 		"DELETION_BLOCKER_KIND_GROUP_BUY_NOT_ARCHIVED": 5,
 		"DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED":     6,
+		"DELETION_BLOCKER_KIND_BUNDLE_OWNER":           7,
 	}
 )
 
@@ -4081,7 +4085,7 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x11NotificationClass\x12\"\n" +
 	"\x1eNOTIFICATION_CLASS_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bNOTIFICATION_CLASS_ACTIVITY\x10\x01\x12\x1f\n" +
-	"\x1bNOTIFICATION_CLASS_DEADLINE\x10\x02*\xca\x02\n" +
+	"\x1bNOTIFICATION_CLASS_DEADLINE\x10\x02*\xf2\x02\n" +
 	"\x13DeletionBlockerKind\x12%\n" +
 	"!DELETION_BLOCKER_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eDELETION_BLOCKER_KIND_SYSADMIN\x10\x01\x12,\n" +
@@ -4089,7 +4093,8 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"$DELETION_BLOCKER_KIND_ORDER_NOT_PAID\x10\x03\x120\n" +
 	",DELETION_BLOCKER_KIND_REGISTRATION_NOT_ENDED\x10\x04\x120\n" +
 	",DELETION_BLOCKER_KIND_GROUP_BUY_NOT_ARCHIVED\x10\x05\x12,\n" +
-	"(DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED\x10\x06*z\n" +
+	"(DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED\x10\x06\x12&\n" +
+	"\"DELETION_BLOCKER_KIND_BUNDLE_OWNER\x10\a*z\n" +
 	"\x11ManagerInviteKind\x12#\n" +
 	"\x1fMANAGER_INVITE_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMANAGER_INVITE_KIND_GROUP_BUY\x10\x01\x12\x1d\n" +

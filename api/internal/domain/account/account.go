@@ -25,6 +25,7 @@ const (
 	RegistrationNotEnded BlockerKind = 4
 	GroupBuyNotArchived  BlockerKind = 5
 	EventNotArchived     BlockerKind = 6
+	BundleOwner          BlockerKind = 7
 )
 
 // Blocker is one thing in the way. GroupBuyID or EventID, and Title, say
@@ -84,6 +85,12 @@ func (h *Holdings) Blockers(now time.Time) ([]Blocker, error) {
 		}
 		if gb.Pricing().Amounts(totals).Summary.Difference > 0 {
 			at.Kind = OrderNotPaid
+			out = append(out, at)
+		}
+		// BD-51: the unclaimed pieces of a bundle still fall to its owner
+		// until it is ordered.
+		if slices.ContainsFunc(o.OwnedBundles, func(b *groupbuy.Bundle) bool { return b.OrderedAt == nil }) {
+			at.Kind = BundleOwner
 			out = append(out, at)
 		}
 	}

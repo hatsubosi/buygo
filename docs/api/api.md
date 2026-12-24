@@ -6923,6 +6923,7 @@ The caller&#39;s own account.
 | DELETION_BLOCKER_KIND_REGISTRATION_NOT_ENDED | 4 | The caller is registered for an event that has not ended. |
 | DELETION_BLOCKER_KIND_GROUP_BUY_NOT_ARCHIVED | 5 | The caller created a group buy that is not archived. |
 | DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED | 6 | The caller created an event that is not archived. |
+| DELETION_BLOCKER_KIND_BUNDLE_OWNER | 7 | The caller owns a bundle that is not ordered yet, in a group buy that is not archived. |
 
 
 
