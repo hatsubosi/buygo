@@ -1303,7 +1303,11 @@ type ErrorDetail struct {
 	// For QUANTITY_EXCEEDED: how many are still available.
 	Remaining int32 `protobuf:"varint,4,opt,name=remaining,proto3" json:"remaining,omitempty"`
 	// Set when the error is about one opened bundle.
-	BundleId      string `protobuf:"bytes,5,opt,name=bundle_id,json=bundleId,proto3" json:"bundle_id,omitempty"`
+	BundleId string `protobuf:"bytes,5,opt,name=bundle_id,json=bundleId,proto3" json:"bundle_id,omitempty"`
+	// With CONFLICT, from a manager's write of a bundle: the bundles that are no longer what the
+	// request says the manager saw, as they are now. What was confirmed no longer holds: show it
+	// again, do not resend.
+	Bundles       []*BundleSeen `protobuf:"bytes,6,rep,name=bundles,proto3" json:"bundles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1371,6 +1375,151 @@ func (x *ErrorDetail) GetBundleId() string {
 		return x.BundleId
 	}
 	return ""
+}
+
+func (x *ErrorDetail) GetBundles() []*BundleSeen {
+	if x != nil {
+		return x.Bundles
+	}
+	return nil
+}
+
+// A bundle as a manager saw it: who pays, for what and how much (BD-33).
+type BundleSeen struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	BundleId    string                 `protobuf:"bytes,1,opt,name=bundle_id,json=bundleId,proto3" json:"bundle_id,omitempty"`
+	OwnerUserId string                 `protobuf:"bytes,2,opt,name=owner_user_id,json=ownerUserId,proto3" json:"owner_user_id,omitempty"`
+	Settled     bool                   `protobuf:"varint,3,opt,name=settled,proto3" json:"settled,omitempty"`
+	// What falls, or fell, to the owner: each piece once, none with 0; the order does not matter.
+	Fallen        []*FallenPiece `protobuf:"bytes,4,rep,name=fallen,proto3" json:"fallen,omitempty"`
+	FallAmount    int64          `protobuf:"varint,5,opt,name=fall_amount,json=fallAmount,proto3" json:"fall_amount,omitempty"` // as Bundle.fall_amount
+	OwnerName     string         `protobuf:"bytes,6,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`     // only in answers; ignored in requests
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BundleSeen) Reset() {
+	*x = BundleSeen{}
+	mi := &file_buygo_v1_common_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BundleSeen) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BundleSeen) ProtoMessage() {}
+
+func (x *BundleSeen) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BundleSeen.ProtoReflect.Descriptor instead.
+func (*BundleSeen) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *BundleSeen) GetBundleId() string {
+	if x != nil {
+		return x.BundleId
+	}
+	return ""
+}
+
+func (x *BundleSeen) GetOwnerUserId() string {
+	if x != nil {
+		return x.OwnerUserId
+	}
+	return ""
+}
+
+func (x *BundleSeen) GetSettled() bool {
+	if x != nil {
+		return x.Settled
+	}
+	return false
+}
+
+func (x *BundleSeen) GetFallen() []*FallenPiece {
+	if x != nil {
+		return x.Fallen
+	}
+	return nil
+}
+
+func (x *BundleSeen) GetFallAmount() int64 {
+	if x != nil {
+		return x.FallAmount
+	}
+	return 0
+}
+
+func (x *BundleSeen) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
+type FallenPiece struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpecId        string                 `protobuf:"bytes,1,opt,name=spec_id,json=specId,proto3" json:"spec_id,omitempty"`
+	Quantity      int32                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FallenPiece) Reset() {
+	*x = FallenPiece{}
+	mi := &file_buygo_v1_common_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FallenPiece) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FallenPiece) ProtoMessage() {}
+
+func (x *FallenPiece) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FallenPiece.ProtoReflect.Descriptor instead.
+func (*FallenPiece) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *FallenPiece) GetSpecId() string {
+	if x != nil {
+		return x.SpecId
+	}
+	return ""
+}
+
+func (x *FallenPiece) GetQuantity() int32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
 }
 
 var File_buygo_v1_common_proto protoreflect.FileDescriptor
@@ -1448,13 +1597,27 @@ const file_buygo_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x123\n" +
 	"\aused_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\x12*\n" +
-	"\aused_by\x18\x06 \x01(\v2\x11.buygo.v1.UserRefR\x06usedBy\"\x9d\x01\n" +
+	"\aused_by\x18\x06 \x01(\v2\x11.buygo.v1.UserRefR\x06usedBy\"\xcd\x01\n" +
 	"\vErrorDetail\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x17\n" +
 	"\aspec_id\x18\x02 \x01(\tR\x06specId\x12\"\n" +
 	"\revent_item_id\x18\x03 \x01(\tR\veventItemId\x12\x1c\n" +
 	"\tremaining\x18\x04 \x01(\x05R\tremaining\x12\x1b\n" +
-	"\tbundle_id\x18\x05 \x01(\tR\bbundleId*\xa4\x01\n" +
+	"\tbundle_id\x18\x05 \x01(\tR\bbundleId\x12.\n" +
+	"\abundles\x18\x06 \x03(\v2\x14.buygo.v1.BundleSeenR\abundles\"\xd6\x01\n" +
+	"\n" +
+	"BundleSeen\x12\x1b\n" +
+	"\tbundle_id\x18\x01 \x01(\tR\bbundleId\x12\"\n" +
+	"\rowner_user_id\x18\x02 \x01(\tR\vownerUserId\x12\x18\n" +
+	"\asettled\x18\x03 \x01(\bR\asettled\x12-\n" +
+	"\x06fallen\x18\x04 \x03(\v2\x15.buygo.v1.FallenPieceR\x06fallen\x12\x1f\n" +
+	"\vfall_amount\x18\x05 \x01(\x03R\n" +
+	"fallAmount\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\x06 \x01(\tR\townerName\"B\n" +
+	"\vFallenPiece\x12\x17\n" +
+	"\aspec_id\x18\x01 \x01(\tR\x06specId\x12\x1a\n" +
+	"\bquantity\x18\x02 \x01(\x05R\bquantity*\xa4\x01\n" +
 	"\x0fContactPlatform\x12 \n" +
 	"\x1cCONTACT_PLATFORM_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CONTACT_PLATFORM_LINE\x10\x01\x12\x1c\n" +
@@ -1504,7 +1667,7 @@ func file_buygo_v1_common_proto_rawDescGZIP() []byte {
 }
 
 var file_buygo_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_buygo_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_buygo_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_buygo_v1_common_proto_goTypes = []any{
 	(ContactPlatform)(0),            // 0: buygo.v1.ContactPlatform
 	(OrganizerContactVisibility)(0), // 1: buygo.v1.OrganizerContactVisibility
@@ -1526,7 +1689,9 @@ var file_buygo_v1_common_proto_goTypes = []any{
 	(*PaymentTotals)(nil),           // 17: buygo.v1.PaymentTotals
 	(*ManagerInvite)(nil),           // 18: buygo.v1.ManagerInvite
 	(*ErrorDetail)(nil),             // 19: buygo.v1.ErrorDetail
-	(*timestamppb.Timestamp)(nil),   // 20: google.protobuf.Timestamp
+	(*BundleSeen)(nil),              // 20: buygo.v1.BundleSeen
+	(*FallenPiece)(nil),             // 21: buygo.v1.FallenPiece
+	(*timestamppb.Timestamp)(nil),   // 22: google.protobuf.Timestamp
 }
 var file_buygo_v1_common_proto_depIdxs = []int32{
 	0,  // 0: buygo.v1.Contact.platform:type_name -> buygo.v1.ContactPlatform
@@ -1534,22 +1699,24 @@ var file_buygo_v1_common_proto_depIdxs = []int32{
 	11, // 2: buygo.v1.OrganizerContacts.contacts:type_name -> buygo.v1.OrganizerContact
 	1,  // 3: buygo.v1.OrganizerContacts.visibility:type_name -> buygo.v1.OrganizerContactVisibility
 	4,  // 4: buygo.v1.Payment.method:type_name -> buygo.v1.PaymentMethod
-	20, // 5: buygo.v1.Payment.paid_at:type_name -> google.protobuf.Timestamp
+	22, // 5: buygo.v1.Payment.paid_at:type_name -> google.protobuf.Timestamp
 	5,  // 6: buygo.v1.Payment.status:type_name -> buygo.v1.PaymentRecordStatus
-	20, // 7: buygo.v1.Payment.confirmed_at:type_name -> google.protobuf.Timestamp
-	20, // 8: buygo.v1.Payment.created_at:type_name -> google.protobuf.Timestamp
+	22, // 7: buygo.v1.Payment.confirmed_at:type_name -> google.protobuf.Timestamp
+	22, // 8: buygo.v1.Payment.created_at:type_name -> google.protobuf.Timestamp
 	4,  // 9: buygo.v1.PaymentInput.method:type_name -> buygo.v1.PaymentMethod
-	20, // 10: buygo.v1.PaymentInput.paid_at:type_name -> google.protobuf.Timestamp
+	22, // 10: buygo.v1.PaymentInput.paid_at:type_name -> google.protobuf.Timestamp
 	6,  // 11: buygo.v1.PaymentSummary.status:type_name -> buygo.v1.PaymentStatus
-	20, // 12: buygo.v1.ManagerInvite.expires_at:type_name -> google.protobuf.Timestamp
-	20, // 13: buygo.v1.ManagerInvite.created_at:type_name -> google.protobuf.Timestamp
-	20, // 14: buygo.v1.ManagerInvite.used_at:type_name -> google.protobuf.Timestamp
+	22, // 12: buygo.v1.ManagerInvite.expires_at:type_name -> google.protobuf.Timestamp
+	22, // 13: buygo.v1.ManagerInvite.created_at:type_name -> google.protobuf.Timestamp
+	22, // 14: buygo.v1.ManagerInvite.used_at:type_name -> google.protobuf.Timestamp
 	9,  // 15: buygo.v1.ManagerInvite.used_by:type_name -> buygo.v1.UserRef
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	20, // 16: buygo.v1.ErrorDetail.bundles:type_name -> buygo.v1.BundleSeen
+	21, // 17: buygo.v1.BundleSeen.fallen:type_name -> buygo.v1.FallenPiece
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_common_proto_init() }
@@ -1563,7 +1730,7 @@ func file_buygo_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_common_proto_rawDesc), len(file_buygo_v1_common_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

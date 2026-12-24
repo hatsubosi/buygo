@@ -114,6 +114,9 @@ const (
 	// GroupBuyServiceOpenBundleProcedure is the fully-qualified name of the GroupBuyService's
 	// OpenBundle RPC.
 	GroupBuyServiceOpenBundleProcedure = "/buygo.v1.GroupBuyService/OpenBundle"
+	// GroupBuyServiceAdvanceBundlesProcedure is the fully-qualified name of the GroupBuyService's
+	// AdvanceBundles RPC.
+	GroupBuyServiceAdvanceBundlesProcedure = "/buygo.v1.GroupBuyService/AdvanceBundles"
 	// GroupBuyServiceSaveMyOrderProcedure is the fully-qualified name of the GroupBuyService's
 	// SaveMyOrder RPC.
 	GroupBuyServiceSaveMyOrderProcedure = "/buygo.v1.GroupBuyService/SaveMyOrder"
@@ -392,6 +395,10 @@ type GroupBuyServiceClient interface {
 	// Opens a bundle for the person who will own it (BD-12).
 	// Access: Authenticated (creator or manager)
 	OpenBundle(context.Context, *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error)
+	// Moves whole bundles, or some of their pieces, to a later status (BD-36). Leaving
+	// "unordered" settles those not yet settled first (BD-32).
+	// Access: Authenticated (creator or manager)
+	AdvanceBundles(context.Context, *connect.Request[v1.AdvanceBundlesRequest]) (*connect.Response[v1.AdvanceBundlesResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
 	// Send the total quantity wanted per spec; the server works out what to add or remove.
 	// Access: Authenticated
@@ -754,6 +761,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("OpenBundle")),
 			connect.WithClientOptions(opts...),
 		),
+		advanceBundles: connect.NewClient[v1.AdvanceBundlesRequest, v1.AdvanceBundlesResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAdvanceBundlesProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AdvanceBundles")),
+			connect.WithClientOptions(opts...),
+		),
 		saveMyOrder: connect.NewClient[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse](
 			httpClient,
 			baseURL+GroupBuyServiceSaveMyOrderProcedure,
@@ -1110,6 +1123,7 @@ type groupBuyServiceClient struct {
 	listBundles                  *connect.Client[v1.ListBundlesRequest, v1.ListBundlesResponse]
 	cancelMyBundle               *connect.Client[v1.CancelMyBundleRequest, v1.CancelMyBundleResponse]
 	openBundle                   *connect.Client[v1.OpenBundleRequest, v1.OpenBundleResponse]
+	advanceBundles               *connect.Client[v1.AdvanceBundlesRequest, v1.AdvanceBundlesResponse]
 	saveMyOrder                  *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
 	getMyGroupBuyOrder           *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
 	getMyOrders                  *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
@@ -1299,6 +1313,11 @@ func (c *groupBuyServiceClient) CancelMyBundle(ctx context.Context, req *connect
 // OpenBundle calls buygo.v1.GroupBuyService.OpenBundle.
 func (c *groupBuyServiceClient) OpenBundle(ctx context.Context, req *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error) {
 	return c.openBundle.CallUnary(ctx, req)
+}
+
+// AdvanceBundles calls buygo.v1.GroupBuyService.AdvanceBundles.
+func (c *groupBuyServiceClient) AdvanceBundles(ctx context.Context, req *connect.Request[v1.AdvanceBundlesRequest]) (*connect.Response[v1.AdvanceBundlesResponse], error) {
+	return c.advanceBundles.CallUnary(ctx, req)
 }
 
 // SaveMyOrder calls buygo.v1.GroupBuyService.SaveMyOrder.
@@ -1686,6 +1705,10 @@ type GroupBuyServiceHandler interface {
 	// Opens a bundle for the person who will own it (BD-12).
 	// Access: Authenticated (creator or manager)
 	OpenBundle(context.Context, *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error)
+	// Moves whole bundles, or some of their pieces, to a later status (BD-36). Leaving
+	// "unordered" settles those not yet settled first (BD-32).
+	// Access: Authenticated (creator or manager)
+	AdvanceBundles(context.Context, *connect.Request[v1.AdvanceBundlesRequest]) (*connect.Response[v1.AdvanceBundlesResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
 	// Send the total quantity wanted per spec; the server works out what to add or remove.
 	// Access: Authenticated
@@ -2042,6 +2065,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		GroupBuyServiceOpenBundleProcedure,
 		svc.OpenBundle,
 		connect.WithSchema(groupBuyServiceMethods.ByName("OpenBundle")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAdvanceBundlesHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAdvanceBundlesProcedure,
+		svc.AdvanceBundles,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AdvanceBundles")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServiceSaveMyOrderHandler := connect.NewUnaryHandler(
@@ -2424,6 +2453,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceCancelMyBundleHandler.ServeHTTP(w, r)
 		case GroupBuyServiceOpenBundleProcedure:
 			groupBuyServiceOpenBundleHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAdvanceBundlesProcedure:
+			groupBuyServiceAdvanceBundlesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceSaveMyOrderProcedure:
 			groupBuyServiceSaveMyOrderHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetMyGroupBuyOrderProcedure:
@@ -2647,6 +2678,10 @@ func (UnimplementedGroupBuyServiceHandler) CancelMyBundle(context.Context, *conn
 
 func (UnimplementedGroupBuyServiceHandler) OpenBundle(context.Context, *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.OpenBundle is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AdvanceBundles(context.Context, *connect.Request[v1.AdvanceBundlesRequest]) (*connect.Response[v1.AdvanceBundlesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AdvanceBundles is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) SaveMyOrder(context.Context, *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error) {

@@ -88,15 +88,7 @@ func (s *GroupBuyService) allocate(ctx context.Context, in AdvanceInput, latestF
 	}
 	if (s.mailOn || s.discordOn) && in.To == groupbuy.OrderItemStatusArrivedDomestic {
 		req.Notices = func(moved []*groupbuy.Allocation) []notify.Pending {
-			var rows []notify.Pending
-			if s.mailOn {
-				rows = s.arrivals(userID, moved)
-			}
-			// One message for the whole step (NT-26).
-			if s.discordOn && len(moved) > 0 {
-				rows = append(rows, notify.Post(notify.KindDiscordArrived, in.GroupBuyID, s.now()))
-			}
-			return rows
+			return s.arrivedNotices(userID, in.GroupBuyID, in.To, moved)
 		}
 	}
 	return s.repo.AllocateItems(ctx, req, func(gb *groupbuy.GroupBuy) error {

@@ -47,6 +47,7 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.GroupBuyServiceAddProductProcedure:                   accessAuthenticated,
 	buygov1connect.GroupBuyServiceAddTrackingNumberProcedure:            accessAuthenticated,
 	buygov1connect.GroupBuyServiceAdjustOrderProcedure:                  accessAuthenticated,
+	buygov1connect.GroupBuyServiceAdvanceBundlesProcedure:               accessAuthenticated,
 	buygov1connect.GroupBuyServiceAdvanceStatusProcedure:                accessAuthenticated,
 	buygov1connect.GroupBuyServiceBatchAddProductsProcedure:             accessAuthenticated,
 	buygov1connect.GroupBuyServiceCancelMyBundleProcedure:               accessAuthenticated,

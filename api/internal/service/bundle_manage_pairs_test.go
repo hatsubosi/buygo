@@ -1,0 +1,279 @@
+package service_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+)
+
+// The pairs of a manager's writes of bundles (design 6.11): each in both
+// orders of arrival, forced by a lock the first one waits for while it holds
+// what the second needs, and then racing for 50 rounds. No round may
+// deadlock or break broken.
+
+// broken is wrongPieces, and no order with two fallen lines of one piece of
+// one bundle.
+func (sh *shop) broken(t *testing.T) []string {
+	t.Helper()
+	out := sh.wrongPieces(t)
+	var twice []string
+	require.NoError(t, sh.db.Raw(`SELECT concat('two fallen lines of ', spec_id, ' in ', bundle_id) FROM order_items
+		WHERE bundle_fallback AND status <> 'failed' GROUP BY order_id, bundle_id, spec_id HAVING count(*) > 1`).Scan(&twice).Error)
+	return append(out, twice...)
+}
+
+// untouched puts every bundle back to open, unsettled, its claims as they
+// are.
+func (sh *shop) untouched(t *testing.T) {
+	t.Helper()
+	require.NoError(t, sh.db.Exec(`DELETE FROM order_items WHERE bundle_fallback`).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE order_items SET status = 'unordered' WHERE bundle_id IS NOT NULL`).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE bundles SET settled_at = NULL, ordered_at = NULL, failed_at = NULL`).Error)
+}
+
+// P10: ordering a box early against a claim in it.
+func TestBundleEarlyOrderAgainstClaim(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, early, change func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		change = func() error {
+			return (&boxShop{shop: f.shop}).member(f.otherC, claim(f.id, f.s[9], 1))
+		}
+		return f, f.earlyCall(f.seen()), change
+	}
+	after := func(f *figures) *domainerr.BundleSeen {
+		return seenBundle(f.id, f.owner, 440, pieceOnce(f.s[10], f.s[11]))
+	}
+	t.Run("the claim first", func(t *testing.T) {
+		f, early, change := setup(t)
+		changeErr, earlyErr := f.inTurn(t, "orders", f.orderOfUser(t, f.other), change, early)
+		require.NoError(t, changeErr)
+		requireSeen(t, earlyErr, after(f))
+		assert.Empty(t, f.marks(t, f.id))
+		assert.Empty(t, f.broken(t))
+	})
+	t.Run("the order first", func(t *testing.T) {
+		f, early, change := setup(t)
+		earlyErr, changeErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), early, change)
+		require.NoError(t, earlyErr)
+		requireReason(t, changeErr, domainerr.ErrFailedPrecondition, domainerr.ReasonBundleSettled)
+		assert.Empty(t, f.broken(t))
+	})
+	t.Run("racing", func(t *testing.T) {
+		f, early, change := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error {
+				if i == 0 {
+					return change()
+				}
+				time.Sleep(time.Duration(round%2) * 3 * time.Millisecond)
+				return early()
+			})
+			require.Empty(t, f.broken(t), "round %d", round)
+			if errs[0] == nil {
+				requireSeen(t, errs[1], after(f))
+			} else {
+				requireReason(t, errs[0], domainerr.ErrFailedPrecondition, domainerr.ReasonBundleSettled)
+				require.NoError(t, errs[1], "round %d", round)
+			}
+			f.untouched(t)
+			require.NoError(t, (&boxShop{shop: f.shop}).member(f.otherC, claim(f.id, f.s[9], 0)))
+		}
+	})
+}
+
+// P11: ordering a box early against a claim in another of the product.
+func TestBundleEarlyOrderAgainstClaimElsewhere(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, third string, early, change func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		other := f.open(t)
+		u, ctx := f.buyer(t)
+		require.NoError(t, (&boxShop{shop: f.shop}).member(ctx, want(f.snack, 1)))
+		change = func() error { return (&boxShop{shop: f.shop}).member(ctx, claim(other, f.s[9], 1)) }
+		return f, f.orderOfUser(t, u.ID), f.earlyCall(f.seen()), change
+	}
+	for name, claimFirst := range map[string]bool{"the claim first": true, "the order first": false} {
+		t.Run(name, func(t *testing.T) {
+			f, third, early, change := setup(t)
+			held, first, second := third, change, early
+			if !claimFirst {
+				held, first, second = f.orderOfUser(t, f.owner), early, change
+			}
+			firstErr, secondErr := f.inTurn(t, "orders", held, first, second)
+			require.NoError(t, firstErr)
+			require.NoError(t, secondErr)
+			assert.Equal(t, "settled ordered", f.marks(t, f.id))
+			assert.Empty(t, f.broken(t))
+		})
+	}
+	t.Run("racing", func(t *testing.T) {
+		f, _, early, change := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{change, early}[i]() })
+			require.NoError(t, errs[0], "round %d", round)
+			require.NoError(t, errs[1], "round %d", round)
+			require.Empty(t, f.broken(t), "round %d", round)
+			f.untouched(t)
+			require.NoError(t, f.db.Exec(`DELETE FROM order_items WHERE spec_id = ? AND bundle_id <> ?`, f.s[9].ID, f.id).Error)
+		}
+	})
+}
+
+// P12: ordering a box early against the job at the deadline. Each box settles
+// once.
+func TestBundleEarlyOrderAgainstSettle(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, early, job func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		at := f.setDeadline(t, time.Hour)
+		return f, f.earlyCall(f.seen()), f.settling(f.lateService(at))
+	}
+	for name, earlyFirst := range map[string]bool{"the order first": true, "the job first": false} {
+		t.Run(name, func(t *testing.T) {
+			f, early, job := setup(t)
+			first, second := job, early
+			if earlyFirst {
+				first, second = early, job
+			}
+			firstErr, secondErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), first, second)
+			require.NoError(t, firstErr)
+			require.NoError(t, secondErr)
+			assert.Equal(t, "settled ordered", f.marks(t, f.id))
+			assert.Len(t, f.fallen(t, f.id), 3)
+			assert.Empty(t, f.broken(t))
+		})
+	}
+	t.Run("racing", func(t *testing.T) {
+		f, early, job := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{early, job}[i]() })
+			require.NoError(t, errs[0], "round %d", round)
+			require.NoError(t, errs[1], "round %d", round)
+			require.Len(t, f.fallen(t, f.id), 3, "round %d", round)
+			require.Empty(t, f.broken(t), "round %d", round)
+			f.untouched(t)
+		}
+	})
+}
+
+// P15: a reopening against ordering a settled box.
+func TestBundleReopenAgainstAdvance(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, early, reopen func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		f.to(t, groupbuy.GroupBuyStatusEnded)
+		seen := f.seen()
+		seen.Settled = true
+		return f, f.earlyCall(seen), f.reopening()
+	}
+	for name, advanceFirst := range map[string]bool{"the advance first": true, "the reopening first": false} {
+		t.Run(name, func(t *testing.T) {
+			f, early, reopen := setup(t)
+			first, second := reopen, early
+			if advanceFirst {
+				first, second = early, reopen
+			}
+			firstErr, secondErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), first, second)
+			require.NoError(t, firstErr)
+			require.NoError(t, secondErr)
+			// Ordered first, it is not taken back; taken back first, ordering
+			// it with the same three things is an early order.
+			assert.Equal(t, "settled ordered", f.marks(t, f.id))
+			assert.Len(t, f.fallen(t, f.id), 3)
+			assert.Empty(t, f.broken(t))
+		})
+	}
+	t.Run("racing", func(t *testing.T) {
+		f, early, reopen := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{early, reopen}[i]() })
+			require.NoError(t, errs[0], "round %d", round)
+			require.NoError(t, errs[1], "round %d", round)
+			require.Len(t, f.fallen(t, f.id), 3, "round %d", round)
+			require.Empty(t, f.broken(t), "round %d", round)
+			f.untouched(t)
+			f.to(t, groupbuy.GroupBuyStatusEnded)
+		}
+	})
+}
+
+// rawOrder is an order with a chosen ID, so that a test knows which of two
+// orders a statement by ID locks first.
+func (sh *shop) rawOrder(t *testing.T, userID, id string) {
+	t.Helper()
+	require.NoError(t, sh.db.Exec(`INSERT INTO orders (id, group_buy_id, user_id, contact_platform, contact_handle, note,
+		pickup_code, created_at, updated_at) VALUES (?, ?, ?, 'line', '@x', '', ?, ?, ?)`,
+		id, sh.gb.ID, userID, "test-pickup-code-"+id, sh.clk.Now(), sh.clk.Now()).Error)
+}
+
+const (
+	lowID  = "00000000-0000-4000-8000-000000000001"
+	highID = "ffffffff-ffff-4fff-bfff-ffffffffffff"
+)
+
+// orderedIDs is the figures' box with the claimer's and the owner's orders of
+// chosen IDs.
+func orderedIDs(t *testing.T, ownerFirst bool) *figures {
+	t.Helper()
+	return newFigures(t, func(f *figures) {
+		owner, other := lowID, highID
+		if !ownerFirst {
+			owner, other = highID, lowID
+		}
+		f.rawOrder(t, f.owner, owner)
+		f.rawOrder(t, f.other, other)
+	})
+}
+
+// freeWhileBlocked holds the order held, runs call, and says whether the
+// order spare is still unlocked while call waits.
+func (sh *shop) freeWhileBlocked(t *testing.T, held, spare string, call func() error) (bool, error) {
+	t.Helper()
+	var free []string
+	err := sh.behind(t, func(tx *gorm.DB) {
+		require.NoError(t, tx.Exec(`SELECT id FROM orders WHERE id = ? FOR UPDATE`, held).Error)
+	}, call, func(*gorm.DB) {
+		require.NoError(t, sh.db.Raw(`SELECT id FROM orders WHERE id = ? FOR UPDATE SKIP LOCKED`, spare).Scan(&free).Error)
+	})
+	return len(free) == 1, err
+}
+
+// An early order takes the owners' and the claimers' orders in one statement
+// by ID: waiting for the one with the lower ID it holds neither, whichever of
+// the two that is.
+func TestBundleAdvanceLocksTheOrdersInOneBatch(t *testing.T) {
+	for name, ownerFirst := range map[string]bool{"the owner's ID is lower": true, "the claimer's ID is lower": false} {
+		t.Run(name, func(t *testing.T) {
+			f := orderedIDs(t, ownerFirst)
+			free, err := f.freeWhileBlocked(t, lowID, highID, f.earlyCall(f.seen()))
+			require.NoError(t, err)
+			assert.True(t, free)
+		})
+	}
+}
+
+// Ordering a box early against confirming a cost share, which locks every
+// order and no spec.
+func TestBundleAdvanceAgainstCostShare(t *testing.T) {
+	f := newFigures(t, nil)
+	pgtest.FailOnDeadlock(t, f.db)
+	f.open(t) // left unsettled: every confirmation locks and is refused
+	cost := f.cost(t)
+	early := f.earlyCall(f.seen())
+	for round := range raceRounds {
+		errs := released(2, func(i int) error { return []func() error{early, f.confirm(cost)}[i]() })
+		require.NoError(t, errs[0], "round %d", round)
+		require.ErrorIs(t, errs[1], service.ErrFailedPrecondition, "round %d", round)
+		require.Empty(t, f.broken(t), "round %d", round)
+		f.untouched(t)
+	}
+}

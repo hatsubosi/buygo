@@ -28,7 +28,7 @@
 
 不需要某一層就跳過，但不可以倒著拿。
 
-`bundles` 的列本身不是一層：只在握著團購列、而且**這項商品的每一個規格列**都 `FOR UPDATE` 時寫入（和別的規格一起依 ID 鎖；鎖住之後多出沒鎖到的規格就回 `CONFLICT`），指定主人時另外握著主人的訂單列。所以開一套與改這項商品、開滿套數的另一個人都排隊；認領只鎖自己要的規格，和同一個子項目的其他認領排隊。`bundles` 指向商品而不是團購，寫它的交易握著訂單鎖也不會回頭拿團購列。結算（A-23）是團購列、那幾項商品的全部規格（一次，依 ID）、主人的訂單（一次，依 ID）、明細。
+`bundles` 的列本身不是一層：只在握著團購列、而且**這項商品的每一個規格列**都 `FOR UPDATE` 時寫入（和別的規格一起依 ID 鎖；鎖住之後多出沒鎖到的規格就回 `CONFLICT`），指定主人時另外握著主人的訂單列。所以開一套與改這項商品、開滿套數的另一個人都排隊；認領只鎖自己要的規格，和同一個子項目的其他認領排隊。`bundles` 指向商品而不是團購，寫它的交易握著訂單鎖也不會回頭拿團購列。結算（A-23）是團購列、那幾項商品的全部規格（一次，依 ID）、主人的訂單（一次，依 ID）、明細。經營者對套組的寫入（A-23）是團購列 `FOR SHARE`、那幾項商品的全部規格、**一次**鎖住它會碰的全部訂單（主人與認領的人）。
 
 `tracking_numbers` 的列本身不上鎖，只在握著擁有者那一列的鎖時寫入：國內的號碼先拿訂單列 `FOR UPDATE`（第 4 層），海外的號碼先拿團購列 `FOR UPDATE`（第 1 層）；上限也在這把鎖底下數（A-19）。
 
@@ -43,6 +43,7 @@
 | `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34）；截止、封存與結算（BD-27）、重新開放與收回歸來的（BD-34） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
 | `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、BD-06 的「有沒有開過套組」、GB-20 的「有沒有訂單選了它」；改了截止時間而重新開放時收回歸來的（BD-34，A-23） | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
 | `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal`、`AcceptProposal`、`RejectProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21、A-22） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出或審核同時發生 |
+| `AdvanceBundles`（A-23） | 交易一開始 `FOR SHARE` 鎖團購列；狀態與截止時間用鎖到之後讀到的值 | 和重新開放、改截止時間、封存同時發生 |
 | 結算的定時工作（A-23） | 交易一開始 `FOR SHARE` 鎖團購列，再用這次讀到的狀態與截止時間判斷要不要結算 | 和重新開放、改截止時間同時發生 |
 | `ConvertProposedProduct` | 交易一開始 `FOR UPDATE` 鎖團購列（A-22） | 轉換和同時的下單、新增商品、重新計價交錯 |
 | `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
@@ -56,7 +57,7 @@
 
 1. **任何會新增、修改、刪除 `order_items` 的交易，都要先用 `FOR UPDATE` 鎖住它會碰到的規格列**（依規格 ID 由小到大）。
    開一套（`SaveMyOrder` 的 `open_bundles`）與取消一套另外鎖那項商品的全部規格。
-   這包含：結算（A-23）、重新開放的收回（A-23，刪明細）、SaveMyOrder、AdjustOrder、AdvanceStatus、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
+   這包含：結算（A-23）、重新開放的收回（A-23，刪明細）、SaveMyOrder、AdjustOrder、AdvanceStatus、AdvanceBundles、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
    改規格的數量上限（UpdateProduct）也要先鎖那一列。這樣同一個規格上的所有寫入都是排隊的，不會互相看到過期的資料，也不會死結。
    活動相同：任何會動 `registration_items` 的**名額數或列的增減**的交易先鎖它碰到的 `event_items` 列；改項目的上限也是。
    例外：`AcceptProposal` 的規格是同一筆交易剛建的，提交之前別人看不到，不用鎖，也不會有人等它。
@@ -1183,6 +1184,28 @@ OpenBundle(id, product_id, user_id, contact?)
 
 `ListBundles`：登入、讀得到團購（封存的只剩經營者與有訂單的人），依商品順序、第幾套排序後分頁；這一頁的訂單與名稱用固定次數的查詢讀。使用者 ID、訂單、明細、狀態、單價只填給經營者，主人的三個金額只填給主人與經營者，沒填的欄位不在回應裡。
 
+### 經營者的寫入（BD-28、BD-32、BD-33、BD-36）
+
+```
+先不用鎖讀團購：看不到 NotFound、看得到不歸他管 PermissionDenied、封存 FailedPrecondition；欄位；請求的套都屬於這個團購，否則 NotFound
+團購實際沒有開放而且有沒結算的套 → 另開一筆交易照 settleAll 結算（BD-28）
+一筆交易：
+1. 團購 FOR SHARE
+2. 相關商品的全部規格，一次、依 ID FOR UPDATE
+3. 重讀團購：權限與封存再查一次；那一套不見了 → NotFound；失敗 → FailedPrecondition；沒結算而團購實際沒有開放 → CONFLICT
+4. 這些套的主人、與明細落在這些套裡的訂單，一次、依 ID FOR UPDATE
+
+AdvanceBundles
+5. 從未下單出發：鎖到訂單之後再讀團購（價格、VIP），每一套算出現在的 BundleSeen 和請求帶的比（主人、各子項目個數、金額）；
+   任何一套不同 → CONFLICT 帶全部不同的套
+6. 沒結算的套 settleOnly（at = now）；回來的套要和要求的完全一樣，否則 CONFLICT
+7. 每一套（與選到的每個子項目）在 from 要有明細；UPDATE order_items SET status = to WHERE id IN (…) AND status = from，列數要對
+8. 從未下單出發：UPDATE bundles SET ordered_at = now WHERE … AND ordered_at IS NULL AND failed_at IS NULL AND settled_at IS NOT NULL，列數要對
+9. 通知最後寫一次
+```
+
+訂單只分一批鎖：先鎖主人、再鎖認領者，會和只鎖訂單的 `ConfirmCostShare` 互等。結算時間與 `ordered_at` 在同一筆交易裡寫，所以開放中結算的套不會被之後的儲存收回；`ordered_at` 不清掉。
+
 ### 結算（BD-25、BD-26、BD-29、BD-30）
 
 `settle`：呼叫的人已經握著團購列、決定要結算。兩個入口：`settleAll`（全部該結算的）與 `settleOnly`（只限給的那幾套；空清單什麼都不做，ID 不分大小寫）；都回實際結算了哪幾套，呼叫的人用來和要求的比對（已結算、已失敗的不在裡面）。
@@ -1233,7 +1256,7 @@ OpenBundle(id, product_id, user_id, contact?)
 - 錯誤另外帶一個細節訊息 `ErrorDetail`（定義在 `common.proto`）：`reason`（給程式判斷的固定字串，例如 `QUANTITY_EXCEEDED`、
   `PER_PERSON_LIMIT`、`BELOW_LOCKED`、`NOT_OPEN`、`NOT_MODIFIABLE`、`HAS_CONFIRMED_PAYMENT`、`HAS_CONFIRMED_SHARE`、`NOTICE_REQUIRED`、
   `PICKUP_REQUIRED`、`INVITE_UNUSABLE`、`BELOW_ATTENDED`、`DELETION_BLOCKED`、`SUSPENDED`、`CONFLICT`、`BUNDLE_SETTLED`、`BUNDLE_LIMIT`、`BUNDLE_OWNER`；完整清單在 `common.proto` 的 `ErrorDetail` 註解，要新增時兩邊一起加）、
-  `spec_id` 或 `event_item_id`（相關時）、`bundle_id`（跟某一套有關時）、`remaining`（數量不足時還剩多少）。
+  `spec_id` 或 `event_item_id`（相關時）、`bundle_id`（跟某一套有關時）、`remaining`（數量不足時還剩多少）、`bundles`（經營者寫套組時「看到的」不符的 `CONFLICT`：那幾套現在的樣子，BD-33；畫面要重新給他看，不要原樣重送）。
 - 每個 `reason` 固定配一個錯誤碼，測試要同時斷言兩者：
 
 | `reason` | Connect 錯誤碼 |

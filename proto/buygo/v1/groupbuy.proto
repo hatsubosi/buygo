@@ -236,6 +236,11 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc OpenBundle(OpenBundleRequest) returns (OpenBundleResponse);
 
+  // Moves whole bundles, or some of their pieces, to a later status (BD-36). Leaving
+  // "unordered" settles those not yet settled first (BD-32).
+  // Access: Authenticated (creator or manager)
+  rpc AdvanceBundles(AdvanceBundlesRequest) returns (AdvanceBundlesResponse);
+
   // --- My order ---
 
   // SaveMyOrder creates or changes the caller's single order in a group buy.
@@ -1066,6 +1071,25 @@ message OpenBundleRequest {
   Contact contact = 4;         // required when they have no order
 }
 message OpenBundleResponse { Bundle bundle = 1; }
+
+message AdvanceBundlesRequest {
+  string group_buy_id = 1;
+  OrderItemStatus from_status = 2;               // as AdvanceStatusRequest's
+  OrderItemStatus to_status = 3;
+  repeated BundleAdvance bundles = 4;            // 1 to 100, none twice
+}
+message BundleAdvance {
+  string bundle_id = 1;
+  // Empty: every piece. Must be empty when from_status is UNORDERED.
+  repeated string spec_ids = 2;
+  // Required when from_status is UNORDERED, whether the bundle is settled or not (BD-33);
+  // otherwise ignored.
+  BundleSeen seen = 3;
+}
+message AdvanceBundlesResponse {
+  repeated Allocation moved = 1;                 // the lines that moved, each whole
+  int32 fallen = 2;                              // pieces that fell to owners in this step
+}
 
 message ListPastBundlesRequest {
   // Empty: all. Otherwise only the products of this name, both compared trimmed.

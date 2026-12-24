@@ -253,4 +253,24 @@ message ErrorDetail {
   int32 remaining = 4;
   // Set when the error is about one opened bundle.
   string bundle_id = 5;
+  // With CONFLICT, from a manager's write of a bundle: the bundles that are no longer what the
+  // request says the manager saw, as they are now. What was confirmed no longer holds: show it
+  // again, do not resend.
+  repeated BundleSeen bundles = 6;
+}
+
+// A bundle as a manager saw it: who pays, for what and how much (BD-33).
+message BundleSeen {
+  string bundle_id = 1;
+  string owner_user_id = 2;
+  bool settled = 3;
+  // What falls, or fell, to the owner: each piece once, none with 0; the order does not matter.
+  repeated FallenPiece fallen = 4;
+  int64 fall_amount = 5;       // as Bundle.fall_amount
+  string owner_name = 6;       // only in answers; ignored in requests
+}
+
+message FallenPiece {
+  string spec_id = 1;
+  int32 quantity = 2;
 }

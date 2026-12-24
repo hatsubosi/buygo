@@ -674,6 +674,9 @@ type Repository interface {
 	// none.
 	LocateProduct(ctx context.Context, productID string) (groupBuyID string, err error)
 	LocateBundle(ctx context.Context, bundleID string) (productID, groupBuyID string, err error)
+	// WriteBundles runs a manager's write of bundles in one transaction,
+	// with the group buy row FOR SHARE.
+	WriteBundles(ctx context.Context, groupBuyID string, write func(tx BundleTx) error) error
 	// ReadBundles reads the group buy, as GetByID does, and whether userID
 	// has an order in it, hands both to pick, and loads the orders of the
 	// owners and claimers of the bundles pick returns, with the owners' names
@@ -965,6 +968,35 @@ type OrderTx interface {
 	InsertBundle(b *Bundle) (bool, error)
 	// User loads a user by ID; nil when there is none.
 	User(id string) (*user.User, error)
+}
+
+// BundleTx is what a manager's write of bundles does inside its transaction.
+// The caller takes the locks in the order of algorithms.md: LockProducts,
+// then LockOrders, once each, and reads again after them.
+type BundleTx interface {
+	// GroupBuy reads the group buy of the transaction as it is now.
+	GroupBuy() (*GroupBuy, error)
+	// LockProducts locks every spec of the products, in one statement by ID
+	// (layer 3), which holds their bundles still.
+	LockProducts(productIDs []string) error
+	// LockOrders locks FOR UPDATE, in one statement by ID (layer 4), the
+	// group buy's orders of these members and those with a line in these
+	// bundles, and reads them.
+	LockOrders(userIDs, bundleIDs []string) ([]*Order, error)
+	// Orders reads the orders LockOrders would lock, without locking.
+	Orders(userIDs, bundleIDs []string) ([]*Order, error)
+	// UserNames are the display names of the users.
+	UserNames(userIDs []string) (map[string]string, error)
+	// Settle settles those of the bundles that are still unsettled; the
+	// caller holds their specs and every order it will touch.
+	Settle(bundleIDs []string, at, now time.Time) ([]SettledBundle, error)
+	// AdvanceLines moves the lines with these IDs from one status to the
+	// other; a conflict when one of them is no longer in from.
+	AdvanceLines(itemIDs []string, from, to OrderItemStatus) error
+	// MarkOrdered records that these settled bundles were ordered at now.
+	MarkOrdered(bundleIDs []string, now time.Time) error
+	// Notify records the rows in the outbox, the last thing written.
+	Notify(rows []notify.Pending) error
 }
 
 // OrderWrite is what SaveOrder writes: the order row's fields from Order

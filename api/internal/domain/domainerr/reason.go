@@ -37,6 +37,27 @@ type Detail struct {
 	Remaining int
 	// BundleID is set when the error is about one opened bundle.
 	BundleID string
+	// Bundles are, with CONFLICT on a manager's write of a bundle, those no
+	// longer what the request says was seen, as they are now.
+	Bundles []BundleSeen
+}
+
+// BundleSeen is a bundle as a manager saw it: who pays, for what and how
+// much (BD-33).
+type BundleSeen struct {
+	BundleID, OwnerUserID string
+	Settled               bool
+	// Fallen is what falls, or fell, to the owner, one entry a piece.
+	Fallen     []FallenPiece
+	FallAmount int64
+	// OwnerName is filled in answers only.
+	OwnerName string
+}
+
+// FallenPiece is how many of one piece fall to a bundle's owner.
+type FallenPiece struct {
+	SpecID   string
+	Quantity int
 }
 
 // reasonError is a sentinel error with a message and a detail.

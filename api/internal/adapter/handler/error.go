@@ -31,6 +31,7 @@ func mapError(err error) error {
 			EventItemId: detail.EventItemID,
 			Remaining:   safeIntToInt32(detail.Remaining),
 			BundleId:    detail.BundleID,
+			Bundles:     toProtoBundlesSeen(detail.Bundles),
 		}); derr == nil {
 			cerr.AddDetail(d)
 		}

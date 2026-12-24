@@ -1,0 +1,106 @@
+package postgres
+
+import (
+	"context"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+)
+
+// WriteBundles: see groupbuy.Repository. What write locks follows
+// algorithms.md A-23.
+func (r *GroupBuyRepository) WriteBundles(ctx context.Context, groupBuyID string, write func(tx groupbuy.BundleTx) error) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, groupBuyID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		return write(bundleTx{tx: tx, gb: groupBuyID})
+	})
+	return txError(err)
+}
+
+type bundleTx struct {
+	tx *gorm.DB
+	gb string
+}
+
+func (b bundleTx) GroupBuy() (*groupbuy.GroupBuy, error) { return getGroupBuy(b.tx, b.gb) }
+
+func (b bundleTx) LockProducts(productIDs []string) error {
+	return lockWholeProducts(b.tx, b.gb, productIDs)
+}
+
+// ordersOfSQL names the group buy's orders of some members and those with a
+// line in some bundles.
+const ordersOfSQL = `SELECT id FROM orders WHERE group_buy_id = ? AND (user_id IN ?
+	OR id IN (SELECT order_id FROM order_items WHERE bundle_id IN ?)) ORDER BY id`
+
+func (b bundleTx) LockOrders(userIDs, bundleIDs []string) ([]*groupbuy.Order, error) {
+	return b.orders(ordersOfSQL+` FOR UPDATE`, userIDs, bundleIDs)
+}
+
+func (b bundleTx) Orders(userIDs, bundleIDs []string) ([]*groupbuy.Order, error) {
+	return b.orders(ordersOfSQL, userIDs, bundleIDs)
+}
+
+func (b bundleTx) orders(query string, userIDs, bundleIDs []string) ([]*groupbuy.Order, error) {
+	var ids []string
+	if err := b.tx.Raw(query, b.gb, userIDs, bundleIDs).Scan(&ids).Error; err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	var models []*model.Order
+	if err := withOrderDetails(b.tx).Where("id IN ?", ids).Order("id").Find(&models).Error; err != nil {
+		return nil, err
+	}
+	return withPayments(b.tx, models)
+}
+
+func (b bundleTx) UserNames(userIDs []string) (map[string]string, error) {
+	var rows []struct{ ID, DisplayName string }
+	if err := b.tx.Raw(`SELECT id, display_name FROM users WHERE id IN ?`, userIDs).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, u := range rows {
+		out[u.ID] = u.DisplayName
+	}
+	return out, nil
+}
+
+func (b bundleTx) Settle(bundleIDs []string, at, now time.Time) ([]groupbuy.SettledBundle, error) {
+	return settleOnly(b.tx, b.gb, bundleIDs, at, now)
+}
+
+func (b bundleTx) AdvanceLines(itemIDs []string, from, to groupbuy.OrderItemStatus) error {
+	res := b.tx.Exec(`UPDATE order_items SET status = ? WHERE id IN ? AND status = ?`, string(to), itemIDs, string(from))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != int64(len(itemIDs)) {
+		return conflict()
+	}
+	return nil
+}
+
+func (b bundleTx) MarkOrdered(bundleIDs []string, now time.Time) error {
+	res := b.tx.Exec(`UPDATE bundles SET ordered_at = ? WHERE id IN ?
+		AND ordered_at IS NULL AND failed_at IS NULL AND settled_at IS NOT NULL`, now, bundleIDs)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != int64(len(bundleIDs)) {
+		return conflict()
+	}
+	return nil
+}
+
+func (b bundleTx) Notify(rows []notify.Pending) error { return writeNotifications(b.tx, rows) }

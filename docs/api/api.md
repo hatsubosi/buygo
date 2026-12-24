@@ -4,8 +4,10 @@
 ## Table of Contents
 
 - [buygo/v1/common.proto](#buygo_v1_common-proto)
+    - [BundleSeen](#buygo-v1-BundleSeen)
     - [Contact](#buygo-v1-Contact)
     - [ErrorDetail](#buygo-v1-ErrorDetail)
+    - [FallenPiece](#buygo-v1-FallenPiece)
     - [ManagerInvite](#buygo-v1-ManagerInvite)
     - [OrganizerContact](#buygo-v1-OrganizerContact)
     - [OrganizerContacts](#buygo-v1-OrganizerContacts)
@@ -128,6 +130,8 @@
     - [AddTrackingNumberResponse](#buygo-v1-AddTrackingNumberResponse)
     - [AdjustOrderRequest](#buygo-v1-AdjustOrderRequest)
     - [AdjustOrderResponse](#buygo-v1-AdjustOrderResponse)
+    - [AdvanceBundlesRequest](#buygo-v1-AdvanceBundlesRequest)
+    - [AdvanceBundlesResponse](#buygo-v1-AdvanceBundlesResponse)
     - [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest)
     - [AdvanceStatusResponse](#buygo-v1-AdvanceStatusResponse)
     - [Allocation](#buygo-v1-Allocation)
@@ -135,6 +139,7 @@
     - [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse)
     - [BatchItemError](#buygo-v1-BatchItemError)
     - [Bundle](#buygo-v1-Bundle)
+    - [BundleAdvance](#buygo-v1-BundleAdvance)
     - [BundleCount](#buygo-v1-BundleCount)
     - [BundleInput](#buygo-v1-BundleInput)
     - [BundlePerson](#buygo-v1-BundlePerson)
@@ -424,6 +429,26 @@
 
 
 
+<a name="buygo-v1-BundleSeen"></a>
+
+### BundleSeen
+A bundle as a manager saw it: who pays, for what and how much (BD-33).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle_id | [string](#string) |  |  |
+| owner_user_id | [string](#string) |  |  |
+| settled | [bool](#bool) |  |  |
+| fallen | [FallenPiece](#buygo-v1-FallenPiece) | repeated | What falls, or fell, to the owner: each piece once, none with 0; the order does not matter. |
+| fall_amount | [int64](#int64) |  | as Bundle.fall_amount |
+| owner_name | [string](#string) |  | only in answers; ignored in requests |
+
+
+
+
+
+
 <a name="buygo-v1-Contact"></a>
 
 ### Contact
@@ -454,6 +479,23 @@ Attached to Connect errors as an error detail so clients can react without parsi
 | event_item_id | [string](#string) |  |  |
 | remaining | [int32](#int32) |  | For QUANTITY_EXCEEDED: how many are still available. |
 | bundle_id | [string](#string) |  | Set when the error is about one opened bundle. |
+| bundles | [BundleSeen](#buygo-v1-BundleSeen) | repeated | With CONFLICT, from a manager&#39;s write of a bundle: the bundles that are no longer what the request says the manager saw, as they are now. What was confirmed no longer holds: show it again, do not resend. |
+
+
+
+
+
+
+<a name="buygo-v1-FallenPiece"></a>
+
+### FallenPiece
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| spec_id | [string](#string) |  |  |
+| quantity | [int32](#int32) |  |  |
 
 
 
@@ -2425,6 +2467,40 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 
 
 
+<a name="buygo-v1-AdvanceBundlesRequest"></a>
+
+### AdvanceBundlesRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| from_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  | as AdvanceStatusRequest&#39;s |
+| to_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
+| bundles | [BundleAdvance](#buygo-v1-BundleAdvance) | repeated | 1 to 100, none twice |
+
+
+
+
+
+
+<a name="buygo-v1-AdvanceBundlesResponse"></a>
+
+### AdvanceBundlesResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| moved | [Allocation](#buygo-v1-Allocation) | repeated | the lines that moved, each whole |
+| fallen | [int32](#int32) |  | pieces that fell to owners in this step |
+
+
+
+
+
+
 <a name="buygo-v1-AdvanceStatusRequest"></a>
 
 ### AdvanceStatusRequest
@@ -2553,6 +2629,23 @@ One order item&#39;s part of an allocation.
 | self_opened | [bool](#bool) |  |  |
 | claimed_amount | [int64](#int64) | optional |  |
 | owner_total | [int64](#int64) | optional | always claimed_amount &#43; fall_amount |
+
+
+
+
+
+
+<a name="buygo-v1-BundleAdvance"></a>
+
+### BundleAdvance
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle_id | [string](#string) |  |  |
+| spec_ids | [string](#string) | repeated | Empty: every piece. Must be empty when from_status is UNORDERED. |
+| seen | [BundleSeen](#buygo-v1-BundleSeen) |  | Required when from_status is UNORDERED, whether the bundle is settled or not (BD-33); otherwise ignored. |
 
 
 
@@ -5761,6 +5854,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | ListBundles | [ListBundlesRequest](#buygo-v1-ListBundlesRequest) | [ListBundlesResponse](#buygo-v1-ListBundlesResponse) | Every opened bundle of a group buy with its owner and who claimed what (BD-43). User IDs, orders, statuses and prices are for its managers only. Access: Authenticated |
 | CancelMyBundle | [CancelMyBundleRequest](#buygo-v1-CancelMyBundleRequest) | [CancelMyBundleResponse](#buygo-v1-CancelMyBundleResponse) | Gives up a bundle nobody else has claimed from (BD-21). Access: Authenticated (the bundle&#39;s owner) |
 | OpenBundle | [OpenBundleRequest](#buygo-v1-OpenBundleRequest) | [OpenBundleResponse](#buygo-v1-OpenBundleResponse) | Opens a bundle for the person who will own it (BD-12). Access: Authenticated (creator or manager) |
+| AdvanceBundles | [AdvanceBundlesRequest](#buygo-v1-AdvanceBundlesRequest) | [AdvanceBundlesResponse](#buygo-v1-AdvanceBundlesResponse) | Moves whole bundles, or some of their pieces, to a later status (BD-36). Leaving &#34;unordered&#34; settles those not yet settled first (BD-32). Access: Authenticated (creator or manager) |
 | SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |
