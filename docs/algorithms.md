@@ -94,6 +94,7 @@ effective_status(gb, now):
 - 已封存的團購不能改設定與商品：`UpdateGroupBuy`、`AddProduct`、`UpdateProduct`、`DeleteProduct`、`BatchAddProducts` 一律 `FailedPrecondition`
   （沒有 reason，訊息寫「團購已封存，請先還原成已截止」）。要改就先用上表最後一列還原。讀取不受影響；其他動作照各自的規則。
 - `UpdateGroupBuyStatus` 要求改成開放中時，GB-15、GB-16 的「至少一種」與「至少一項上架商品或開了代購」在鎖住團購列之後檢查（`proposals_open`，PX-01；代購商品不算上架商品，PX-18）。
+- 套組（團購）：改成已截止、已封存時在同一筆交易裡結算（BD-27）；改回開放中時收回已結算、還沒下單的套組歸給主人的部分（BD-34）。步驟在 A-23。
 - 存的狀態是「開放中」但截止時間已過時，視為從「已截止」出發來判斷。此時要求改成「已截止」是允許的：把存的狀態改成已截止（結果不變，但之後改截止時間不會意外重新開放）。
 - 改設定（UpdateGroupBuy、UpdateEvent）時，若新的截止時間會讓實際狀態從已截止變回開放中，拒絕，並提示要用改狀態的動作重新開放。
 - **計價方式與來源幣別在團購已有任何訂單明細或待審核的提出、或開過任何一套套組後不能改**（GB-17、PX-34、BD-06）。原因：整單結算的明細沒有定住的單價，改成逐項定價後金額會變成 0。
@@ -1210,6 +1211,16 @@ OpenBundle(id, product_id, user_id, contact?)
 ```
 
 手動截止與封存（BD-27）：`UpdateGroupBuyStatus` 握著團購列 `FOR UPDATE`，所有檢查過了之後呼叫 `settle(全部, at = 截止時間已過 ? 截止時間 : now)`，和改狀態同一筆交易。
+
+重新開放（BD-34）：`UpdateGroupBuyStatus` 改成開放中（草稿出發的除外），或 `UpdateGroupBuy` 存完是實際開放中（另一台時鐘較快的機器可能已經照舊的截止時間結算了），在同一筆交易裡收回：
+
+```
+1. 找「已結算、沒下單、沒失敗、主人沒刪帳號」的套；沒有就結束
+2. 鎖那些商品的全部規格（依 ID FOR UPDATE），重讀那些套，再鎖主人們的訂單（依 ID）
+3. 刪掉那些套歸來的、未下單的明細（刪到的數量要等於事先數到的，否則 CONFLICT）；settled_at = NULL；訂單 updated_at = now
+```
+
+`UpdateGroupBuy` 寫完價格才收回，是第二批規格鎖；它握著團購列 `FOR UPDATE`，鎖規格的其他交易都要先拿團購列，所以不會互等。
 
 `FOR SHARE` 就夠：只有改狀態與改截止時間會改變「該不該結算」，兩者都拿 `FOR UPDATE`；兩個結算在規格列排隊。同一筆交易裡不可以把它升成 `FOR UPDATE`。
 

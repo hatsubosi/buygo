@@ -144,12 +144,14 @@ func TestRule_BD31_AmountsAddUpInBothPricingModes(t *testing.T) {
 // needs no bundle settled first (BD-42).
 func TestRule_BD42_RepriceCoversBundles(t *testing.T) {
 	f := newFigures(t, nil)
-	f.passDeadline(t)
-	require.Equal(t, 1, f.job(t))
-	// With the deadline taken off again, a second box is opened.
-	require.NoError(t, f.db.Exec(`UPDATE group_buys SET deadline = NULL WHERE id = ?`, f.gb.ID).Error)
 	open := f.open(t)
-	f.settings(t, func(in *service.GroupBuySettingsInput) { in.ExchangeRate = "0.3" })
+	at := f.setDeadline(t, time.Hour)
+	f.clk.Set(at)
+	require.Equal(t, 2, f.job(t))
+	// The second box stands as if the job had not reached it.
+	require.NoError(t, f.db.Exec(`DELETE FROM order_items WHERE bundle_id = ? AND bundle_fallback`, open).Error)
+	require.NoError(t, f.db.Exec(`UPDATE bundles SET settled_at = NULL WHERE id = ?`, open).Error)
+	f.settings(t, func(in *service.GroupBuySettingsInput) { in.ExchangeRate, in.Deadline = "0.3", &at })
 	_, err := f.svc.RepriceOrders(f.orgCtx, f.gb.ID, false)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"J 300×1", "K 300×1", "L 300×1"}, f.fallen(t, f.id))

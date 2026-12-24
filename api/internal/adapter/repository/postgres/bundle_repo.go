@@ -481,3 +481,66 @@ func settle(tx *gorm.DB, groupBuyID string, only []string, at, now time.Time) ([
 	}
 	return out, nil
 }
+
+// takenBackSQL lists the bundles a reopening undoes the settling of: settled,
+// not ordered, not failed, of an owner who is still there (BD-34).
+const takenBackSQL = `SELECT b.id, b.product_id, b.owner_id FROM bundles b
+	JOIN products p ON p.id = b.product_id JOIN users u ON u.id = b.owner_id
+	WHERE p.group_buy_id = ? AND b.settled_at IS NOT NULL AND b.ordered_at IS NULL AND b.failed_at IS NULL
+	AND u.deleted_at IS NULL ORDER BY b.id`
+
+type takenBack struct{ ID, ProductID, OwnerID string }
+
+// takeBackFallen deletes what fell to the owners of the bundles not yet
+// ordered and leaves those unsettled (A-23). The caller holds the group buy
+// row FOR UPDATE. Confirmed cost shares stay (CO-04).
+func takeBackFallen(tx *gorm.DB, groupBuyID string, now time.Time) error {
+	var rows []takenBack
+	if err := tx.Raw(takenBackSQL, groupBuyID).Scan(&rows).Error; err != nil || len(rows) == 0 {
+		return err
+	}
+	var productIDs []string
+	for _, r := range rows {
+		productIDs = append(productIDs, r.ProductID)
+	}
+	slices.Sort(productIDs)
+	if err := lockWholeProducts(tx, groupBuyID, slices.Compact(productIDs)); err != nil {
+		return err
+	}
+	rows = nil
+	if err := tx.Raw(takenBackSQL, groupBuyID).Scan(&rows).Error; err != nil || len(rows) == 0 {
+		return err
+	}
+	var bundleIDs, owners []string
+	for _, r := range rows {
+		bundleIDs = append(bundleIDs, r.ID)
+		owners = append(owners, r.OwnerID)
+	}
+	if _, err := lockOrdersOf(tx, groupBuyID, owners); err != nil {
+		return err
+	}
+	var fallen int64
+	if err := tx.Raw(`SELECT count(*) FROM order_items WHERE bundle_id IN ? AND bundle_fallback`, bundleIDs).Scan(&fallen).Error; err != nil {
+		return err
+	}
+	var shrunk []string
+	if err := tx.Raw(`DELETE FROM order_items WHERE bundle_id IN ? AND bundle_fallback AND status = 'unordered'
+		RETURNING order_id`, bundleIDs).Scan(&shrunk).Error; err != nil {
+		return err
+	}
+	if int64(len(shrunk)) != fallen {
+		return conflict()
+	}
+	res := tx.Exec(`UPDATE bundles SET settled_at = NULL
+		WHERE id IN ? AND settled_at IS NOT NULL AND ordered_at IS NULL AND failed_at IS NULL`, bundleIDs)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != int64(len(bundleIDs)) {
+		return conflict()
+	}
+	if len(shrunk) > 0 {
+		return tx.Exec(`UPDATE orders SET updated_at = ? WHERE id IN ?`, now, shrunk).Error
+	}
+	return nil
+}

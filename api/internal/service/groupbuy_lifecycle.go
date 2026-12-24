@@ -15,7 +15,8 @@ import (
 // options (GB-15), the payment methods (GB-16) and the products; for going
 // back to draft that no order exists. newDeadline or clearDeadline change
 // the deadline in the same transaction, and only when opening. Closing or
-// archiving settles the bundles in it (BD-27).
+// archiving settles the bundles in it (BD-27); opening again takes back what
+// fell in those not yet ordered (BD-34).
 func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, to groupbuy.GroupBuyStatus, newDeadline *time.Time, clearDeadline bool) (*GroupBuyView, error) {
 	userID, role, err := checkLogin(ctx)
 	if err != nil {
@@ -43,6 +44,9 @@ func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, t
 				if err := checkReadyToOpen(gb); err != nil {
 					return nil, err
 				}
+			} else if err := tx.TakeBackFallen(now); err != nil {
+				// BD-34: a draft never had anything fall.
+				return nil, err
 			}
 		case groupbuy.GroupBuyStatusDraft:
 			n, err := tx.CountOrders()

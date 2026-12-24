@@ -524,6 +524,9 @@ type SettingsTx interface {
 	StoreOrders() ([]*Order, error)
 	// Notify hands over letters to record with the settings.
 	Notify(rows []notify.Pending)
+	// TakeBackFallen has the write also undo the settling of every bundle
+	// not yet ordered, for settings that leave the group buy open (BD-34).
+	TakeBackFallen()
 }
 
 // LifecycleTx answers what a status change or a delete needs to know, inside
@@ -539,6 +542,9 @@ type LifecycleTx interface {
 	// SettleBundles settles every unsettled bundle of the group buy, its
 	// fallen lines carrying at, stamped settled at now (BD-27).
 	SettleBundles(at, now time.Time) ([]SettledBundle, error)
+	// TakeBackFallen undoes the settling of every bundle not yet ordered
+	// (BD-34).
+	TakeBackFallen(now time.Time) error
 	// Announce records a channel message with the write (NT-26). With
 	// oncePerDeadline it does so only if the closing at the current deadline
 	// has not been said, and marks it said.

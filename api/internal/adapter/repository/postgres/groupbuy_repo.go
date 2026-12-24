@@ -279,9 +279,10 @@ func (r *GroupBuyRepository) ListAll(ctx context.Context, query string, limit, o
 
 // settingsTx answers the UpdateSettings checks inside its transaction.
 type settingsTx struct {
-	tx      *gorm.DB
-	id      string
-	notices *[]notify.Pending
+	tx       *gorm.DB
+	id       string
+	notices  *[]notify.Pending
+	takeBack *bool
 }
 
 func (s settingsTx) Notify(rows []notify.Pending) { *s.notices = append(*s.notices, rows...) }
@@ -301,6 +302,8 @@ func (s settingsTx) StoreOrders() ([]*groupbuy.Order, error) {
 	}
 	return out, nil
 }
+
+func (s settingsTx) TakeBackFallen() { *s.takeBack = true }
 
 func (s settingsTx) HasOrderItems() (bool, error) {
 	var exists bool
@@ -364,7 +367,8 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 			return err
 		}
 		var notices []notify.Pending
-		next, err := change(settingsTx{tx: tx, id: id, notices: &notices}, current)
+		takeBack := false
+		next, err := change(settingsTx{tx: tx, id: id, notices: &notices, takeBack: &takeBack}, current)
 		if err != nil {
 			return err
 		}
@@ -405,6 +409,11 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 
 		if err := writePrices(tx, id, next.Products); err != nil {
 			return err
+		}
+		if takeBack {
+			if err := takeBackFallen(tx, id, next.UpdatedAt); err != nil {
+				return err
+			}
 		}
 
 		if updated, err = getGroupBuy(tx, id); err != nil {
@@ -451,6 +460,10 @@ func (l lifecycleTx) HasBundles() (bool, error) {
 
 func (l lifecycleTx) SettleBundles(at, now time.Time) ([]groupbuy.SettledBundle, error) {
 	return settle(l.tx, l.id, nil, at, now)
+}
+
+func (l lifecycleTx) TakeBackFallen(now time.Time) error {
+	return takeBackFallen(l.tx, l.id, now)
 }
 
 func (l lifecycleTx) CountOrders() (int, error) {

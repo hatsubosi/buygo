@@ -425,6 +425,11 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		}
 		settings.applyTo(gb, gb.PickupOptions)
 		gb.UpdatedAt = now
+		// BD-34: GB-18 let this pass by our clock, but another may have
+		// settled at the old deadline.
+		if gb.EffectiveStatus(now) == groupbuy.GroupBuyStatusActive {
+			tx.TakeBackFallen()
+		}
 		for _, o := range unlinked {
 			if gb.StoreLink(o) != "" {
 				tx.Notify(notices(notify.KindStoreLink, c.id, o.ID, o.ID, now, o.UserID))
