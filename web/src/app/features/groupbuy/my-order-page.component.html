@@ -159,6 +159,7 @@
           <app-my-bundle
             [owned]="owned"
             [items]="order()?.items ?? []"
+            [products]="products()"
             [open]="orderOpen()"
             (cancelBundle)="cancelBundle(owned)"
           />

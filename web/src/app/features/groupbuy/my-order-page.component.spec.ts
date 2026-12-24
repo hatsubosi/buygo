@@ -25,6 +25,7 @@ import {
   type GroupBuy,
   type GroupBuySettings,
   type Order,
+  ProductSchema,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
@@ -122,6 +123,7 @@ async function setup<T>(
     status?: LifecycleStatus;
     /** Neither cash nor transfer is on: data from before GB-21. */
     noMethod?: boolean;
+    products?: MessageInitShape<typeof ProductSchema>[];
   } = {},
 ) {
   const current = o.order ?? order();
@@ -136,7 +138,7 @@ async function setup<T>(
         ...gb,
         effectiveStatus: o.status ?? LifecycleStatus.OPEN,
       },
-      products: [],
+      products: (o.products ?? []).map((p) => create(ProductSchema, p)),
     }),
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(current),
     updateMyPickup: vi
@@ -943,6 +945,47 @@ describe('a bundle I own, on my order', () => {
     expect(block.querySelectorAll('[data-testid="claimed"] li')).toHaveLength(2);
     expect(block.querySelector('[data-testid="fallen"] p')).toBeNull();
     expect(block.querySelector('[data-testid="cannot-cancel"]')).toBeNull();
+  });
+
+  const box = [{ id: 'box', specs: ['A', 'B', 'C', 'I', 'J', 'K'].map((id) => ({ id })) }];
+  const names = (rows: Iterable<Element>) =>
+    [...rows].map((row) => flat(row).match(/公仔・(.) 款/)?.[1]);
+
+  it('lists both groups of my bundle in the order of the sub-items', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({
+        items: [
+          piece('B'),
+          piece('C'),
+          piece('A'),
+          piece('K', { fallback: true }),
+          piece('I', { fallback: true }),
+          piece('J', { fallback: true }),
+        ],
+        bundles: [{ ...owned, unclaimed: 0, settled: true }],
+      }),
+      status: LifecycleStatus.CLOSED,
+      products: box,
+    });
+    const block = must(t.el.querySelector('app-my-bundle'));
+    expect(names(block.querySelectorAll('[data-testid="claimed"] li strong'))).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
+    expect(names(block.querySelectorAll('[data-testid="fallen"] li strong'))).toEqual([
+      'I',
+      'J',
+      'K',
+    ]);
+  });
+
+  it('lists the claims in 貨到哪了 in the order of the sub-items', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [piece('C'), piece('A'), piece('B')] }),
+      products: box,
+    });
+    expect(names(t.el.querySelectorAll('.goods li strong'))).toEqual(['A', 'B', 'C']);
   });
 
   it('lists a bundle I claim nothing in', async () => {

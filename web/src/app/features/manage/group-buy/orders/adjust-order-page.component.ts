@@ -30,6 +30,7 @@ import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { contactInit } from '../../../../core/groupbuy/order-draft';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
+import { inSubItemOrder } from '../../../../core/groupbuy/sub-item-order';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiButton } from '../../../../shared/ui/button/button';
@@ -306,7 +307,7 @@ export class AdjustOrderPageComponent implements OnInit {
       const count = product?.bundle?.bundles.find((b) => b.id === group.bundleId);
       const editable = open && !!count && !count.settled && !count.failed;
       const seen = new Set<string>();
-      const rows = group.lines.flatMap((item) => {
+      const rows = inSubItemOrder(group.lines, this.listed()).flatMap((item) => {
         const key = claimKey(item);
         const claim = editable && item.status === ITEM_UNORDERED && !item.bundleFallback;
         if (claim && seen.has(key)) return [];

@@ -44,6 +44,7 @@ import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { SETTLE_REREAD_MS } from './bundle';
 import { confirmCancelBundle, type CancelledBundle } from './cancel-bundle-dialog';
 import { confirmCancelOrder } from './cancel-order-dialog';
+import { inSubItemOrder } from '../../core/groupbuy/sub-item-order';
 import { MyBundleComponent } from './my-bundle';
 import { platformLabel } from './checkout';
 import { OrganizerContactsComponent } from './organizer-contacts';
@@ -138,6 +139,7 @@ export class MyOrderPageComponent {
 
   protected readonly gb = this.shop.groupBuy;
   protected readonly order = this.shop.order;
+  protected readonly products = this.shop.products;
 
   protected readonly tags = computed(() => {
     const gb = this.gb();
@@ -166,7 +168,10 @@ export class MyOrderPageComponent {
   protected readonly rows = computed(() => {
     const order = this.order();
     const owned = new Set(order?.bundles.map((b) => b.bundleId));
-    return itemRows((order?.items ?? []).filter((i) => !owned.has(i.bundleId)));
+    return inSubItemOrder(
+      itemRows((order?.items ?? []).filter((i) => !owned.has(i.bundleId))),
+      this.products(),
+    );
   });
   protected readonly bundles = computed(() => this.order()?.bundles ?? []);
   protected readonly orderOpen = computed(() => {

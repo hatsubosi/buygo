@@ -926,6 +926,27 @@ describe('bundle claims on an adjusted order', () => {
     expect(text(group)).toContain('到到貨進度用「移給別人」');
   });
 
+  it('lists the lines of a bundle in the order of the sub-items', async () => {
+    const line = (id: string, specId: string) =>
+      create(OrderItemSchema, { ...claim(id, S.UNORDERED), productId: 'box', specId });
+    const product = create(ProductSchema, {
+      id: 'box',
+      name: '公仔盒',
+      bundle: boxWith(false).bundle,
+      specs: ['a', 'b', 'c'].map((id) => ({ id, name: `${id} 款`, priceFinal: 220n })),
+    });
+    const t = await setup({
+      order: makeOrder({ items: [line('c1', 'c'), line('a1', 'a'), line('b1', 'b')] }),
+      moreProducts: [product],
+      status: LifecycleStatus.OPEN,
+    });
+    expect(
+      [...t.el.querySelectorAll('[data-bundle="b1"] [data-item]')].map((r) =>
+        r.getAttribute('data-item'),
+      ),
+    ).toEqual(['a1', 'b1', 'c1']);
+  });
+
   it('changes a claim before the bundle settles, naming the bundle, up to what is free', async () => {
     const t = await setup({
       order: inBox([{ id: 'c1' }]),

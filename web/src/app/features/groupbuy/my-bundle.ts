@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import type { OrderItem, OwnedBundle } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import type { OrderItem, OwnedBundle, Product } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
+import { inSubItemOrder } from '../../core/groupbuy/sub-item-order';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiTag } from '../../shared/ui/tag/tag';
@@ -119,6 +120,8 @@ export class MyBundleComponent {
   readonly owned = input.required<OwnedBundle>();
   /** The order's items; those of this bundle are listed here. */
   readonly items = input.required<readonly OrderItem[]>();
+  /** The group buy's products: their sub-items give the lines their order. */
+  readonly products = input<readonly Product[]>([]);
   /** Whether the group buy takes changes. */
   readonly open = input.required<boolean>();
   readonly cancelBundle = output<void>();
@@ -130,10 +133,10 @@ export class MyBundleComponent {
     () => `${this.owned().productName}・第 ${this.owned().number} 套`,
   );
   protected readonly claimedRows = computed(() =>
-    itemRows(this.mine().filter((i) => !i.bundleFallback)),
+    inSubItemOrder(itemRows(this.mine().filter((i) => !i.bundleFallback)), this.products()),
   );
   protected readonly fallenRows = computed(() =>
-    itemRows(this.mine().filter((i) => i.bundleFallback)),
+    inSubItemOrder(itemRows(this.mine().filter((i) => i.bundleFallback)), this.products()),
   );
   protected readonly state = computed(() => {
     const o = this.owned();
