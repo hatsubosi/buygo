@@ -6627,8 +6627,8 @@ type SaveMyOrderRequest struct {
 	// (the first save, or the first save by the member after a manager created the order).
 	NoticeAgreed bool `protobuf:"varint,5,opt,name=notice_agreed,json=noticeAgreed,proto3" json:"notice_agreed,omitempty"`
 	// Bundles to open with this save, at most 10, each with at least one piece.
-	// `items` naming a bundle that this request creates is INVALID_ARGUMENT: its
-	// claims go in `pieces`.
+	// `items` naming a bundle listed here is INVALID_ARGUMENT, whether this
+	// request creates it or it already stands: claims in it go in `pieces`.
 	OpenBundles   []*NewBundle `protobuf:"bytes,6,rep,name=open_bundles,json=openBundles,proto3" json:"open_bundles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -174,11 +174,6 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 	if inputErr == nil {
 		inputErr = openErr
 	}
-	// The bundles items names, which openBundles refuses to create (BD-10).
-	named := map[string]bool{}
-	for _, it := range in.Items {
-		named[strings.ToLower(it.BundleID)] = true
-	}
 	var bundleProducts []string
 	for _, nb := range openings {
 		bundleProducts = append(bundleProducts, nb.ProductID)
@@ -231,7 +226,7 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 				return nil, domainerr.WithReason(ErrInvalidArgument, domainerr.ReasonPickupRequired, "請選擇取貨方式")
 			}
 
-			if err := openBundles(tx, gb, specs, o, openings, named, now); err != nil {
+			if err := openBundles(tx, gb, specs, o, openings, now); err != nil {
 				return nil, err
 			}
 			w, remaining, _, err := applyWants(tx, gb, specs, o, wants, now, true)

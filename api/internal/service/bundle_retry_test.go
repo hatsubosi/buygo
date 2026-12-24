@@ -62,39 +62,31 @@ func TestRule_BD10_OpeningNeverChangesABundle(t *testing.T) {
 	requireReason(t, err, domainerr.ErrAborted, domainerr.ReasonConflict)
 }
 
-// Claims in a bundle the same request opens belong in its pieces: named in
-// items too, the request could not be sent again (BD-10).
+// Claims in a bundle the request lists in open_bundles belong in its pieces,
+// whether it creates that bundle or sends the opening of a standing one
+// again: named in items too, a save that succeeded could not be sent again
+// (BD-10).
 func TestRule_BD10_ItemsNameNoBundleBeingOpened(t *testing.T) {
 	sh := newBoxShop(t)
 	u, ctx := sh.buyer(t)
 	id := uuid.NewString()
-	before := sh.snapshot(t)
-	in := sh.opening(id, want(sh.a, 1))
-	in.Items = append(in.Items, claim(strings.ToUpper(id), sh.b, 1))
-	_, _, err := sh.svc.SaveMyOrder(ctx, in)
-	require.ErrorIs(t, err, service.ErrInvalidArgument)
-	assert.Equal(t, before, sh.snapshot(t))
+	refused := func(name, itemID string, spec *groupbuy.ProductSpec, quantity int) {
+		t.Helper()
+		before := sh.snapshot(t)
+		in := sh.opening(id, want(sh.a, 1))
+		in.Items = append(in.Items, claim(itemID, spec, quantity))
+		_, _, err := sh.svc.SaveMyOrder(ctx, in)
+		require.ErrorIs(t, err, service.ErrInvalidArgument, name)
+		assert.Equal(t, before, sh.snapshot(t), name)
+	}
+
+	refused("a new bundle", strings.ToUpper(id), sh.b, 1)
 	assert.Empty(t, sh.bundles(t))
 
-	// Sent again for a bundle that stands, items naming it are claims like
-	// any other.
 	sh.save(t, ctx, sh.opening(id, want(sh.a, 1)))
-	again := func(quantity int) {
-		t.Helper()
-		in := sh.opening(id, want(sh.a, 1))
-		in.Items = append(in.Items, claim(id, sh.b, quantity))
-		sh.save(t, ctx, in)
-	}
-	// A save stamps the order; the lines are what must not move.
-	lines := func() []string {
-		var out []string
-		require.NoError(t, sh.db.Raw(`SELECT i::text FROM order_items i ORDER BY 1`).Scan(&out).Error)
-		return out
-	}
-	held := lines()
-	again(0)
-	assert.Equal(t, held, lines())
-	again(1)
-	assert.Equal(t, holds(u.ID, "A×1", "B×1"), sh.held(t, id))
-	require.Len(t, sh.bundles(t), 1)
+	refused("the piece it holds, as it is", id, sh.a, 1)
+	refused("the piece it holds, another quantity", id, sh.a, 2)
+	refused("another piece", id, sh.b, 1)
+	refused("a quantity of 0", id, sh.b, 0)
+	assert.Equal(t, holds(u.ID, "A×1"), sh.held(t, id))
 }

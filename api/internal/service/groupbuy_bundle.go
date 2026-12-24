@@ -61,6 +61,13 @@ func checkOpenings(in []NewBundle, items []DesiredQuantity) ([]NewBundle, []Desi
 			return nil, items, fmt.Errorf("%w: 開一套至少要認領 1 個子項目", ErrInvalidArgument)
 		}
 	}
+	// Claimed through items as well, the pieces would no longer be all that
+	// is claimed in the bundle, and the save could not be sent again (BD-10).
+	for _, it := range items {
+		if seen[strings.ToLower(it.BundleID)] {
+			return nil, items, fmt.Errorf("%w: 開套的那一套，認領要寫在它的子項目裡", ErrInvalidArgument)
+		}
+	}
 	slices.SortFunc(out, func(a, b NewBundle) int { return cmp.Compare(a.ID, b.ID) })
 	return out, all, nil
 }
@@ -71,7 +78,7 @@ func checkOpenings(in []NewBundle, items []DesiredQuantity) ([]NewBundle, []Desi
 // member already opened with the same ID is a retry: it writes nothing, and
 // is a conflict when it names other pieces than they hold in it (BD-10).
 func openBundles(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order,
-	openings []NewBundle, named map[string]bool, now time.Time,
+	openings []NewBundle, now time.Time,
 ) error {
 	for _, nb := range openings {
 		p := gb.ProductByID(nb.ProductID)
@@ -100,11 +107,6 @@ func openBundles(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*g
 				return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
 			}
 			continue
-		}
-		// Sent again it would be refused: the pieces would no longer be all
-		// that is claimed in it.
-		if named[nb.ID] {
-			return fmt.Errorf("%w: 開新的一套時，認領要寫在那一套的子項目裡", ErrInvalidArgument)
 		}
 		if p.BundleOpening != groupbuy.BundleOpeningMembers {
 			return failed("「" + p.Name + "」的套組要由主辦人開")
