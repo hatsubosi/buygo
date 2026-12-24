@@ -757,27 +757,33 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
   });
 
   it.each([
-    ['PICKUP_REQUIRED', '請選擇取貨方式'],
-    ['NOTICE_REQUIRED', '請先閱讀並同意注意事項'],
-  ])('leads to where it is filled in when the server says %s', async (reason, sentence) => {
-    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
-    t.groupBuys.saveMyOrder.mockRejectedValue(
-      new ConnectError(`invalid argument: ${sentence}`, Code.InvalidArgument, undefined, [
-        { desc: ErrorDetailSchema, value: { reason } },
-      ]),
-    );
-    must(t.button(REDUCE)).click();
-    await t.settle();
-    await stepDown(t);
-    must(t.button('確定減少')).click();
-    await t.settle();
-    const dialog = must(document.querySelector('[role="dialog"]'));
-    expect(dialog.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(sentence);
-    const link = must(dialog.querySelector<HTMLAnchorElement>('a[href]'));
-    expect(link.getAttribute('href')).toBe('/g/g1/checkout');
-    expect(link.textContent?.trim()).toBe('去填寫訂單資料');
-    expect(dialog.textContent).toContain('送出訂單之後，回到這裡再減少數量。');
-  });
+    ['PICKUP_REQUIRED', '請選擇取貨方式', '/g/g1/checkout', '去「取貨與聯絡」'],
+    ['NOTICE_REQUIRED', '請先閱讀並同意注意事項', '/g/g1/notice', '去看注意事項'],
+  ])(
+    'says why and then leads there when the server says %s',
+    async (reason, sentence, href, words) => {
+      const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+      t.groupBuys.saveMyOrder.mockRejectedValue(
+        new ConnectError(`invalid argument: ${sentence}`, Code.InvalidArgument, undefined, [
+          { desc: ErrorDetailSchema, value: { reason } },
+        ]),
+      );
+      must(t.button(REDUCE)).click();
+      await t.settle();
+      await stepDown(t);
+      must(t.button('確定減少')).click();
+      await t.settle();
+      const dialog = must(document.querySelector('[role="dialog"]'));
+      const error = must(dialog.querySelector('.ui-dialog__error'));
+      expect(error.textContent?.trim()).toBe(sentence);
+      expect(dialog.querySelectorAll('.ui-dialog__error')).toHaveLength(1);
+      const link = must(dialog.querySelector<HTMLAnchorElement>('a[href]'));
+      expect(error.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(link.getAttribute('href')).toBe(href);
+      expect(link.textContent?.trim()).toBe(words);
+      expect(dialog.textContent).toContain('送出訂單之後，回到這裡再減少數量。');
+    },
+  );
 
   it('offers no such link for another refusal', async () => {
     const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });

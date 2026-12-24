@@ -308,8 +308,8 @@ export class MyOrderPageComponent {
       name: row.name,
       quantity: row.proposed.live,
       locked: row.proposed.locked,
-      // Where a pickup choice and a notice agreement are given (PK-03, OR-07).
-      fillLink: ['/g', this.id(), 'checkout'],
+      // Its steps take a pickup choice and a notice agreement (PK-03, OR-07).
+      groupBuyLink: ['/g', this.id()],
       // Down to 0 with nothing else on it, the order goes (OR-13).
       lastOnOrder: order.items.every(
         (i) => i.specId === row.specId && i.status !== OrderItemStatus.FAILED,
