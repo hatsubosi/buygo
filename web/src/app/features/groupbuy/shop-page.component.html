@@ -79,6 +79,8 @@
           [withProposed]="cart.proposedLines().length > 0"
           [count]="cart.count()"
           [estimate]="cart.estimate()"
+          [proxyFee]="cart.savedProxyFee()"
+          [proxyFeeApart]="cart.proxyFeeApart()"
           [actionLabel]="actionLabel()"
           [actionDisabled]="actionDisabled()"
           [closed]="!open()"

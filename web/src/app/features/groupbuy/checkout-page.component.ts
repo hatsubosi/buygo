@@ -13,7 +13,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ContactPlatform } from '../../core/api/gen/buygo/v1/common_pb';
 import { PickupType, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
-import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyCart, PROXY_FEE_APART } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, type ContactDraft, type PickupDraft } from '../../core/groupbuy/order-draft';
@@ -154,13 +154,21 @@ export class CheckoutPageComponent {
     () => this.atOrder() && this.pickup().type !== PickupType.UNSPECIFIED,
   );
   /** The phone's bar: 4 件，自取免運，估計 / 2 件，運費選取貨方式後計算 */
-  protected readonly breakdown = computed(() => {
+  protected readonly breakdown = computed(() => `${this.shippingWords()}${this.feeWords()}`);
+  private readonly shippingWords = computed(() => {
     const count = `${this.cart.count()} 件`;
     if (!this.atOrder()) return `${count}，估計，運費選好取貨方式後加上`;
     if (!this.withShipping()) return `${count}，運費選取貨方式後計算`;
     const fee = this.shipping();
     const shipping = fee > 0n ? `運費 ${groupDigits(fee.toString())}` : '免運';
     return `${count}，${PICKUP_LABELS[this.pickup().type] ?? ''}${shipping}，估計`;
+  });
+  /** What the phone's bar says of the proxy fee, when the order has one. */
+  private readonly feeWords = computed(() => {
+    if (this.cart.proxyFeeApart()) return '，代購費另計';
+    const fee = this.cart.savedProxyFee();
+    if (fee === 0n) return '';
+    return this.withShipping() ? '，含代購費' : `，代購費 ${groupDigits(fee.toString())} 另加`;
   });
   /** The side column's sheet: what was chosen, the shipping, what it adds up to. */
   protected readonly heading = computed(() => `你選了 ${this.cart.count()} 件`);
@@ -181,10 +189,16 @@ export class CheckoutPageComponent {
     if (!this.atOrder()) return '選好取貨方式後加上';
     return this.withShipping() ? groupDigits(this.shipping().toString()) : '選取貨方式後計算';
   });
-  protected readonly sumLabel = computed(() =>
-    this.withShipping() ? '應付金額（估計）' : '商品小計（估計）',
-  );
-  protected readonly total = computed(() => formatTwd(this.cart.estimate() + this.shipping()));
+  protected readonly sumLabel = computed(() => {
+    if (!this.withShipping()) return '商品小計（估計）';
+    return this.cart.proxyFeeApart() ? '應付金額（估計，未含代購費）' : '應付金額（估計）';
+  });
+  protected readonly total = computed(() => {
+    // A subtotal of goods carries no fee; what is payable does (design 9.2).
+    const fee = this.withShipping() ? this.cart.savedProxyFee() : 0n;
+    return formatTwd(this.cart.estimate() + this.shipping() + fee);
+  });
+  protected readonly feeApart = PROXY_FEE_APART;
 
   constructor() {
     pageSubject(() => this.shop.groupBuy()?.settings?.title);

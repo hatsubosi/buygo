@@ -100,12 +100,18 @@
   @if (cart.proposedLines().length > 0) {
     <p class="muted small after">含你提出的商品</p>
   }
+  @if (cart.savedProxyFee()) {
+    <ui-summary-line label="代購費" [value]="digits(cart.savedProxyFee())" />
+  }
   @if (atOrder()) {
     <ui-summary-line [label]="shippingLabel()" [value]="digits(shipping())" />
   } @else {
     <ui-summary-line label="運費" value="選好取貨方式後加上" />
   }
-  <ui-summary-line sum label="應付金額" [value]="totalText()" />
+  <ui-summary-line sum [label]="totalLabel()" [value]="totalText()" />
+  @if (cart.proxyFeeApart()) {
+    <p class="muted small after">{{ feeApart }}</p>
+  }
   <p class="muted small after">
     送出後以訂單頁的金額為準。若之後主辦人決定分攤關稅等費用，金額會增加，訂單頁會顯示應補多少。
   </p>

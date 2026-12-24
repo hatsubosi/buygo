@@ -20,6 +20,9 @@ interface StashedCart {
   quantities: [string, number][];
 }
 
+/** Said where a figure leaves out a proxy fee the saved order has (design 9.2). */
+export const PROXY_FEE_APART = '代購費另計，存好後在訂單看';
+
 /** What the member wants: spec ID → desired total quantity (frontend.md 購物車). */
 export type Quantities = ReadonlyMap<string, number>;
 
@@ -309,6 +312,14 @@ export class GroupBuyCart {
   readonly changed = computed(
     () => desiredChanges(this.state().initial, this.state().quantities).length > 0,
   );
+
+  /**
+   * The saved order's proxy fee while the choice is as saved, else 0: the cart
+   * never works out a fee, only the server does.
+   */
+  readonly savedProxyFee = computed(() => (this.changed() ? 0n : (this.order()?.proxyFee ?? 0n)));
+  /** The order has a proxy fee that the figures here leave out. */
+  readonly proxyFeeApart = computed(() => this.changed() && (this.order()?.proxyFee ?? 0n) > 0n);
 
   /** Starts choosing in a group buy from its products and the member's order. */
   start(

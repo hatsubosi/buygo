@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+import { PROXY_FEE_APART } from '../../core/groupbuy/cart';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../shared/ui/button/button';
@@ -20,9 +21,15 @@ import type { SummaryLine } from './shop';
       @for (line of lines(); track line.specId) {
         <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="digits(line.amount)" />
       }
-      <ui-summary-line sum label="商品小計（估計）" [value]="amount()" />
+      <ui-summary-line sum label="商品小計（估計）" [value]="subtotal()" />
+      @if (proxyFee()) {
+        <ui-summary-line label="代購費" [value]="digits(proxyFee())" />
+      }
       @if (withProposed()) {
         <span uiSummaryFoot class="hint">含你提出的商品</span>
+      }
+      @if (proxyFeeApart()) {
+        <span uiSummaryFoot class="hint">{{ apart }}</span>
       }
       @if (!closed()) {
         <span uiSummaryFoot class="hint">運費在下一步選取貨方式後加上。</span>
@@ -40,7 +47,7 @@ import type { SummaryLine } from './shop';
     </ui-summary>
     <div class="bar" uiBottomBar="row" role="region" aria-label="你選的商品">
       <span class="sum">
-        <span class="hint">{{ count() }} 件 · {{ closed() ? '估計' : '估計，未含運費' }}</span>
+        <span class="hint">{{ count() }} 件 · {{ barNote() }}</span>
         <span class="big">{{ amount() }}</span>
       </span>
       <button
@@ -63,6 +70,10 @@ export class CartSummaryComponent {
   readonly actionDisabled = input(false);
   /** Some of the lines are products the member proposed. */
   readonly withProposed = input(false);
+  /** The saved order's proxy fee, while the choice is as saved (GroupBuyCart.savedProxyFee). */
+  readonly proxyFee = input(0n);
+  /** The order has a proxy fee the amounts here leave out. */
+  readonly proxyFeeApart = input(false);
   /** The group buy no longer takes changes: no word about the next step. */
   readonly closed = input(false);
   readonly action = output<void>();
@@ -71,7 +82,15 @@ export class CartSummaryComponent {
   protected readonly heading = computed(() =>
     this.closed() ? `已訂 ${this.count()} 件` : `你選了 ${this.count()} 件`,
   );
-  protected readonly amount = computed(() => formatTwd(this.estimate()));
+  protected readonly apart = PROXY_FEE_APART;
+  protected readonly subtotal = computed(() => formatTwd(this.estimate()));
+  /** The phone's one figure: the goods and the saved proxy fee, never the shipping. */
+  protected readonly amount = computed(() => formatTwd(this.estimate() + this.proxyFee()));
+  protected readonly barNote = computed(() => {
+    if (this.proxyFee()) return '估計，含代購費，未含運費';
+    if (this.proxyFeeApart()) return '估計，未含運費與代購費';
+    return this.closed() ? '估計' : '估計，未含運費';
+  });
 
   protected digits(amount: bigint): string {
     return groupDigits(amount.toString());

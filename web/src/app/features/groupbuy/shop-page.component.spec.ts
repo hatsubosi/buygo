@@ -1163,3 +1163,29 @@ describe('ShopPageComponent in a group buy that takes proposals', () => {
     expect(link(t.el)).toBeNull();
   });
 });
+
+describe('ProductPageComponent with a proxy fee on the order', () => {
+  /** One proposed product at NT$2,720 with its 82 of fee, and nothing chosen. */
+  const saved = create(OrderSchema, {
+    id: 'o1',
+    groupBuyId: 'g1',
+    goodsAmount: 2720n,
+    proxyFee: 82n,
+    items: [
+      { specId: 'px', quantity: 1, unitPrice: 2720n, unitProxyFee: 82n, memberProposed: true },
+    ],
+  });
+
+  it('adds the saved fee to the bar, and says it is left out once the choice changes', async () => {
+    const t = await setup(ProductPageComponent, {
+      order: saved,
+      signedIn: true,
+      productId: 'shirt',
+    });
+    const big = () => t.el.querySelector('.bar .big')?.textContent?.trim();
+    expect(big()).toBe('共 1 件 NT$2,802（含代購費）');
+    await t.click('增加 黑 M');
+    expect(big()).toContain('代購費另計');
+    expect(big()).not.toContain('含代購費');
+  });
+});

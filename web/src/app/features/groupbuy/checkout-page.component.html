@@ -54,7 +54,16 @@
           <span class="hint">含你提出的商品</span>
         }
         <ui-summary-line [label]="shippingLabel()" [value]="shippingText()" />
+        @if (withShipping() && cart.savedProxyFee()) {
+          <ui-summary-line label="代購費" [value]="digits(cart.savedProxyFee())" />
+        }
         <ui-summary-line sum [label]="sumLabel()" [value]="total()" />
+        @if (!withShipping() && cart.savedProxyFee()) {
+          <ui-summary-line label="代購費" [value]="digits(cart.savedProxyFee())" />
+        }
+        @if (cart.proxyFeeApart()) {
+          <span class="hint">{{ feeApart }}</span>
+        }
         <button uiSummaryFoot uiButton="primary" type="button" (click)="next()">
           下一步：確認送出
         </button>

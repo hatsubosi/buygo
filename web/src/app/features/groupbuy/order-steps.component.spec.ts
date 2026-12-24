@@ -27,6 +27,7 @@ import { EMPTY_PICKUP, OrderDraft } from '../../core/groupbuy/order-draft';
 import { CheckoutPageComponent } from './checkout-page.component';
 import { ConfirmPageComponent } from './confirm-page.component';
 import { NoticePageComponent } from './notice-page.component';
+import { ShopPageComponent } from './shop-page.component';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -443,4 +444,101 @@ describe('the steps before the group buy is read', () => {
       );
     },
   );
+});
+
+/**
+ * The design's example 1 as the server saved it: two proposed products at
+ * NT$2,720 with a 3% proxy fee of 82 each, 60 to ship, 5,664 to pay.
+ */
+function withProxyFee() {
+  const line = (id: string) => ({
+    id,
+    specId: id,
+    productName: `限定玩偶 ${id}`,
+    quantity: 1,
+    status: OrderItemStatus.UNORDERED,
+    unitPrice: 2720n,
+    unitProxyFee: 82n,
+    memberProposed: true,
+  });
+  return create(OrderSchema, {
+    id: 'o1',
+    groupBuyId: 'g1',
+    goodsAmount: 5440n,
+    proxyFee: 164n,
+    shippingFee: 60n,
+    items: [line('px1'), line('px2')],
+  });
+}
+
+describe('the amounts of an order with a proxy fee', () => {
+  async function saved<T>(component: new () => T) {
+    const t = await setup(component);
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(withProxyFee());
+    filled(t);
+    const r = await render(t);
+    const change = async () => {
+      t.cart.set('s1', 1);
+      await r.settle();
+    };
+    return { ...t, ...r, change };
+  }
+  /** Each summary line as [label, value] of the first summary on the page. */
+  const rows = (el: HTMLElement) =>
+    [...must(el.querySelector('ui-summary')).querySelectorAll('ui-summary-line')].map((r) =>
+      [...r.children].map((c) => c.textContent?.trim()),
+    );
+
+  it('confirm: shows the fee and pays 5,664 while nothing changed', async () => {
+    const t = await saved(ConfirmPageComponent);
+    expect(rows(t.el)).toEqual([
+      ['商品小計', '5,440'],
+      ['代購費', '164'],
+      [expect.stringContaining('運費'), '60'],
+      ['應付金額', 'NT$5,664'],
+    ]);
+    expect(t.el.textContent).not.toContain('代購費另計');
+  });
+
+  it('confirm: says the fee is left out once the cart changed', async () => {
+    const t = await saved(ConfirmPageComponent);
+    await t.change();
+    // 5,440 + 320 listed + 60.
+    expect(rows(t.el)).toContainEqual(['應付金額（未含代購費）', 'NT$5,820']);
+    expect(rows(t.el).map((r) => r[0])).not.toContain('代購費');
+    expect(t.el.textContent).toContain('代購費另計，存好後在訂單看');
+  });
+
+  it('checkout: shows the fee and pays 5,664 while nothing changed', async () => {
+    const t = await saved(CheckoutPageComponent);
+    expect(rows(t.el)).toContainEqual(['代購費', '164']);
+    expect(rows(t.el).at(-1)).toEqual(['應付金額（估計）', 'NT$5,664']);
+    const foot = must(t.el.querySelector('.foot .sum'));
+    expect(foot.textContent).toContain('含代購費');
+    expect(foot.querySelector('.big')?.textContent).toBe('NT$5,664');
+  });
+
+  it('checkout: says the fee is left out once the cart changed', async () => {
+    const t = await saved(CheckoutPageComponent);
+    await t.change();
+    expect(rows(t.el).at(-1)).toEqual(['應付金額（估計，未含代購費）', 'NT$5,820']);
+    expect(t.el.textContent).toContain('代購費另計，存好後在訂單看');
+    expect(t.el.querySelector('.foot .sum')?.textContent).toContain('代購費另計');
+  });
+
+  it('group buy page: 5,440 of goods beside 164 of fee, 5,604 on the bar', async () => {
+    const t = await saved(ShopPageComponent);
+    expect(rows(t.el).slice(-2)).toEqual([
+      ['商品小計（估計）', 'NT$5,440'],
+      ['代購費', '164'],
+    ]);
+    const bar = must(t.el.querySelector('app-cart-summary .bar'));
+    expect(bar.querySelector('.hint')?.textContent).toBe('2 件 · 估計，含代購費，未含運費');
+    expect(bar.querySelector('.big')?.textContent).toBe('NT$5,604');
+    await t.change();
+    expect(rows(t.el).map((r) => r[0])).not.toContain('代購費');
+    expect(t.el.textContent).toContain('代購費另計，存好後在訂單看');
+    expect(bar.querySelector('.hint')?.textContent).toBe('3 件 · 估計，未含運費與代購費');
+    expect(bar.querySelector('.big')?.textContent).toBe('NT$5,760');
+  });
 });

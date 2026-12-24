@@ -123,10 +123,18 @@ export class ProductPageComponent {
       this.cart.order(),
       this.shop.proposedProducts(),
     );
+    // As the shop page's bar: the saved proxy fee, or a word that it is left out.
+    const fee = this.cart.savedProxyFee();
     // An unchanged order's total is the server's, not an estimate.
     const estimated = this.wholeOrder() && !this.closed() && this.cart.changed();
     const proposed = this.cart.proposedLines().reduce((n, l) => n + l.quantity, 0);
-    return `共 ${totalCount(this.picked()) + proposed} 件 ${formatTwd(goods)}${estimated ? '（估計）' : ''}`;
+    const notes = [
+      estimated ? '估計' : '',
+      fee > 0n ? '含代購費' : '',
+      this.cart.proxyFeeApart() ? '代購費另計' : '',
+    ].filter(Boolean);
+    const note = notes.length > 0 ? `（${notes.join('，')}）` : '';
+    return `共 ${totalCount(this.picked()) + proposed} 件 ${formatTwd(goods + fee)}${note}`;
   });
 
   constructor() {

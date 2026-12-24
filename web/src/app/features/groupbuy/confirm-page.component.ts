@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { OrderItemStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
-import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyCart, PROXY_FEE_APART } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, contactInit, pickupInit } from '../../core/groupbuy/order-draft';
@@ -132,7 +132,14 @@ export class ConfirmPageComponent {
     () => `運費（${PICKUP_LABELS[this.draft.pickup().type] ?? ''}）`,
   );
   protected readonly goods = computed(() => groupDigits(this.cart.estimate().toString()));
-  protected readonly total = computed(() => this.cart.estimate() + this.shipping());
+  /** With the saved order's proxy fee while nothing in the cart changed (design 9.2). */
+  protected readonly total = computed(
+    () => this.cart.estimate() + this.shipping() + this.cart.savedProxyFee(),
+  );
+  protected readonly totalLabel = computed(() =>
+    this.cart.proxyFeeApart() ? '應付金額（未含代購費）' : '應付金額',
+  );
+  protected readonly feeApart = PROXY_FEE_APART;
   protected readonly totalText = computed(() => formatTwd(this.total()));
   protected readonly timingLabel = computed(() =>
     paymentTimingLabel(this.shop.groupBuy()?.settings?.paymentTiming),
