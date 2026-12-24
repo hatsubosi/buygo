@@ -819,7 +819,9 @@ describe('a full product among two openings', () => {
     );
     must(r.button('送出訂單')).click();
     await r.settle();
-    expect(must(r.el.querySelector('[role="alert"]')).textContent).toContain('已經開滿 1 套了。');
+    expect(must(r.el.querySelector('[role="alert"]')).textContent).toContain(
+      '「盲盒」已經開滿 1 套了。',
+    );
     const back = [...r.el.querySelectorAll('a')].find((a) => a.textContent?.includes('回去調整'));
     expect(back?.getAttribute('href')).toBe('/g/g1/p/box2');
   });

@@ -299,11 +299,13 @@ export class ConfirmPageComponent {
       const opened = openings.flatMap((o) => products.filter((p) => p.id === o.productId));
       const full = opened.find((p) => p.bundle && openBundleCount(p) >= p.bundle.maxBundles);
       const product = named ?? full ?? (opened.length === 1 ? opened[0] : undefined);
-      const text = bundleErrorMessage(err, {
+      const said = bundleErrorMessage(err, {
         piece: (specId) => product?.specs.find((s) => s.id === specId)?.name ?? '',
         number: (id) => product?.bundle?.bundles.find((b) => b.id === id)?.number,
         max: product?.bundle?.maxBundles,
       });
+      // Every product with an opening may be the full one: say which.
+      const text = d.reason === 'BUNDLE_LIMIT' && product ? `「${product.name}」${said}` : said;
       return { text, adjust: product ? [...list, 'p', product.id] : list };
     }
     const text = orderErrorMessage(err);
