@@ -277,3 +277,39 @@ describe('ManagerService wrappers, every one', () => {
     }
   });
 });
+
+describe('ManagerService, the number of proposals waiting', () => {
+  it('is there once a group buy is opened', async () => {
+    const { service } = setup({ getSpecSummary: () => ({ pendingProposalCount: 2 }) });
+    await service.openGroupBuy('g1');
+    expect(service.pendingProposalCount()).toBe(2);
+  });
+
+  it('keeps its number when the read is of another group buy', async () => {
+    const { service } = setup({
+      getSpecSummary: (req) => ({ pendingProposalCount: req.groupBuyId === 'g1' ? 2 : 7 }),
+    });
+    await service.openGroupBuy('g1');
+    await service.refreshPendingProposals('g2');
+    expect(service.pendingProposalCount()).toBe(2);
+  });
+
+  it('drops an answer that arrives after the frame was closed and opened again', async () => {
+    let release: () => void = () => undefined;
+    let calls = 0;
+    const { service } = setup({
+      getSpecSummary: () => {
+        const n = ++calls;
+        if (n !== 2) return { pendingProposalCount: n };
+        return new Promise<void>((r) => (release = r)).then(() => ({ pendingProposalCount: 9 }));
+      },
+    });
+    await service.openGroupBuy('g1');
+    const late = service.refreshPendingProposals('g1');
+    service.closeGroupBuy();
+    await service.openGroupBuy('g1');
+    release();
+    await late;
+    expect(service.pendingProposalCount()).toBe(3);
+  });
+});

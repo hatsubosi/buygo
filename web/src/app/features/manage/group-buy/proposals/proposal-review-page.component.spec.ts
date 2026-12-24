@@ -44,6 +44,13 @@ interface Options {
   pending?: Proposal[];
   decided?: Proposal[];
   pendingTotal?: number;
+  /** The server's page; everything at once without it. */
+  pageSize?: number;
+  /** The proposer is a VIP at this rate. */
+  vipRate?: string;
+  canManage?: boolean;
+  /** GetGroupBuy rejects with it. */
+  readError?: Error;
 }
 
 async function setup(o: Options = {}) {
@@ -54,7 +61,8 @@ async function setup(o: Options = {}) {
     getGroupBuy: vi.fn().mockResolvedValue({
       groupBuy: create(GroupBuySchema, {
         id: 'g1',
-        canManage: true,
+        canManage: o.canManage ?? true,
+        vipExchangeRate: o.vipRate ?? '',
         effectiveStatus: status,
         settings: {
           title: '東京代購',
@@ -67,13 +75,14 @@ async function setup(o: Options = {}) {
       }),
       products: [],
     }),
-    listVips: vi.fn().mockResolvedValue([]),
+    listVips: vi.fn().mockResolvedValue(o.vipRate ? [{ id: 'u-wang' }] : []),
     listProposals: vi.fn(async (_id: string, which: ProposalStatus, offset = 0) => {
       const pendingCount = o.pendingTotal ?? pending.length;
+      const size = o.pageSize ?? 50;
       return which === ProposalStatus.PENDING
-        ? { proposals: pending.slice(offset), total: pendingCount, pendingCount }
+        ? { proposals: pending.slice(offset, offset + size), total: pendingCount, pendingCount }
         : {
-            proposals: [...pending, ...decided].slice(offset),
+            proposals: [...pending, ...decided].slice(offset, offset + size),
             total: pendingCount + decided.length,
             pendingCount,
           };
@@ -86,13 +95,15 @@ async function setup(o: Options = {}) {
     reopenFrame: vi.fn(),
     refreshPendingProposals: vi.fn().mockResolvedValue(undefined),
   };
+  if (o.readError) groupBuys.getGroupBuy.mockRejectedValue(o.readError);
   const toast = { show: vi.fn(), error: vi.fn() };
+  const uploads = { upload: vi.fn().mockResolvedValue({ key: 'img-1', publicUrl: '/i/1' }) };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: GroupBuyService, useValue: groupBuys },
       { provide: ManagerService, useValue: manager },
-      { provide: ImageUploadService, useValue: { upload: vi.fn() } },
+      { provide: ImageUploadService, useValue: uploads },
       { provide: UiToastService, useValue: toast },
       {
         provide: ActivatedRoute,
@@ -317,5 +328,137 @@ describe('ProposalReviewPageComponent', () => {
     await t.submit('拒絕');
     expect(t.groupBuys.rejectProposal).toHaveBeenCalledWith('p1', 4, '缺貨');
     expect(t.toast.show).toHaveBeenCalledWith('已拒絕');
+  });
+});
+
+describe('ProposalReviewPageComponent, a list of more than one page', () => {
+  const ids = (el: HTMLElement) =>
+    [...el.querySelectorAll('[data-proposal]')].map((c) => c.getAttribute('data-proposal'));
+  const more = async (t: Awaited<ReturnType<typeof setup>>) => {
+    must(t.button('載入更多', t.el)).click();
+    await t.settle();
+  };
+  const done = (id: string) => proposal(id, { status: ProposalStatus.ACCEPTED });
+
+  it('loads the waiting ones on from those on screen', async () => {
+    const t = await setup({ pending: ['p1', 'p2', 'p3'].map((id) => proposal(id)), pageSize: 1 });
+    expect(ids(t.el)).toEqual(['p1']);
+    await more(t);
+    await more(t);
+    expect(t.groupBuys.listProposals).toHaveBeenLastCalledWith('g1', ProposalStatus.PENDING, 2);
+    expect(ids(t.el)).toEqual(['p1', 'p2', 'p3']);
+    expect(t.button('載入更多', t.el)).toBeUndefined();
+  });
+
+  it('counts and loads the decided ones without the waiting ones', async () => {
+    const t = await setup({ decided: ['d1', 'd2', 'd3'].map(done), pageSize: 2 });
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    expect(t.el.textContent).toContain('顯示 2 筆，共 3 筆。');
+    await more(t);
+    expect(t.groupBuys.listProposals).toHaveBeenLastCalledWith('g1', ProposalStatus.UNSPECIFIED, 3);
+    expect(ids(t.el)).toEqual(['d1', 'd2', 'd3']);
+    expect(t.button('載入更多', t.el)).toBeUndefined();
+  });
+
+  it('keeps one proposed between two pages out of the decided ones', async () => {
+    const pending = [proposal('p1')];
+    const t = await setup({ pending, decided: ['d1', 'd2'].map(done), pageSize: 1 });
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    pending.push(proposal('p2'), proposal('p3'));
+    await more(t);
+    expect(ids(t.el)).toEqual(['d1']);
+  });
+
+  it('reads the decided ones again when one was proposed meanwhile', async () => {
+    const pending = [proposal('p1')];
+    const t = await setup({ pending, decided: [done('d1')], pageSize: 1 });
+    pending.push(proposal('p2'));
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    expect(t.groupBuys.listProposals).toHaveBeenLastCalledWith('g1', ProposalStatus.UNSPECIFIED, 2);
+    expect(ids(t.el)).toEqual(['d1']);
+  });
+});
+
+describe('ProposalReviewPageComponent, who and when', () => {
+  it('prices a VIP proposer at the VIP rate, on the row and in the dialog', async () => {
+    const t = await setup({ vipRate: '0.2' });
+    expect(t.groupBuys.listVips).toHaveBeenCalledWith('g1');
+    // 12,800 × 0.2 = 2,560; 3% up is 77.
+    expect(t.el.querySelector('[data-proposal="p1"]')?.textContent).toContain('單價 NT$2,560');
+    await t.open('接受 玩偶 p1');
+    expect(t.preview()).toBe('單價 NT$2,560、代購費 NT$77，共 NT$7,911');
+  });
+
+  it('still reviews after the group buy closed', async () => {
+    const t = await setup({ status: LifecycleStatus.CLOSED });
+    expect(t.button('接受 玩偶 p1', t.el)).toBeDefined();
+    expect(t.button('拒絕 玩偶 p1', t.el)).toBeDefined();
+  });
+
+  it('shows nothing to somebody who cannot manage it', async () => {
+    const t = await setup({ canManage: false });
+    expect(t.el.textContent).toContain('找不到這個團購');
+    expect(t.groupBuys.listProposals).not.toHaveBeenCalled();
+  });
+
+  it('says the group buy is not there when the server says NotFound', async () => {
+    const t = await setup({ readError: new ConnectError('x', Code.NotFound) });
+    expect(t.el.textContent).toContain('找不到這個團購');
+  });
+
+  it('tags an accepted one whose line is gone as cancelled', async () => {
+    const t = await setup({
+      decided: [proposal('d1', { status: ProposalStatus.ACCEPTED, cancelled: true })],
+    });
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    expect(t.el.querySelector('[data-proposal="d1"] ui-tag')?.textContent?.trim()).toBe('已取消');
+  });
+
+  it('says a proposal is gone when deciding meets NotFound', async () => {
+    const t = await setup();
+    t.groupBuys.acceptProposal.mockRejectedValue(new ConnectError('x', Code.NotFound));
+    await t.open('接受 玩偶 p1');
+    await t.submit('接受');
+    expect(t.dialog()?.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(
+      '這一筆已經不在了',
+    );
+  });
+
+  it('warns when only the quantity differs from what was typed', async () => {
+    const t = await setup();
+    await t.open('接受 玩偶 p1');
+    await t.type('quantity', '2');
+    expect(t.dialog()?.textContent).toContain('和成員填的不同');
+  });
+
+  it('sends the picture that was added on accepting', async () => {
+    const t = await setup();
+    await t.open('接受 玩偶 p1');
+    const input = must(t.dialog()?.querySelector<HTMLInputElement>('input[type="file"]'));
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.png')] });
+    input.dispatchEvent(new Event('change'));
+    await t.settle();
+    await t.submit('接受');
+    expect(t.groupBuys.acceptProposal).toHaveBeenCalledWith(
+      expect.objectContaining({ imageKey: 'img-1' }),
+    );
+  });
+
+  it('takes a reason of 200 characters, and not of 201', async () => {
+    const t = await setup();
+    await t.open('拒絕 玩偶 p1');
+    const reason = must(t.dialog()?.querySelector('textarea'));
+    reason.value = '字'.repeat(201);
+    reason.dispatchEvent(new Event('input'));
+    await t.submit('拒絕');
+    expect(t.groupBuys.rejectProposal).not.toHaveBeenCalled();
+    reason.value = '字'.repeat(200);
+    reason.dispatchEvent(new Event('input'));
+    await t.submit('拒絕');
+    expect(t.groupBuys.rejectProposal).toHaveBeenCalledWith('p1', 4, '字'.repeat(200));
   });
 });

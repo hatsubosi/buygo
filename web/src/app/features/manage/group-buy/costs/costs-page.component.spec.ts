@@ -580,6 +580,23 @@ describe('CostsPageComponent', () => {
     expect(text(overlay().querySelector('td[data-label="應付變動"]'))).toBe('+112');
   });
 
+  it.each([
+    [0n, 280n, '0 → 280'],
+    [280n, 0n, '280 → 0'],
+  ])('shows the fee totals when one side is nothing (%s → %s)', async (before, after, shown) => {
+    const { el, manager, settle } = await setup();
+    manager.repriceOrders.mockResolvedValue({
+      rows: [create(RepriceRowSchema, { orderId: 'o1' })],
+      oldGoodsTotal: 5566n,
+      newGoodsTotal: 5566n,
+      oldProxyFeeTotal: before,
+      newProxyFeeTotal: after,
+    });
+    button(el, '以目前匯率重新計價所有訂單').click();
+    await settle();
+    expect(text(overlay().querySelector('[data-testid="reprice-fees"]'))).toBe(shown);
+  });
+
   it('does not re-price with a rate that is typed but not saved', async () => {
     // With orders the pricing mode is locked: a disabled field is not a change.
     const { el, manager, settle } = await setup(groupBuy({ orderCount: 3 }));

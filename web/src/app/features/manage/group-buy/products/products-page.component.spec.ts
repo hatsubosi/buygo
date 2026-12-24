@@ -503,3 +503,90 @@ describe('ProductsPageComponent with proposed products', () => {
     expect(t.confirms[0].body).toContain('「王小明」這一筆的代購費 NT$163 會拿掉');
   });
 });
+
+describe('ProductsPageComponent with proposed products, who and when', () => {
+  const act = (el: HTMLElement, label: string) =>
+    el.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+  const ASK = '把 限定玩偶 轉成上架商品';
+  const convert = async (t: Awaited<ReturnType<typeof setup>>) => {
+    must(act(t.el, ASK)).click();
+    await t.settle();
+    return t.confirms[0]?.body;
+  };
+
+  it('has no 修改, 轉成上架商品 or 刪除 once archived', async () => {
+    const summary = [{ specId: 'sx', quantities: [] }];
+    const open = await setup({ gb: proxyGroupBuy(), proposed: [OWN], summary });
+    expect(act(open.el, '刪除 限定玩偶')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const gb = create(GroupBuySchema, {
+      ...proxyGroupBuy(),
+      effectiveStatus: LifecycleStatus.ARCHIVED,
+    });
+    const t = await setup({ gb, proposed: [OWN], summary });
+    expect(t.el.querySelector('[data-proposed="px"]')).not.toBeNull();
+    for (const label of ['修改 限定玩偶', ASK, '刪除 限定玩偶']) {
+      expect(act(t.el, label)).toBeNull();
+    }
+  });
+
+  it('shows nothing to somebody who cannot manage it', async () => {
+    const t = await setup({ gb: groupBuy({ canManage: false }), proposed: [OWN] });
+    expect(t.el.querySelector('[data-proposed]')).toBeNull();
+    expect(t.el.textContent).toContain('找不到');
+  });
+
+  it('keeps the review row while some wait, with the switch off', async () => {
+    const t = await setup({ waiting: 2 });
+    expect(t.el.querySelector('a.review')?.textContent).toContain('2 筆待審核');
+  });
+
+  it('finds the proposer’s order beyond the first page', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN] });
+    const others = Array.from({ length: 100 }, (_, i) =>
+      create(OrderSchema, { id: `x${i}`, user: { id: `u${i}` } }),
+    );
+    t.manager.listGroupBuyOrders.mockImplementation(async (req: { page: { offset: number } }) => ({
+      orders: req.page.offset === 0 ? others : [theirs()],
+      pageInfo: { total: 101 },
+    }));
+    expect(await convert(t)).toContain('NT$164');
+  });
+
+  it.each([
+    // Per item the fee is on the line, whoever it is.
+    ['per item', PricingMode.PER_ITEM, '164'],
+    // Whole order: 3% of what the other proposed product comes to at the VIP
+    // rate 0.2 (2,000 → 60) stays; at 0.215 it would be 65.
+    ['whole order', PricingMode.WHOLE_ORDER, '168'],
+  ])('reads a VIP proposer’s rate for the dropped fee (%s)', async (_, mode, fee) => {
+    const other = create(ProductSchema, {
+      id: 'py',
+      name: '另一個',
+      priceOriginal: '10000',
+      memberProposed: true,
+      specs: [{ id: 'sy', isDefault: true, orderedQuantity: 1 }],
+    });
+    const whole = mode === PricingMode.WHOLE_ORDER;
+    const order = create(OrderSchema, {
+      id: 'o1',
+      user: { id: 'u-wang' },
+      proxyFee: 228n,
+      items: [
+        {
+          specId: 'sx',
+          quantity: 2,
+          status: OrderItemStatus.UNORDERED,
+          memberProposed: true,
+          unitProxyFee: whole ? undefined : 82n,
+        },
+        { specId: 'sy', quantity: 1, status: OrderItemStatus.UNORDERED, memberProposed: true },
+      ],
+    });
+    const gb = create(GroupBuySchema, { ...proxyGroupBuy(mode), vipExchangeRate: '0.2' });
+    const t = await setup({ gb, proposed: [OWN, other], orders: [order] });
+    t.groupBuys.listVips.mockResolvedValue([{ id: 'u-wang' }]);
+    expect(await convert(t)).toContain(`代購費 NT$${fee} 會拿掉`);
+    expect(t.groupBuys.listVips).toHaveBeenCalledWith('g1');
+  });
+});

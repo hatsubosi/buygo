@@ -1174,4 +1174,25 @@ describe('the 代購 settings', () => {
       expect(t.groupBuys.updateGroupBuy).toHaveBeenCalled();
     }
   });
+
+  it('takes a fixed fee up to NT$1,000,000,000 and no more', async () => {
+    const t = await setup({ gb: stored({ kind: ProxyFeeKind.FIXED, amount: 100n }) });
+    await set(t, 'proxyFeeAmount', '1000000001');
+    await save(t);
+    expect(t.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+    await set(t, 'proxyFeeAmount', '1000000000');
+    await save(t);
+    expect(sent(t)).toMatchObject({ feeAmount: 1_000_000_000n });
+  });
+
+  it('keeps a stored fee’s fields shown with the switch off', async () => {
+    const t = await setup({ gb: stored({ open: false }) });
+    expect(control(t, 'proxyFeePercent')?.value).toBe('3');
+    // Choosing 不另外收 does not take the choice away before it is saved.
+    const none = [...t.el.querySelectorAll<HTMLInputElement>('[formcontrolname=proxyFeeKind]')][0];
+    none.click();
+    await t.settle();
+    expect(control(t, 'proxyFeePercent')).toBeNull();
+    expect(control(t, 'proxyPendingLimit')).not.toBeNull();
+  });
 });
