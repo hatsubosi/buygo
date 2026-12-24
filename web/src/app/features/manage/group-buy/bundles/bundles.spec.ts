@@ -829,15 +829,15 @@ describe('the bundles on 到貨進度', () => {
     const t = await setup([openOne()]);
     expect(t.buttons()).toEqual([
       '開新的一套：公仔盒',
-      '第 1 套的子項目',
-      '換主人：第 1 套',
-      '提前下單：第 1 套',
-      '整套標成失敗：第 1 套',
+      '看子項目：公仔盒 第 1 套',
+      '換主人：公仔盒 第 1 套',
+      '提前下單：公仔盒 第 1 套',
+      '整套標成失敗：公仔盒 第 1 套',
     ]);
     TestBed.resetTestingModule();
     const ordered = await setup([settledOne({ orderedAt: { seconds: 2n } })]);
-    expect(ordered.buttons()).toContain('推進：第 1 套');
-    expect(ordered.buttons()).not.toContain('換主人：第 1 套');
+    expect(ordered.buttons()).toContain('推進：公仔盒 第 1 套');
+    expect(ordered.buttons()).not.toContain('換主人：公仔盒 第 1 套');
     await ordered.open();
     expect(ordered.buttons().some((b) => b?.startsWith('移給別人'))).toBe(false);
     TestBed.resetTestingModule();
@@ -849,11 +849,11 @@ describe('the bundles on 到貨進度', () => {
       }),
     ]);
     await settled.open();
-    expect(settled.buttons()).toContain('移給別人：小華的B 款');
-    expect(settled.buttons()).toContain('整套下單：第 1 套');
+    expect(settled.buttons()).toContain('移給別人：公仔盒 第 1 套 小華的B 款');
+    expect(settled.buttons()).toContain('整套下單：公仔盒 第 1 套');
     TestBed.resetTestingModule();
     const archived = await setup([openOne()], true);
-    expect(archived.buttons()).toEqual(['第 1 套的子項目']);
+    expect(archived.buttons()).toEqual(['看子項目：公仔盒 第 1 套']);
   });
 
   it('says when no bundle was opened, and when they could not be read', async () => {

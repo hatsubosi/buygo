@@ -38,7 +38,12 @@
           }
         </div>
         @for (card of block.cards; track card.bundle.id) {
-          <article class="card" [attr.data-bundle]="card.bundle.id" data-testid="bundle-card">
+          <article
+            class="card"
+            [attr.data-bundle]="card.bundle.id"
+            [attr.aria-label]="card.name"
+            data-testid="bundle-card"
+          >
             <h4>
               {{ card.title }}
               <span class="summary">{{ card.summary }}</span>
@@ -51,7 +56,9 @@
                 size="small"
                 type="button"
                 [attr.aria-expanded]="expanded().has(card.bundle.id)"
-                [attr.aria-label]="card.title + '的子項目'"
+                [attr.aria-label]="
+                  (expanded().has(card.bundle.id) ? '收起子項目：' : '看子項目：') + card.name
+                "
                 (click)="toggle(card.bundle.id)"
               >
                 {{ expanded().has(card.bundle.id) ? '收起子項目' : '看子項目' }}
@@ -62,7 +69,7 @@
                     uiButton="secondary"
                     size="small"
                     type="button"
-                    [attr.aria-label]="'換主人：' + card.title"
+                    [attr.aria-label]="'換主人：' + card.name"
                     (click)="changeOwner(card.bundle)"
                   >
                     換主人
@@ -74,7 +81,7 @@
                     size="small"
                     type="button"
                     [attr.aria-label]="
-                      (card.state === 'open' ? '提前下單：' : '整套下單：') + card.title
+                      (card.state === 'open' ? '提前下單：' : '整套下單：') + card.name
                     "
                     (click)="advance([card.bundle.id], true)"
                   >
@@ -86,7 +93,7 @@
                     uiButton="secondary"
                     size="small"
                     type="button"
-                    [attr.aria-label]="'推進：' + card.title"
+                    [attr.aria-label]="'推進：' + card.name"
                     (click)="advance([card.bundle.id], false)"
                   >
                     推進
@@ -97,7 +104,7 @@
                     uiButton="text-danger"
                     size="small"
                     type="button"
-                    [attr.aria-label]="'整套標成失敗：' + card.title"
+                    [attr.aria-label]="'整套標成失敗：' + card.name"
                     (click)="fail(card.bundle)"
                   >
                     整套標成失敗
@@ -106,7 +113,7 @@
               }
             </div>
             @if (expanded().has(card.bundle.id)) {
-              <table class="ui-table pieces" [attr.aria-label]="card.title + '的子項目'">
+              <table class="ui-table pieces" [attr.aria-label]="card.name + '的子項目'">
                 <thead>
                   <tr>
                     <th scope="col">子項目</th>
@@ -135,7 +142,13 @@
                             size="small"
                             type="button"
                             [attr.aria-label]="
-                              '移給別人：' + r.who + '的' + r.piece + (r.fallen ? '（歸主人）' : '')
+                              '移給別人：' +
+                              card.name +
+                              ' ' +
+                              r.who +
+                              '的' +
+                              r.piece +
+                              (r.fallen ? '（歸主人）' : '')
                             "
                             (click)="move(card.bundle, r.move)"
                           >

@@ -68,6 +68,8 @@ interface Row {
 interface Card {
   bundle: Bundle;
   title: string;
+  /** 「公仔盒 第 1 套」: names the card and its buttons apart from another product's. */
+  name: string;
   summary: string;
   state: BundleState;
   stations: UiStation[];
@@ -131,6 +133,7 @@ function cardOf(b: Bundle, product: Product | undefined, open: boolean): Card {
   return {
     bundle: b,
     title: `第 ${b.number} 套`,
+    name: `${product?.name ?? ''} 第 ${b.number} 套`,
     summary: `主人 ${owner} · 認領 ${claimed} / ${total}${rest}`,
     state,
     stations: stationsOf((status) => pieceCount(piecesAt(b, status))),
