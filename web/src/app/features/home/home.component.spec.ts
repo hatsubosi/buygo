@@ -365,6 +365,24 @@ describe('HomeComponent', () => {
     expect(covers.map((c) => c.style.background)).toEqual([coverColour('g2'), coverColour('e9')]);
   });
 
+  it('says 可提出商品 on the featured one, from its settings in the list', async () => {
+    const f = await setup({
+      featured: { ...featured(new Date(+NOW + 2 * DAY)), itemCount: 0 },
+      list: [
+        create(GroupBuySchema, {
+          id: 'g1',
+          status: LifecycleStatus.OPEN,
+          effectiveStatus: LifecycleStatus.OPEN,
+          settings: { title: '今晚截止的零食團', proxy: { proposalsOpen: true } },
+        }),
+      ],
+    });
+    f.detectChanges();
+    expect(
+      (f.nativeElement as HTMLElement).querySelector('[data-testid="hero"]')?.textContent,
+    ).toContain('可提出商品');
+  });
+
   it('does not repeat the featured group buy in the list', async () => {
     const f = await setup({ featured: featured(new Date(+NOW + 2 * DAY)), list: [OPEN] });
     const root = f.nativeElement as HTMLElement;

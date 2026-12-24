@@ -38,6 +38,33 @@
   margin-top: 16px;
 }
 
+.propose {
+  margin-top: 16px;
+}
+
+.propose__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.propose__body p {
+  margin: 0;
+}
+
+.mine {
+  position: relative;
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.mine:hover {
+  color: var(--accent-hover);
+}
+
 .contacts {
   margin-top: 16px;
   border: 1px solid var(--line);

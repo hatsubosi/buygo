@@ -19,6 +19,7 @@ import {
   OrderSchema,
   PricingMode,
   ProductSchema,
+  ProxyFeeKind,
   type GroupBuy,
   type Order,
   type Product,
@@ -89,6 +90,8 @@ interface Options {
   productId?: string;
   products?: Product[];
   proposedProducts?: Product[];
+  /** How many the member has proposed. */
+  proposed?: number;
 }
 
 async function setup<T>(component: new () => T, o: Options = {}) {
@@ -99,6 +102,7 @@ async function setup<T>(component: new () => T, o: Options = {}) {
       proposedProducts: o.proposedProducts ?? [],
     }),
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(o.order),
+    listMyProposals: vi.fn().mockResolvedValue({ proposals: [], total: o.proposed ?? 0 }),
   };
   const signedIn = signal(o.signedIn ?? false);
   const auth = {
@@ -1074,5 +1078,88 @@ describe('ShopPageComponent with a product the member proposed', () => {
   it('says nothing about proposed products without one', async () => {
     const t = await setup(ShopPageComponent);
     expect(t.el.textContent).not.toContain('含你提出的商品');
+  });
+});
+
+describe('ShopPageComponent in a group buy that takes proposals', () => {
+  const taking = (o: { status?: LifecycleStatus; open?: boolean; feeKind?: ProxyFeeKind } = {}) =>
+    groupBuy({
+      status: o.status,
+      settings: {
+        title: '東京代購',
+        proxy: {
+          proposalsOpen: o.open ?? true,
+          feeKind: o.feeKind ?? ProxyFeeKind.FIXED,
+          feeAmount: 100n,
+        },
+      },
+    });
+  const block = (el: HTMLElement) => el.querySelector('ui-sheet.propose');
+  const link = (el: HTMLElement) => el.querySelector<HTMLAnchorElement>('a.mine');
+
+  it('offers to propose under the products, with the fee', async () => {
+    const t = await setup(ShopPageComponent, { gb: taking() });
+    const sheet = block(t.el);
+    expect(sheet?.textContent).toContain('提出想買的商品');
+    expect(sheet?.textContent).toContain(
+      '找不到想要的？貼上來源連結，主辦人接受後會加進你的訂單。',
+    );
+    expect(sheet?.textContent).toContain('提出的商品每件另收代購費 NT$100');
+    TestBed.resetTestingModule();
+    const free = await setup(ShopPageComponent, { gb: taking({ feeKind: ProxyFeeKind.NONE }) });
+    expect(block(free.el)?.textContent).not.toContain('代購費');
+  });
+
+  it.each([
+    ['the switch is off', { open: false }],
+    ['it is closed', { status: LifecycleStatus.CLOSED }],
+  ])('offers nothing when %s', async (_, o) => {
+    const t = await setup(ShopPageComponent, { gb: taking(o) });
+    expect(block(t.el)).toBeNull();
+  });
+
+  it('does not say there is no product while proposals are open', async () => {
+    const t = await setup(ShopPageComponent, { gb: taking(), products: [] });
+    expect(t.el.textContent).not.toContain('這個團購還沒有商品');
+    expect(block(t.el)).not.toBeNull();
+    TestBed.resetTestingModule();
+    const closed = await setup(ShopPageComponent, {
+      gb: taking({ status: LifecycleStatus.CLOSED }),
+      products: [],
+    });
+    expect(closed.el.textContent).toContain('這個團購還沒有商品');
+  });
+
+  it('takes a member to the form', async () => {
+    const t = await setup(ShopPageComponent, { gb: taking(), signedIn: true });
+    block(t.el)?.querySelector('button')?.click();
+    expect(t.navigateByUrl).toHaveBeenCalledWith('/g/g1/proposals/new');
+  });
+
+  it('sends a guest to sign in and back to the form, keeping the choice', async () => {
+    const t = await setup(ShopPageComponent, { gb: taking() });
+    await t.click('增加 黑 M');
+    block(t.el)?.querySelector('button')?.click();
+    expect(t.navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { redirect: '/g/g1/proposals/new' },
+    });
+    expect(sessionStorage.getItem(CART_STASH_KEY)).toContain('black-m');
+    expect(t.groupBuys.listMyProposals).not.toHaveBeenCalled();
+  });
+
+  it('links to what the member proposed, with the count, the switch on or off', async () => {
+    const t = await setup(ShopPageComponent, {
+      gb: taking({ open: false }),
+      signedIn: true,
+      proposed: 3,
+    });
+    expect(link(t.el)?.textContent?.trim()).toBe('我提出的商品（3）');
+    expect(link(t.el)?.getAttribute('href')).toBe('/g/g1/proposals');
+    expect(t.groupBuys.listMyProposals).toHaveBeenCalledWith('g1', 0, 1);
+  });
+
+  it('has no link without a proposal', async () => {
+    const t = await setup(ShopPageComponent, { gb: taking(), signedIn: true });
+    expect(link(t.el)).toBeNull();
   });
 });

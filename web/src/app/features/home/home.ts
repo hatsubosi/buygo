@@ -77,13 +77,22 @@ function leftWords(left: string, isEvent: boolean): string {
 }
 
 /** The featured group buy (or event, when no group buy is open). */
-export function hero(f: GetHomeFeaturedResponse, now: Date): Hero {
+/** No product listed, but members may propose some now: said instead of 「0 項」. */
+function proposalsOnly(count: number, gb: GroupBuy | undefined, now: Date): boolean {
+  return count === 0 && !!gb && !!gb.settings?.proxy?.proposalsOpen && isOpenNow(gb, now);
+}
+
+/** The featured group buy's card; `gb` is the same one as the list has it. */
+export function hero(f: GetHomeFeaturedResponse, now: Date, gb?: GroupBuy): Hero {
   const isEvent = !f.groupBuyId;
   const facts: Fact[] = [
     { label: '主辦', value: f.creatorDisplayName },
     isEvent
       ? { label: '項目', value: `${f.itemCount} 個` }
-      : { label: '商品', value: `${f.itemCount} 項` },
+      : {
+          label: '商品',
+          value: proposalsOnly(f.itemCount, gb, now) ? '可提出商品' : `${f.itemCount} 項`,
+        },
   ];
   let countdown = '不限時間';
   let closing = false;
@@ -208,7 +217,9 @@ export function card(gb: GroupBuy, order: Order | undefined, now: Date): Card {
     id: gb.id,
     link: `/g/${gb.id}`,
     title: gb.settings?.title ?? '',
-    meta: `${gb.creator?.displayName ?? ''} 主辦，${gb.productCount} 項商品`,
+    meta: `${gb.creator?.displayName ?? ''} 主辦，${
+      proposalsOnly(gb.productCount, gb, now) ? '可提出商品' : `${gb.productCount} 項商品`
+    }`,
     left: left ? leftWords(left.text, false) : '',
     cover: gb.coverImageUrl,
     status: open

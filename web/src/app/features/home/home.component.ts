@@ -140,7 +140,13 @@ export class HomeComponent {
   protected readonly coverColour = coverColour;
   protected readonly hero = computed(() => {
     const f = this.featured();
-    return f && this.case() === 'featured' ? hero(f, this.now()) : null;
+    if (!f || this.case() !== 'featured') return null;
+    // The featured answer has no settings: the open ones head the list.
+    return hero(
+      f,
+      this.now(),
+      this.list().find((gb) => gb.id === f.groupBuyId),
+    );
   });
   protected readonly cards = computed(() => {
     const featuredId = this.featured()?.groupBuyId ?? '';

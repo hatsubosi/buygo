@@ -44,8 +44,24 @@
             <app-product-card [groupBuyId]="gb.id" [product]="product" [closed]="!open()" />
           }
         </section>
-      } @else {
+      } @else if (!proposing()) {
         <ui-empty message="這個團購還沒有商品" />
+      }
+      @if (proposing()) {
+        <ui-sheet class="propose" heading="提出想買的商品" padded>
+          <div class="propose__body">
+            <p>找不到想要的？貼上來源連結，主辦人接受後會加進你的訂單。</p>
+            @if (proxyFee()) {
+              <p>{{ proxyFee() }}</p>
+            }
+            <button uiButton="secondary" type="button" (click)="propose()">提出商品</button>
+          </div>
+        </ui-sheet>
+      }
+      @if (proposalCount() > 0) {
+        <a class="mine ui-hit" [routerLink]="['/g', gb.id, 'proposals']">
+          我提出的商品（{{ proposalCount() }}）
+        </a>
       }
       @if (publicContacts(); as contacts) {
         <app-organizer-contacts

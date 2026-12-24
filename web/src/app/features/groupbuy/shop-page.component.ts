@@ -12,10 +12,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiColumns } from '../../shared/ui/columns/columns';
 import { UiFact, UiFacts } from '../../shared/ui/facts/facts';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
@@ -31,6 +33,7 @@ import {
   stripView,
   summaryLines,
 } from './shop';
+import { canPropose, proxyFeeSentence } from './proposals';
 import { GroupBuyShop } from './shop.store';
 import { isPublic, OrganizerContactsComponent } from './organizer-contacts';
 import { preloadWhenIdle } from '../../core/layout/idle-preload';
@@ -54,6 +57,7 @@ export const CLOCK_TICK_MS = 30_000;
     UiFacts,
     UiPage,
     UiPageHeader,
+    UiSheet,
     UiSkeleton,
     UiEmpty,
     UiLoadError,
@@ -70,6 +74,7 @@ export class ShopPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  private readonly groupBuys = inject(GroupBuyService);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly shop = inject(GroupBuyShop);
   protected readonly cart = inject(GroupBuyCart);
@@ -80,6 +85,17 @@ export class ShopPageComponent {
   protected readonly now = signal(new Date());
 
   protected readonly groupBuy = this.shop.groupBuy;
+  /** How many this member proposed here; 0 for a guest, and until it is read. */
+  protected readonly proposalCount = signal(0);
+  /** The block that offers to propose something (the switch on, the group buy open). */
+  protected readonly proposing = computed(() => {
+    const gb = this.groupBuy();
+    return !!gb && canPropose(gb, this.now());
+  });
+  protected readonly proxyFee = computed(() => {
+    const gb = this.groupBuy();
+    return gb ? proxyFeeSentence(gb) : '';
+  });
   protected readonly open = computed(() => {
     const gb = this.groupBuy();
     return !!gb && isOpen(gb, this.now());
@@ -135,9 +151,36 @@ export class ShopPageComponent {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
       void this.shop.load(this.id());
+      void this.countProposals(this.id());
     });
     const timer = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /** For the link 我提出的商品（N）; without an answer there is no link. */
+  private async countProposals(id: string): Promise<void> {
+    this.proposalCount.set(0);
+    await this.auth.whenReady();
+    if (!this.auth.isAuthenticated()) return;
+    try {
+      const { total } = await this.groupBuys.listMyProposals(id, 0, 1);
+      if (id === this.id()) this.proposalCount.set(total);
+    } catch {
+      // The page is about ordering; it goes on without the link.
+    }
+  }
+
+  /** 提出商品: a guest signs in first, keeping what they chose. */
+  protected propose(): void {
+    const gb = this.groupBuy();
+    if (!gb) return;
+    const target = `/g/${gb.id}/proposals/new`;
+    if (!this.auth.isAuthenticated()) {
+      this.cart.stash('');
+      void this.router.navigate(['/login'], { queryParams: { redirect: target } });
+      return;
+    }
+    void this.router.navigateByUrl(target);
   }
 
   protected retry(): void {

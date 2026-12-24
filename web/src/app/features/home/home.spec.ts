@@ -270,3 +270,34 @@ describe('todoRows and emptyText', () => {
     expect(emptyText([pay('g1', 85n), pay('g2', 10n)])).toBe(`${base}你有 2 張訂單要補款。`);
   });
 });
+
+describe('a group buy with nothing listed that takes proposals', () => {
+  const taking = (status: LifecycleStatus, open = true, productCount = 0) =>
+    create(GroupBuySchema, {
+      id: 'g1',
+      status,
+      effectiveStatus: status,
+      productCount,
+      creator: { displayName: '小安' },
+      settings: { title: '大阪藥妝', proxy: { proposalsOpen: open } },
+    });
+  const featured = create(GetHomeFeaturedResponseSchema, { groupBuyId: 'g1', itemCount: 0 });
+
+  it('says 可提出商品 instead of 0 項, on the list and on the featured card', () => {
+    const list = taking(LifecycleStatus.OPEN);
+    expect(card(list, undefined, NOW).meta).toBe('小安 主辦，可提出商品');
+    expect(hero(featured, NOW, list).facts).toContainEqual({ label: '商品', value: '可提出商品' });
+  });
+
+  it.each([
+    ['the switch is off', taking(LifecycleStatus.OPEN, false), '0 項'],
+    ['it is closed', taking(LifecycleStatus.CLOSED), '0 項'],
+    ['a product is listed', taking(LifecycleStatus.OPEN, true, 2), '2 項'],
+  ])('keeps the count when %s', (_, list, words) => {
+    expect(card(list, undefined, NOW).meta).toBe(`小安 主辦，${words}商品`);
+  });
+
+  it('keeps the count on a featured card whose group buy is not in the list', () => {
+    expect(hero(featured, NOW).facts).toContainEqual({ label: '商品', value: '0 項' });
+  });
+});
