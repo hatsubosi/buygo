@@ -1,6 +1,7 @@
 package pgtest_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -68,4 +69,52 @@ func TestNew_ServesPostgres19(t *testing.T) {
 	var version string
 	require.NoError(t, db.Raw(`SHOW server_version`).Scan(&version).Error)
 	assert.Regexp(t, `^19\.`, version)
+}
+
+// recorder is a test that keeps its failures and cleanups to itself.
+type recorder struct {
+	testing.TB
+	failures []string
+	cleanups []func()
+}
+
+func (r *recorder) Helper()          {}
+func (r *recorder) Cleanup(f func()) { r.cleanups = append(r.cleanups, f) }
+func (r *recorder) Errorf(format string, args ...any) {
+	r.failures = append(r.failures, fmt.Sprintf(format, args...))
+}
+func (r *recorder) end() {
+	for _, f := range r.cleanups {
+		f()
+	}
+}
+
+func TestFailOnDeadlock(t *testing.T) {
+	db := pgtest.New(t)
+	require.NoError(t, db.Exec(`INSERT INTO users (id, display_name) VALUES (?, 'a'), (?, 'b')`,
+		testid.ID("d-1"), testid.ID("d-2")).Error)
+	lock := `SELECT id FROM users WHERE id = ? FOR UPDATE`
+
+	quiet := &recorder{TB: t}
+	pgtest.FailOnDeadlock(quiet, db)
+	quiet.end()
+	assert.Empty(t, quiet.failures)
+
+	seen := &recorder{TB: t}
+	pgtest.FailOnDeadlock(seen, db)
+	one, two := db.Begin(), db.Begin()
+	require.NoError(t, one.Exec(lock, testid.ID("d-1")).Error)
+	require.NoError(t, two.Exec(lock, testid.ID("d-2")).Error)
+	done := make(chan error, 1)
+	go func() {
+		err := one.Exec(lock, testid.ID("d-2")).Error
+		one.Rollback()
+		done <- err
+	}()
+	errTwo := two.Exec(lock, testid.ID("d-1")).Error
+	two.Rollback()
+	errOne := <-done
+	require.True(t, (errOne == nil) != (errTwo == nil), "one is aborted: %v / %v", errOne, errTwo)
+	seen.end()
+	assert.Equal(t, []string{"PostgreSQL detected 1 deadlock(s) during the test"}, seen.failures)
 }

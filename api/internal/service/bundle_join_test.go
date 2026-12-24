@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // boxShop is a shop with the bundle box: A, two a bundle, 250 each, and B,
@@ -187,6 +188,7 @@ func TestRule_BD10_RetryOpensOnce(t *testing.T) {
 	assert.Empty(t, second.bundles(t))
 
 	// P5: the same request twice at once opens one bundle and claims once.
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		who, whoCtx := sh.buyer(t)
 		bundle := uuid.NewString()
@@ -217,17 +219,6 @@ func released(n int, call func(i int) error) []error {
 	return errs
 }
 
-// noDeadlock fails on a PostgreSQL deadlock, however it was mapped.
-func noDeadlock(t *testing.T, errs ...error) {
-	t.Helper()
-	for _, err := range errs {
-		if err != nil {
-			require.NotContains(t, err.Error(), "40P01")
-			require.NotContains(t, err.Error(), "deadlock")
-		}
-	}
-}
-
 // P4: five open at once where one place is left.
 func TestRule_BD11_MaxBundlesUnderConcurrency(t *testing.T) {
 	sh := newBoxShop(t)
@@ -239,13 +230,13 @@ func TestRule_BD11_MaxBundlesUnderConcurrency(t *testing.T) {
 	for range 3 {
 		sh.openBy(t, opener, want(sh.b, 1))
 	}
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		ids := []string{uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()}
 		errs := released(5, func(i int) error {
 			_, _, err := sh.svc.SaveMyOrder(ctxs[i], sh.opening(ids[i], want(sh.a, 1)))
 			return err
 		})
-		noDeadlock(t, errs...)
 		won := 0
 		for _, err := range errs {
 			if err == nil {
@@ -275,6 +266,7 @@ func TestBundleSameIDsAcrossGroupBuys(t *testing.T) {
 	other := addBox(t, newShopIn(t, sh.db, "other"))
 	_, ctx := sh.buyer(t)
 	_, otherCtx := other.buyer(t)
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		x, y := uuid.NewString(), uuid.NewString()
 		two := func(s *boxShop, first, second string) service.SaveMyOrderInput {
@@ -290,7 +282,6 @@ func TestBundleSameIDsAcrossGroupBuys(t *testing.T) {
 			_, _, err := s.svc.SaveMyOrder(c, in)
 			return err
 		})
-		noDeadlock(t, errs...)
 		if errs[0] != nil {
 			errs[0], errs[1] = errs[1], errs[0]
 		}
@@ -390,11 +381,11 @@ func TestRule_BD16_LastPieceUnderConcurrency(t *testing.T) {
 	_, owner := sh.buyer(t)
 	_, x := sh.buyer(t)
 	_, y := sh.buyer(t)
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		id := sh.openBy(t, owner, want(sh.a, 1))
 		ctxs := []context.Context{x, y}
 		errs := released(2, func(i int) error { return sh.member(ctxs[i], claim(id, sh.b, 1)) })
-		noDeadlock(t, errs...)
 		if errs[0] != nil {
 			errs[0], errs[1] = errs[1], errs[0]
 		}
@@ -549,6 +540,7 @@ func TestRule_BD22_OwnerCannotCancelOrder(t *testing.T) {
 	// P3: claiming in a bundle while its owner cancels the order.
 	_, other := sh.buyer(t)
 	id := sh.bundles(t)[0].ID
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		errs := released(2, func(i int) error {
 			if i == 0 {
@@ -556,7 +548,6 @@ func TestRule_BD22_OwnerCannotCancelOrder(t *testing.T) {
 			}
 			return sh.member(other, claim(id, sh.b, 1))
 		})
-		noDeadlock(t, errs...)
 		requireReason(t, errs[0], domainerr.ErrFailedPrecondition, domainerr.ReasonBundleOwner)
 		require.NoError(t, errs[1], "round %d", round)
 		require.NoError(t, sh.member(other, claim(id, sh.b, 0)))
@@ -579,6 +570,7 @@ func TestRule_BD22_EmptyOwnerOrderIsKept(t *testing.T) {
 func TestBundleOpenAgainstProductUpdate(t *testing.T) {
 	sh := newShop(t)
 	_, ctx := sh.buyer(t)
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		box := addBox(t, sh)
 		in := bundleInputs(box.p)
@@ -593,7 +585,6 @@ func TestBundleOpenAgainstProductUpdate(t *testing.T) {
 			_, _, err := sh.svc.SaveMyOrder(ctx, box.opening(id, want(box.a, 1)))
 			return err
 		})
-		noDeadlock(t, errs...)
 		var pieces, opened int64
 		require.NoError(t, sh.db.Raw(`SELECT count(*) FROM product_specs WHERE product_id = ?`, box.p.ID).Scan(&pieces).Error)
 		require.NoError(t, sh.db.Raw(`SELECT count(*) FROM bundles WHERE product_id = ?`, box.p.ID).Scan(&opened).Error)

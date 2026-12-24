@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestRule_BD51_OwnerCannotDeleteThemselves(t *testing.T) {
@@ -80,6 +81,7 @@ func TestRule_BD52_ClearingLeavesBundles(t *testing.T) {
 func TestBundleDeleteSelfAgainstAppointment(t *testing.T) {
 	e := newAccEnv(t)
 	box := addBox(t, e.shop)
+	pgtest.FailOnDeadlock(t, e.db)
 	for round := range 20 {
 		if round%4 == 0 {
 			box = addBox(t, e.shop, func(in *service.ProductInput) { in.Name = fmt.Sprintf("盒 %d", round) })
@@ -95,7 +97,6 @@ func TestBundleDeleteSelfAgainstAppointment(t *testing.T) {
 			_, err := e.svc.OpenBundle(e.orgCtx, service.OpenBundleInput{ID: id, ProductID: box.p.ID, UserID: me.ID, Contact: &lineContact})
 			return err
 		})
-		noDeadlock(t, errs...)
 		owned := e.count(t, `SELECT count(*) FROM bundles b JOIN users u ON u.id = b.owner_id WHERE b.id = ? AND u.deleted_at IS NOT NULL`, id)
 		require.Zero(t, owned, "round %d: a deleted user owns a bundle (%v)", round, errs)
 		if errs[0] == nil {

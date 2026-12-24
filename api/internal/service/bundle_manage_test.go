@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // appoint has the organizer open a bundle for u, with a contact.
@@ -317,6 +318,7 @@ func TestRule_AZ01_ForeignIdsRejected_OpenedBundles(t *testing.T) {
 func TestRule_BD21_CancelAgainstClaim(t *testing.T) {
 	sh := newBoxShop(t, func(in *service.ProductInput) { in.Bundle.MaxBundles = 99 })
 	owner, ctx := sh.buyer(t)
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		_, friend := sh.buyer(t)
 		id := sh.openBy(t, ctx, want(sh.a, 1))
@@ -327,7 +329,6 @@ func TestRule_BD21_CancelAgainstClaim(t *testing.T) {
 			_, _, err := sh.svc.CancelMyBundle(ctx, id)
 			return err
 		})
-		noDeadlock(t, errs...)
 		if errs[0] == nil {
 			requireReason(t, errs[1], domainerr.ErrFailedPrecondition, domainerr.ReasonBundleOwner)
 			require.Len(t, sh.held(t, id), 2, "round %d", round)
@@ -344,6 +345,7 @@ func TestRule_BD21_CancelAgainstClaim(t *testing.T) {
 func TestBundleDeleteProductAgainstOpen(t *testing.T) {
 	sh := newBoxShop(t)
 	u, _ := sh.buyer(t)
+	pgtest.FailOnDeadlock(t, sh.db)
 	for round := range 20 {
 		box := addBox(t, sh.shop, func(in *service.ProductInput) { in.Name = fmt.Sprintf("盒 %d", round) })
 		errs := released(2, func(i int) error {
@@ -353,7 +355,6 @@ func TestBundleDeleteProductAgainstOpen(t *testing.T) {
 			_, err := box.appoint(u.ID)
 			return err
 		})
-		noDeadlock(t, errs...)
 		if errs[0] == nil {
 			require.ErrorIs(t, errs[1], service.ErrNotFound, "round %d", round)
 		} else {
