@@ -1212,7 +1212,7 @@ OpenBundle(id, product_id, user_id, contact?)
 
 手動截止與封存（BD-27）：`UpdateGroupBuyStatus` 握著團購列 `FOR UPDATE`，所有檢查過了之後呼叫 `settle(全部, at = 截止時間已過 ? 截止時間 : now)`，和改狀態同一筆交易。
 
-重新開放（BD-34）：`UpdateGroupBuyStatus` 改成開放中（草稿出發的除外），或 `UpdateGroupBuy` 存完是實際開放中（另一台時鐘較快的機器可能已經照舊的截止時間結算了），在同一筆交易裡收回：
+重新開放（BD-34）：`UpdateGroupBuyStatus` 改成開放中（草稿出發的除外），或 `UpdateGroupBuy` 這次改了截止時間（和存著的不同，或清掉）而且存完是實際開放中（另一台時鐘較快的機器可能已經照舊的截止時間結算了；截止時間沒變的儲存不收回），在同一筆交易裡收回：
 
 ```
 1. 找「已結算、沒下單、沒失敗、主人沒刪帳號」的套；沒有就結束

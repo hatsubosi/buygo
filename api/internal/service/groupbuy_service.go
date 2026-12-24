@@ -423,11 +423,13 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 				}
 			}
 		}
+		oldDeadline := gb.Deadline
 		settings.applyTo(gb, gb.PickupOptions)
 		gb.UpdatedAt = now
 		// BD-34: GB-18 let this pass by our clock, but another may have
-		// settled at the old deadline.
-		if gb.EffectiveStatus(now) == groupbuy.GroupBuyStatusActive {
+		// settled at the old deadline. What fell at a deadline that stays
+		// is left as it is.
+		if !sameDeadline(oldDeadline, gb.Deadline) && gb.EffectiveStatus(now) == groupbuy.GroupBuyStatusActive {
 			tx.TakeBackFallen()
 		}
 		for _, o := range unlinked {
@@ -495,4 +497,12 @@ func prices(p *groupbuy.Product) []int64 {
 		out = append(out, s.PriceFinal, vip(s.VIPPriceFinal), s.ProxyFeeFinal, vip(s.VIPProxyFeeFinal))
 	}
 	return out
+}
+
+// sameDeadline compares two deadlines to the microsecond the database keeps.
+func sameDeadline(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Truncate(time.Microsecond).Equal(b.Truncate(time.Microsecond))
 }

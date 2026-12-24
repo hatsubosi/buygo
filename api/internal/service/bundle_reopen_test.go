@@ -157,6 +157,19 @@ func TestRule_BD34_SettingsWithALaggingClock(t *testing.T) {
 	require.NoError(t, f.settling(late)())
 	require.Len(t, f.fallen(t, f.id), 3)
 
+	// The same deadline at another rate, saved where it has not passed yet:
+	// what fell at that deadline stays, at its price.
+	fell := []string{"J 220×1", "K 220×1", "L 220×1"}
+	f.settings(t, func(in *service.GroupBuySettingsInput) {
+		deadline(now.Add(time.Hour))(in)
+		in.ExchangeRate = "0.3"
+	})
+	assert.Equal(t, fell, f.fallen(t, f.id))
+	assert.EqualValues(t, 1100, f.owed(t).Payable)
+	require.NoError(t, f.settling(late)())
+	assert.Equal(t, fell, f.fallen(t, f.id))
+	assert.EqualValues(t, 1100, f.owed(t).Payable)
+
 	f.settings(t, deadline(now.Add(48*time.Hour)))
 	assert.Empty(t, f.fallen(t, f.id))
 	assert.Empty(t, f.wrongPieces(t))
