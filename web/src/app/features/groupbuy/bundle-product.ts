@@ -250,7 +250,8 @@ export class BundleProductComponent {
   }
 
   private row(count: BundleCount): BundleRow {
-    const listed = this.list()?.find((b) => b.id === count.id);
+    // Names are for the signed in (BD-43), also after signing out on this page.
+    const listed = this.signedIn() ? this.list()?.find((b) => b.id === count.id) : undefined;
     const open = this.open();
     const claimable = open && !count.settled && !count.failed;
     const owned = this.order()?.bundles.find((b) => b.bundleId === count.id);

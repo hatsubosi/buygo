@@ -277,6 +277,7 @@ async function setup(o: Options = {}) {
     cart,
     fixture,
     toast,
+    signedIn,
   };
 }
 
@@ -319,6 +320,15 @@ describe('a bundle on its product page', () => {
     expect(t.text(t.bundle().querySelector('[data-testid="rule"]'))).toBe(
       '先認領先得。截止時沒人認領的，會歸主人。',
     );
+  });
+
+  it('drops the names it had read when the reader signs out', async () => {
+    const t = await setup();
+    expect(t.text(t.piece('C'))).toContain('小華');
+    t.signedIn.set(false);
+    await t.settle();
+    expect(t.el.textContent).not.toContain('小華');
+    expect(t.el.textContent).not.toContain('小美');
   });
 
   it('sends a guest who claims to sign in and back, claiming nothing', async () => {
