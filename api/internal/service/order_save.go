@@ -76,6 +76,16 @@ func (v *OrderView) ItemNames(it *groupbuy.OrderItem) (product, spec string) {
 	return "", ""
 }
 
+// MemberProposed reports whether the item is of a proposed product.
+func (v *OrderView) MemberProposed(it *groupbuy.OrderItem) bool {
+	for _, p := range v.GroupBuy.Products {
+		if p.ID == it.ProductID {
+			return p.ProposedBy != ""
+		}
+	}
+	return false
+}
+
 // orderView computes the view of o in gb at now.
 func (s *GroupBuyService) orderView(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*OrderView, error) {
 	totals, err := gb.OrderTotals(o)

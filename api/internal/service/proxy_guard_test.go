@@ -143,6 +143,10 @@ func TestRule_PX21_ProposedProductWriteDoesNotRevealIt(t *testing.T) {
 			return err
 		},
 		"delete": func(ctx context.Context, id string) error { return sh.svc.DeleteProduct(ctx, id) },
+		"convert": func(ctx context.Context, id string) error {
+			_, err := sh.svc.ConvertProposedProduct(ctx, id)
+			return err
+		},
 	}
 	read := func() []string {
 		var out []string

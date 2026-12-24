@@ -106,6 +106,8 @@
     - [EventService](#buygo-v1-EventService)
   
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
+    - [AcceptProposalRequest](#buygo-v1-AcceptProposalRequest)
+    - [AcceptProposalResponse](#buygo-v1-AcceptProposalResponse)
     - [AddCostRequest](#buygo-v1-AddCostRequest)
     - [AddCostResponse](#buygo-v1-AddCostResponse)
     - [AddGroupBuyVipRequest](#buygo-v1-AddGroupBuyVipRequest)
@@ -138,6 +140,8 @@
     - [ConfirmCostShareResponse](#buygo-v1-ConfirmCostShareResponse)
     - [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest)
     - [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse)
+    - [ConvertProposedProductRequest](#buygo-v1-ConvertProposedProductRequest)
+    - [ConvertProposedProductResponse](#buygo-v1-ConvertProposedProductResponse)
     - [Cost](#buygo-v1-Cost)
     - [CostInput](#buygo-v1-CostInput)
     - [CostShare](#buygo-v1-CostShare)
@@ -231,6 +235,8 @@
     - [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate)
     - [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest)
     - [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse)
+    - [RejectProposalRequest](#buygo-v1-RejectProposalRequest)
+    - [RejectProposalResponse](#buygo-v1-RejectProposalResponse)
     - [RemindUnpaidGroupBuyRequest](#buygo-v1-RemindUnpaidGroupBuyRequest)
     - [RemindUnpaidGroupBuyResponse](#buygo-v1-RemindUnpaidGroupBuyResponse)
     - [RemoveGroupBuyVipRequest](#buygo-v1-RemoveGroupBuyVipRequest)
@@ -2054,6 +2060,42 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 
 
 
+<a name="buygo-v1-AcceptProposalRequest"></a>
+
+### AcceptProposalRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal_id | [string](#string) |  |  |
+| expected_version | [int32](#int32) |  | The version the reviewer saw; another one is refused with CONFLICT (PX-09). |
+| name | [string](#string) |  | What is accepted, in full: the product and line are made from these, not from the proposal, which keeps what the member typed (PX-11). |
+| price_original | [string](#string) |  |  |
+| quantity | [int32](#int32) |  |  |
+| image_key | [string](#string) |  | An uploaded product picture; empty for none. |
+
+
+
+
+
+
+<a name="buygo-v1-AcceptProposalResponse"></a>
+
+### AcceptProposalResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal | [Proposal](#buygo-v1-Proposal) |  |  |
+| order | [Order](#buygo-v1-Order) |  | The proposer&#39;s order with the new line. |
+
+
+
+
+
+
 <a name="buygo-v1-AddCostRequest"></a>
 
 ### AddCostRequest
@@ -2548,6 +2590,36 @@ One order item&#39;s part of an allocation.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ConvertProposedProductRequest"></a>
+
+### ConvertProposedProductRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ConvertProposedProductResponse"></a>
+
+### ConvertProposedProductResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product | [Product](#buygo-v1-Product) |  |  |
 
 
 
@@ -3814,6 +3886,7 @@ Settings a creator or manager can edit. Used by create and update.
 | unit_price | [int64](#int64) | optional | Pinned unit price. Unset under whole-order pricing. |
 | status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
 | ordered_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| member_proposed | [bool](#bool) |  | The line is of a proposed product: its member cannot raise it (PX-16). |
 
 
 
@@ -4153,6 +4226,38 @@ Whether members may propose things to be bought (PX-01).
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RejectProposalRequest"></a>
+
+### RejectProposalRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal_id | [string](#string) |  |  |
+| expected_version | [int32](#int32) |  |  |
+| reason | [string](#string) |  | Optional, shown to the proposer: at most 200 characters. |
+
+
+
+
+
+
+<a name="buygo-v1-RejectProposalResponse"></a>
+
+### RejectProposalResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal | [Proposal](#buygo-v1-Proposal) |  |  |
 
 
 
@@ -4523,6 +4628,7 @@ Whether members may propose things to be bought (PX-01).
 | is_default | [bool](#bool) |  | True for the automatic single spec of a product without variants; show only the product name. |
 | product_sort_order | [int32](#int32) |  | Rows are returned ordered by these two. |
 | spec_sort_order | [int32](#int32) |  |  |
+| member_proposed | [bool](#bool) |  | The product is one a member proposed, not yet listed for everyone. |
 
 
 
@@ -5224,6 +5330,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | WithdrawMyProposal | [WithdrawMyProposalRequest](#buygo-v1-WithdrawMyProposalRequest) | [WithdrawMyProposalResponse](#buygo-v1-WithdrawMyProposalResponse) | WithdrawMyProposal deletes a pending proposal, until the group buy is archived (PX-07). Access: Authenticated (proposer) |
 | ListMyProposals | [ListMyProposalsRequest](#buygo-v1-ListMyProposalsRequest) | [ListMyProposalsResponse](#buygo-v1-ListMyProposalsResponse) | ListMyProposals lists the caller&#39;s proposals in a group buy. Access: Authenticated |
 | ListProposals | [ListProposalsRequest](#buygo-v1-ListProposalsRequest) | [ListProposalsResponse](#buygo-v1-ListProposalsResponse) | ListProposals lists every proposal of a group buy. Access: Authenticated (creator or manager) |
+| AcceptProposal | [AcceptProposalRequest](#buygo-v1-AcceptProposalRequest) | [AcceptProposalResponse](#buygo-v1-AcceptProposalResponse) | AcceptProposal turns a pending proposal into a product and a line in the proposer&#39;s order (PX-08 to PX-14). Access: Authenticated (creator or manager) |
+| RejectProposal | [RejectProposalRequest](#buygo-v1-RejectProposalRequest) | [RejectProposalResponse](#buygo-v1-RejectProposalResponse) | RejectProposal refuses a pending proposal (PX-15). Access: Authenticated (creator or manager) |
+| ConvertProposedProduct | [ConvertProposedProductRequest](#buygo-v1-ConvertProposedProductRequest) | [ConvertProposedProductResponse](#buygo-v1-ConvertProposedProductResponse) | ConvertProposedProduct lists a proposed product for everyone (PX-32, PX-33). It cannot be turned back. Access: Authenticated (creator or manager) |
 | ListGroupBuyOrders | [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest) | [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse) | ListGroupBuyOrders lists orders of a group buy with member names and money summaries. Access: Authenticated (creator or manager) |
 | GetOrder | [GetOrderRequest](#buygo-v1-GetOrderRequest) | [GetOrderResponse](#buygo-v1-GetOrderResponse) | GetOrder returns one order in full for the manager screens. Access: Authenticated (creator or manager) |
 | GetOrderByPickupCode | [GetOrderByPickupCodeRequest](#buygo-v1-GetOrderByPickupCodeRequest) | [GetOrderByPickupCodeResponse](#buygo-v1-GetOrderByPickupCodeResponse) | GetOrderByPickupCode finds the order a scanned pickup code belongs to (QR-04). An unknown code and a caller who does not manage that group buy get the same NotFound. Access: Authenticated (creator or manager of the order&#39;s group buy) |

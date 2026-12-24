@@ -141,6 +141,15 @@ const (
 	// GroupBuyServiceListProposalsProcedure is the fully-qualified name of the GroupBuyService's
 	// ListProposals RPC.
 	GroupBuyServiceListProposalsProcedure = "/buygo.v1.GroupBuyService/ListProposals"
+	// GroupBuyServiceAcceptProposalProcedure is the fully-qualified name of the GroupBuyService's
+	// AcceptProposal RPC.
+	GroupBuyServiceAcceptProposalProcedure = "/buygo.v1.GroupBuyService/AcceptProposal"
+	// GroupBuyServiceRejectProposalProcedure is the fully-qualified name of the GroupBuyService's
+	// RejectProposal RPC.
+	GroupBuyServiceRejectProposalProcedure = "/buygo.v1.GroupBuyService/RejectProposal"
+	// GroupBuyServiceConvertProposedProductProcedure is the fully-qualified name of the
+	// GroupBuyService's ConvertProposedProduct RPC.
+	GroupBuyServiceConvertProposedProductProcedure = "/buygo.v1.GroupBuyService/ConvertProposedProduct"
 	// GroupBuyServiceListGroupBuyOrdersProcedure is the fully-qualified name of the GroupBuyService's
 	// ListGroupBuyOrders RPC.
 	GroupBuyServiceListGroupBuyOrdersProcedure = "/buygo.v1.GroupBuyService/ListGroupBuyOrders"
@@ -401,6 +410,17 @@ type GroupBuyServiceClient interface {
 	// ListProposals lists every proposal of a group buy.
 	// Access: Authenticated (creator or manager)
 	ListProposals(context.Context, *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error)
+	// AcceptProposal turns a pending proposal into a product and a line in the proposer's
+	// order (PX-08 to PX-14).
+	// Access: Authenticated (creator or manager)
+	AcceptProposal(context.Context, *connect.Request[v1.AcceptProposalRequest]) (*connect.Response[v1.AcceptProposalResponse], error)
+	// RejectProposal refuses a pending proposal (PX-15).
+	// Access: Authenticated (creator or manager)
+	RejectProposal(context.Context, *connect.Request[v1.RejectProposalRequest]) (*connect.Response[v1.RejectProposalResponse], error)
+	// ConvertProposedProduct lists a proposed product for everyone (PX-32, PX-33). It cannot
+	// be turned back.
+	// Access: Authenticated (creator or manager)
+	ConvertProposedProduct(context.Context, *connect.Request[v1.ConvertProposedProductRequest]) (*connect.Response[v1.ConvertProposedProductResponse], error)
 	// ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
 	// Access: Authenticated (creator or manager)
 	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
@@ -762,6 +782,24 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("ListProposals")),
 			connect.WithClientOptions(opts...),
 		),
+		acceptProposal: connect.NewClient[v1.AcceptProposalRequest, v1.AcceptProposalResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAcceptProposalProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AcceptProposal")),
+			connect.WithClientOptions(opts...),
+		),
+		rejectProposal: connect.NewClient[v1.RejectProposalRequest, v1.RejectProposalResponse](
+			httpClient,
+			baseURL+GroupBuyServiceRejectProposalProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("RejectProposal")),
+			connect.WithClientOptions(opts...),
+		),
+		convertProposedProduct: connect.NewClient[v1.ConvertProposedProductRequest, v1.ConvertProposedProductResponse](
+			httpClient,
+			baseURL+GroupBuyServiceConvertProposedProductProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ConvertProposedProduct")),
+			connect.WithClientOptions(opts...),
+		),
 		listGroupBuyOrders: connect.NewClient[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListGroupBuyOrdersProcedure,
@@ -1031,6 +1069,9 @@ type groupBuyServiceClient struct {
 	withdrawMyProposal           *connect.Client[v1.WithdrawMyProposalRequest, v1.WithdrawMyProposalResponse]
 	listMyProposals              *connect.Client[v1.ListMyProposalsRequest, v1.ListMyProposalsResponse]
 	listProposals                *connect.Client[v1.ListProposalsRequest, v1.ListProposalsResponse]
+	acceptProposal               *connect.Client[v1.AcceptProposalRequest, v1.AcceptProposalResponse]
+	rejectProposal               *connect.Client[v1.RejectProposalRequest, v1.RejectProposalResponse]
+	convertProposedProduct       *connect.Client[v1.ConvertProposedProductRequest, v1.ConvertProposedProductResponse]
 	listGroupBuyOrders           *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
 	getOrder                     *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
 	getOrderByPickupCode         *connect.Client[v1.GetOrderByPickupCodeRequest, v1.GetOrderByPickupCodeResponse]
@@ -1249,6 +1290,21 @@ func (c *groupBuyServiceClient) ListMyProposals(ctx context.Context, req *connec
 // ListProposals calls buygo.v1.GroupBuyService.ListProposals.
 func (c *groupBuyServiceClient) ListProposals(ctx context.Context, req *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error) {
 	return c.listProposals.CallUnary(ctx, req)
+}
+
+// AcceptProposal calls buygo.v1.GroupBuyService.AcceptProposal.
+func (c *groupBuyServiceClient) AcceptProposal(ctx context.Context, req *connect.Request[v1.AcceptProposalRequest]) (*connect.Response[v1.AcceptProposalResponse], error) {
+	return c.acceptProposal.CallUnary(ctx, req)
+}
+
+// RejectProposal calls buygo.v1.GroupBuyService.RejectProposal.
+func (c *groupBuyServiceClient) RejectProposal(ctx context.Context, req *connect.Request[v1.RejectProposalRequest]) (*connect.Response[v1.RejectProposalResponse], error) {
+	return c.rejectProposal.CallUnary(ctx, req)
+}
+
+// ConvertProposedProduct calls buygo.v1.GroupBuyService.ConvertProposedProduct.
+func (c *groupBuyServiceClient) ConvertProposedProduct(ctx context.Context, req *connect.Request[v1.ConvertProposedProductRequest]) (*connect.Response[v1.ConvertProposedProductResponse], error) {
+	return c.convertProposedProduct.CallUnary(ctx, req)
 }
 
 // ListGroupBuyOrders calls buygo.v1.GroupBuyService.ListGroupBuyOrders.
@@ -1586,6 +1642,17 @@ type GroupBuyServiceHandler interface {
 	// ListProposals lists every proposal of a group buy.
 	// Access: Authenticated (creator or manager)
 	ListProposals(context.Context, *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error)
+	// AcceptProposal turns a pending proposal into a product and a line in the proposer's
+	// order (PX-08 to PX-14).
+	// Access: Authenticated (creator or manager)
+	AcceptProposal(context.Context, *connect.Request[v1.AcceptProposalRequest]) (*connect.Response[v1.AcceptProposalResponse], error)
+	// RejectProposal refuses a pending proposal (PX-15).
+	// Access: Authenticated (creator or manager)
+	RejectProposal(context.Context, *connect.Request[v1.RejectProposalRequest]) (*connect.Response[v1.RejectProposalResponse], error)
+	// ConvertProposedProduct lists a proposed product for everyone (PX-32, PX-33). It cannot
+	// be turned back.
+	// Access: Authenticated (creator or manager)
+	ConvertProposedProduct(context.Context, *connect.Request[v1.ConvertProposedProductRequest]) (*connect.Response[v1.ConvertProposedProductResponse], error)
 	// ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
 	// Access: Authenticated (creator or manager)
 	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
@@ -1943,6 +2010,24 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("ListProposals")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceAcceptProposalHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAcceptProposalProcedure,
+		svc.AcceptProposal,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AcceptProposal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceRejectProposalHandler := connect.NewUnaryHandler(
+		GroupBuyServiceRejectProposalProcedure,
+		svc.RejectProposal,
+		connect.WithSchema(groupBuyServiceMethods.ByName("RejectProposal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceConvertProposedProductHandler := connect.NewUnaryHandler(
+		GroupBuyServiceConvertProposedProductProcedure,
+		svc.ConvertProposedProduct,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ConvertProposedProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListGroupBuyOrdersHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListGroupBuyOrdersProcedure,
 		svc.ListGroupBuyOrders,
@@ -2245,6 +2330,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceListMyProposalsHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListProposalsProcedure:
 			groupBuyServiceListProposalsHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAcceptProposalProcedure:
+			groupBuyServiceAcceptProposalHandler.ServeHTTP(w, r)
+		case GroupBuyServiceRejectProposalProcedure:
+			groupBuyServiceRejectProposalHandler.ServeHTTP(w, r)
+		case GroupBuyServiceConvertProposedProductProcedure:
+			groupBuyServiceConvertProposedProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListGroupBuyOrdersProcedure:
 			groupBuyServiceListGroupBuyOrdersHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetOrderProcedure:
@@ -2472,6 +2563,18 @@ func (UnimplementedGroupBuyServiceHandler) ListMyProposals(context.Context, *con
 
 func (UnimplementedGroupBuyServiceHandler) ListProposals(context.Context, *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListProposals is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AcceptProposal(context.Context, *connect.Request[v1.AcceptProposalRequest]) (*connect.Response[v1.AcceptProposalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AcceptProposal is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) RejectProposal(context.Context, *connect.Request[v1.RejectProposalRequest]) (*connect.Response[v1.RejectProposalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RejectProposal is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ConvertProposedProduct(context.Context, *connect.Request[v1.ConvertProposedProductRequest]) (*connect.Response[v1.ConvertProposedProductResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ConvertProposedProduct is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {

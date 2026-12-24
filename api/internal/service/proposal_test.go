@@ -433,6 +433,26 @@ func TestRule_PX22_ProposalAccess(t *testing.T) {
 	}
 	assert.Equal(t, before, sh.proposalData(t))
 
+	reviews := map[string]func(ctx context.Context, id string) error{
+		"accept": func(ctx context.Context, id string) error {
+			_, _, err := sh.svc.AcceptProposal(ctx, service.AcceptProposalInput{ProposalID: id, ExpectedVersion: 1, Name: "n", PriceOriginal: "1", Quantity: 1})
+			return err
+		},
+		"reject": func(ctx context.Context, id string) error {
+			_, err := sh.svc.RejectProposal(ctx, id, 1, "")
+			return err
+		},
+	}
+	for name, review := range reviews {
+		missing := review(bCtx, fixtures.ID("no-proposal"))
+		require.ErrorIs(t, missing, service.ErrNotFound, name)
+		assert.Equal(t, missing, review(bCtx, p.ID), "%s: another's answers like a missing one", name)
+		require.ErrorIs(t, review(aCtx, p.ID), service.ErrPermissionDenied, "%s one's own", name)
+		require.ErrorIs(t, review(context.Background(), p.ID), service.ErrUnauthorized, name)
+		require.ErrorIs(t, review(sh.orgCtx, fixtures.ID("no-proposal")), service.ErrNotFound, name)
+	}
+	assert.Equal(t, before, sh.proposalData(t))
+
 	own, err := sh.svc.ListMyProposals(bCtx, sh.gb.ID, 0, 0)
 	require.NoError(t, err)
 	require.Len(t, own.Proposals, 1)

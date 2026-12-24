@@ -279,6 +279,20 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc ListProposals(ListProposalsRequest) returns (ListProposalsResponse);
 
+  // AcceptProposal turns a pending proposal into a product and a line in the proposer's
+  // order (PX-08 to PX-14).
+  // Access: Authenticated (creator or manager)
+  rpc AcceptProposal(AcceptProposalRequest) returns (AcceptProposalResponse);
+
+  // RejectProposal refuses a pending proposal (PX-15).
+  // Access: Authenticated (creator or manager)
+  rpc RejectProposal(RejectProposalRequest) returns (RejectProposalResponse);
+
+  // ConvertProposedProduct lists a proposed product for everyone (PX-32, PX-33). It cannot
+  // be turned back.
+  // Access: Authenticated (creator or manager)
+  rpc ConvertProposedProduct(ConvertProposedProductRequest) returns (ConvertProposedProductResponse);
+
   // --- Orders, manager side ---
 
   // ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
@@ -916,6 +930,8 @@ message OrderItem {
   optional int64 unit_price = 7;
   OrderItemStatus status = 8;
   google.protobuf.Timestamp ordered_at = 9;
+  // The line is of a proposed product: its member cannot raise it (PX-16).
+  bool member_proposed = 11;
 }
 
 // In store pickup with EXTERNAL_LINK mode the four recipient fields are not collected: values
@@ -1293,6 +1309,8 @@ message SpecSummaryRow {
   // Rows are returned ordered by these two.
   int32 product_sort_order = 8;
   int32 spec_sort_order = 9;
+  // The product is one a member proposed, not yet listed for everyone.
+  bool member_proposed = 10;
 }
 
 message GetSpecSummaryRequest {
@@ -1738,4 +1756,42 @@ message ListProposalsResponse {
   PageInfo page_info = 2;
   // All that wait for review, whatever the filter.
   int32 pending_count = 3;
+}
+
+message AcceptProposalRequest {
+  string proposal_id = 1;
+  // The version the reviewer saw; another one is refused with CONFLICT (PX-09).
+  int32 expected_version = 2;
+  // What is accepted, in full: the product and line are made from these, not from the
+  // proposal, which keeps what the member typed (PX-11).
+  string name = 3;
+  string price_original = 4;
+  int32 quantity = 5;
+  // An uploaded product picture; empty for none.
+  string image_key = 6;
+}
+
+message AcceptProposalResponse {
+  Proposal proposal = 1;
+  // The proposer's order with the new line.
+  Order order = 2;
+}
+
+message RejectProposalRequest {
+  string proposal_id = 1;
+  int32 expected_version = 2;
+  // Optional, shown to the proposer: at most 200 characters.
+  string reason = 3;
+}
+
+message RejectProposalResponse {
+  Proposal proposal = 1;
+}
+
+message ConvertProposedProductRequest {
+  string product_id = 1;
+}
+
+message ConvertProposedProductResponse {
+  Product product = 1;
 }

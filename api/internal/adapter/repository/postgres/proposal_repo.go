@@ -108,9 +108,19 @@ func (r *GroupBuyRepository) Propose(ctx context.Context, groupBuyID, userID str
 	return stored, gb, nil
 }
 
+// proposalColumns adds what is computed to a proposal's own columns: an
+// accepted one is cancelled when its member's order holds nothing of its
+// product (PX-17), and converted when that product is listed (PX-33).
+const proposalColumns = `proposals.*,
+	proposals.status = 'accepted' AND NOT EXISTS (SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id
+		WHERE o.group_buy_id = proposals.group_buy_id AND o.user_id = proposals.user_id
+			AND i.product_id = proposals.product_id) AS cancelled,
+	proposals.status = 'accepted' AND EXISTS (SELECT 1 FROM products pd
+		WHERE pd.id = proposals.product_id AND pd.proposed_by IS NULL) AS converted`
+
 func getProposal(db *gorm.DB, id string) (*groupbuy.Proposal, error) {
 	var rows []*model.Proposal
-	if err := db.Preload("Proposer").Where("id = ?", id).Find(&rows).Error; err != nil {
+	if err := db.Select(proposalColumns).Preload("Proposer").Where("id = ?", id).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	if len(rows) == 0 {
@@ -210,7 +220,7 @@ func (r *GroupBuyRepository) MemberProposals(ctx context.Context, groupBuyID, us
 		return nil, 0, err
 	}
 	var rows []*model.Proposal
-	if err := mine().Preload("Proposer").Order("created_at DESC, id").Limit(limit).Offset(offset).Find(&rows).Error; err != nil {
+	if err := mine().Select(proposalColumns).Preload("Proposer").Order("created_at DESC, id").Limit(limit).Offset(offset).Find(&rows).Error; err != nil {
 		return nil, 0, err
 	}
 	return model.ProposalsToDomain(rows), int(total), nil
@@ -247,7 +257,7 @@ func (r *GroupBuyRepository) GroupBuyProposals(ctx context.Context, groupBuyID s
 		return nil, 0, 0, err
 	}
 	var rows []*model.Proposal
-	if err := of().Preload("Proposer").
+	if err := of().Select(proposalColumns).Preload("Proposer").
 		Order("(status <> 'pending'), CASE WHEN status = 'pending' THEN created_at END, decided_at DESC, id").
 		Limit(limit).Offset(offset).Find(&rows).Error; err != nil {
 		return nil, 0, 0, err

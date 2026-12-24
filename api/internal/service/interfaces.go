@@ -72,6 +72,9 @@ type GroupBuyServiceInterface interface {
 	PreviewCostShare(ctx context.Context, costID string) (*CostSharePreview, error)
 	ConfirmCostShare(ctx context.Context, costID string) (*CostView, error)
 	UnconfirmCostShare(ctx context.Context, costID string) (*CostView, error)
+	AcceptProposal(ctx context.Context, in AcceptProposalInput) (*groupbuy.Proposal, *OrderView, error)
+	RejectProposal(ctx context.Context, proposalID string, expectedVersion int, reason string) (*groupbuy.Proposal, error)
+	ConvertProposedProduct(ctx context.Context, productID string) (*groupbuy.Product, error)
 	ProposeProduct(ctx context.Context, in ProposeInput) (*groupbuy.Proposal, error)
 	UpdateMyProposal(ctx context.Context, proposalID string, in ProposalInput) (*groupbuy.Proposal, error)
 	WithdrawMyProposal(ctx context.Context, proposalID string) error

@@ -582,6 +582,25 @@ type Repository interface {
 	// GroupBuyProposals lists a page of the proposals in status (all when 0),
 	// waiting ones first, and counts them and the waiting ones.
 	GroupBuyProposals(ctx context.Context, groupBuyID string, status ProposalStatus, limit, offset int) ([]*Proposal, int, int, error)
+	// AcceptProposal accepts a proposal in one transaction (algorithms.md
+	// A-22): the group buy FOR SHARE, the proposal FOR UPDATE, then check;
+	// then the proposer's and reviewer's user rows FOR KEY SHARE by ID, the
+	// proposer's order (inserted from newOrder when there is none) FOR
+	// UPDATE, and what build returns: the new product, with the order's new
+	// line. domainerr.ErrNotFound for no such proposal, ErrUnauthorized for
+	// a deleted reviewer.
+	AcceptProposal(ctx context.Context, id, reviewerID string,
+		check func(gb *GroupBuy, p *Proposal) error,
+		newOrder func(gb *GroupBuy, p *Proposal, contact *ProposerContact) (*Order, error),
+		build func(tx OrderTx, gb *GroupBuy, p *Proposal, o *Order, isNew, suspended bool) (*Product, *OrderWrite, error),
+	) (*Proposal, *Order, *GroupBuy, error)
+	// RejectProposal locks as EditProposal does and writes what reject left
+	// of the status, reason and decision.
+	RejectProposal(ctx context.Context, id, reviewerID string, reject func(gb *GroupBuy, p *Proposal) error) (*Proposal, *GroupBuy, error)
+	// ConvertProposedProduct locks the product's group buy FOR UPDATE, its
+	// specs and then the orders holding it, and when check returns nil lists
+	// it after the other listed products (PX-32).
+	ConvertProposedProduct(ctx context.Context, productID string, check func(gb *GroupBuy, p *Product) error) (*Product, error)
 	// SaveOrder runs an order save (a member's SaveMyOrder, a manager's
 	// AdjustOrder for userID) in one transaction, in the lock order of
 	// algorithms.md: the group buy row FOR SHARE (loaded and passed to

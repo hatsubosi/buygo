@@ -757,3 +757,36 @@ func TestSessionCookie(t *testing.T) {
 		assert.Equal(t, secure, c.Secure, "secure=%s", strconv.FormatBool(secure))
 	}
 }
+
+// TestRule_TK05_TokenMayReviewProposals: reviewing is an ordinary management
+// write, so a token is as good as a session and reaches the handler.
+func TestRule_TK05_TokenMayReviewProposals(t *testing.T) {
+	e := newEnv(t)
+	organizer := fixtures.User(t, e.db, "organizer-1", user.RoleOrganizer)
+	tok := e.newToken(t, organizer, t0.Add(30*day))
+	id := fixtures.ID("none")
+	calls := map[string]func(c creds) error{
+		"AcceptProposal": func(c creds) error {
+			r := connect.NewRequest(&v1.AcceptProposalRequest{ProposalId: id, ExpectedVersion: 1, Name: "n", PriceOriginal: "1", Quantity: 1})
+			c.apply(r.Header())
+			_, err := e.gb.AcceptProposal(context.Background(), r)
+			return err
+		},
+		"RejectProposal": func(c creds) error {
+			r := connect.NewRequest(&v1.RejectProposalRequest{ProposalId: id, ExpectedVersion: 1})
+			c.apply(r.Header())
+			_, err := e.gb.RejectProposal(context.Background(), r)
+			return err
+		},
+		"ConvertProposedProduct": func(c creds) error {
+			r := connect.NewRequest(&v1.ConvertProposedProductRequest{ProductId: id})
+			c.apply(r.Header())
+			_, err := e.gb.ConvertProposedProduct(context.Background(), r)
+			return err
+		},
+	}
+	for name, call := range calls {
+		assert.Equal(t, connect.CodeNotFound, connect.CodeOf(call(token(tok))), name+" with a token")
+		assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(call(creds{})), name+" as a guest")
+	}
+}

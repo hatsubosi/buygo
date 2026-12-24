@@ -16,13 +16,13 @@
 為了不發生死結，任何一筆交易要鎖多種列時，**一律照這個順序**，同一種列依 ID 由小到大：
 
 1. `group_buys` 或 `events`（需要時才鎖）
-1a. `proposers`，再 `proposals`（每種依主鍵由小到大）。**寫這兩張表的交易都先握著團購列**：一般是 `FOR SHARE`；清除（A-13b）、刪除自己（A-13c）用 `FOR UPDATE`。
+1a. `proposers`，再 `proposals`（每種依主鍵由小到大）。**寫這兩張表的交易都先握著團購列**：一般是 `FOR SHARE`；清除（A-13b）、刪除自己（A-13c）、轉成上架商品（A-22）用 `FOR UPDATE`。
 2. `group_buy_costs`
 3. `product_specs` 或 `event_items`
 4. `orders` 或 `registrations`
 5. `order_items`
 6. `payments`
-7. `users`（刪除自己時排在上面幾層之後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`），緊接著是同一個人的 `email_changes`（A-20）：`email_changes` 只在握著那個人的 `users` 列時鎖或寫（例外：每日清除用一句 `SKIP LOCKED` 刪過期的列，不等任何鎖）
+7. `users`（刪除自己時排在上面幾層之後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`），例外：`AcceptProposal` 在訂單**之前**就依 ID 拿提出者與審核的人兩列 `users` 的 `FOR KEY SHARE`（A-22）；緊接著是同一個人的 `email_changes`（A-20）：`email_changes` 只在握著那個人的 `users` 列時鎖或寫（例外：每日清除用一句 `SKIP LOCKED` 刪過期的列，不等任何鎖）
 8. `manager_invites`（A-1c：建立、接受、撤銷邀請，`RemoveManager`，降級的 `SetRole`，刪除自己；其中要碰 `users` 列的建立、接受、降級與刪除自己，都先拿 `users` 列才碰邀請列）
 9. `notifications`（A-20）：最後一層。寫了它之後，這筆交易不再拿任何鎖、也不再寫別的表（之後只能做不上鎖的 `SELECT`，例如組回傳值）
 
@@ -40,7 +40,8 @@
 | `UpdateMyPickup`、`SetOrderPickup` | 交易一開始對訂單所屬的團購列 `FOR SHARE`，之後才讀 `pickup_options`、再鎖訂單列 | 選取貨方式與「拿掉這種取貨方式」（GB-20）同時發生 |
 | `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
 | `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
-| `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出同時發生 |
+| `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal`、`AcceptProposal`、`RejectProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21、A-22） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出或審核同時發生 |
+| `ConvertProposedProduct` | 交易一開始 `FOR UPDATE` 鎖團購列（A-22） | 轉換和同時的下單、新增商品、重新計價交錯 |
 | `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
 | `DeleteProduct`、`UpdateProduct` 刪規格 | 先依 ID 由小到大 `FOR UPDATE` 鎖住要刪的規格列，再查有沒有明細（PR-05） | 刪規格與同時的下單 |
 
@@ -54,7 +55,8 @@
    這包含：SaveMyOrder、AdjustOrder、AdvanceStatus、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
    改規格的數量上限（UpdateProduct）也要先鎖那一列。這樣同一個規格上的所有寫入都是排隊的，不會互相看到過期的資料，也不會死結。
    活動相同：任何會動 `registration_items` 的**名額數或列的增減**的交易先鎖它碰到的 `event_items` 列；改項目的上限也是。
-   例外：`SetAttendance` 只改已到名額數、不影響名額的合計，所以只鎖報名列（A-14b），不鎖 `event_items`。
+   例外：`AcceptProposal` 的規格是同一筆交易剛建的，提交之前別人看不到，不用鎖，也不會有人等它。
+   活動的例外：`SetAttendance` 只改已到名額數、不影響名額的合計，所以只鎖報名列（A-14b），不鎖 `event_items`。
 2. **每一個 UPDATE 與 DELETE 都要帶上「我以為它是什麼狀態」的條件，並檢查實際影響的列數。**
    例如刪除未下單的明細要寫 `WHERE id = ? AND status = 'unordered'`；影響 0 列代表資料已被別人改過，整筆交易回滾並回報衝突。
    付款紀錄相同：成員改或刪要帶 `status = 'pending'`。
@@ -380,7 +382,7 @@ type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改
 
 確認付款（A-6b）也會先鎖訂單列，所以「取消」與「確認付款」不會同時成功。
 
-**指名一項商品的寫入（`UpdateProduct`、`DeleteProduct`，PX-21）**：鎖法不變（團購列 `FOR SHARE`、規格列 `FOR UPDATE`）。讀到商品後先看：它是代購商品、呼叫者不是經營者也不是提出者 → `NotFound`，和不存在的商品一樣；其餘照商品寫入的權限（看不到團購 `NotFound`、不是經營者 `PermissionDenied`、已封存 `FailedPrecondition`）。
+**指名一項商品的寫入（`UpdateProduct`、`DeleteProduct`、`ConvertProposedProduct`，PX-21）**：前兩者鎖法不變（團購列 `FOR SHARE`、規格列 `FOR UPDATE`），轉成上架商品見 A-22。讀到商品後先看：它是代購商品、呼叫者不是經營者也不是提出者 → `NotFound`，和不存在的商品一樣；其餘照商品寫入的權限（看不到團購 `NotFound`、不是經營者 `PermissionDenied`、已封存 `FailedPrecondition`）。
 
 ## A-4 數量上限的檢查（併發）
 
@@ -1317,3 +1319,37 @@ ProposeProduct：
 - 提出不寫 `orders` 與 `order_items`，不鎖規格列。
 - `ListMyProposals`：自己的，新的在前（照 PG-01 分頁；一人最多 100 筆）；團購看不到是 `NotFound`，封存的有訂單才讀得到（GB-06）。`has_contact` = 有 `proposers` 列或訂單；`notice_agreed` = 兩者任一有同意時間。
 - `ListProposals`：經營者；待審核在前（先提的在前），其餘依處理時間新的在前；`pending_count` 不受篩選影響。
+
+## A-22 代購的審核（AcceptProposal、RejectProposal、ConvertProposedProduct，PX-08 到 PX-15、PX-17、PX-32、PX-33）
+
+```
+AcceptProposal（自己一筆交易：規格還不存在，不套用下單的寫入）：
+  （交易外）圖片鍵是審核的人上傳的商品圖
+  讀提出指著哪個團購（不鎖）；沒有 → NotFound
+  1   group_buys FOR SHARE；讀團購
+  1a  proposals FOR UPDATE；不見了 → NotFound
+      依序檢查：看不到團購 → NotFound；不是經營者（提出者本人 PermissionDenied，其他人 NotFound）→ 草稿或已封存 → 只限待審核 → version（CONFLICT）
+      讀 proposers（不鎖）
+  7   users FOR KEY SHARE：提出者與審核的人，依 ID（同一人只鎖一次）
+      提出者已刪除 → NotFound；審核的人已刪除 → Unauthenticated
+      讀提出者的 suspended_at                        # 拿到鎖之後才讀
+  4   有 proposers 列才 INSERT INTO orders ... ON CONFLICT (group_buy_id, user_id) DO NOTHING
+      SELECT ... FROM orders ... FOR UPDATE          # 選到 0 列（剛被取消）→ CONFLICT，整筆回滾
+      新訂單而且提出者停權 → FailedPrecondition
+      重讀團購與訂單
+      組商品與規格（先設 proposed_by 再算價）、檢查欄位與價格上限、加進讀到的團購
+      照下單算單價、檢查 OR-21
+      INSERT products、product_specs
+  5   INSERT order_items；UPDATE orders
+  1a  UPDATE proposals ... WHERE id = ? AND status = 'pending'（影響 1 列）
+  9   notifications（最後）
+```
+
+- **為什麼先拿兩列 `users`**：接受碰兩個人，照外鍵自然的順序會先拿提出者、最後的 `decided_by` 才拿審核的人；同時改這兩人角色或停權的交易依 ID 用 `FOR UPDATE`，審核的人 ID 較小時就會死結。`KEY SHARE` 只和 `FOR UPDATE` 相斥，而拿了 `users` 的 `FOR UPDATE` 之後，沒有一種交易會去等接受握著的列。
+- 新商品要加進讀到的團購：金額檢查、通知與回應的訂單都用這一份。
+- 同時接受兩次：第二個在提出的列上等，醒來看到已接受，還沒碰訂單。提出的人同時修改、撤回：誰先拿到提出的列誰先。
+- 提出的人同時取消整張訂單：接受等到訂單被刪 → `CONFLICT`；取消等到接受提交後，看到多了一項沒鎖住的規格 → 取消回 `CONFLICT`（A-3c 原本的規則）。
+- 提出的人同時在下第一張訂單：兩邊都是 `ON CONFLICT DO NOTHING` 再 `FOR UPDATE`，不會有兩張。
+- `RejectProposal`：團購 `FOR SHARE` → 提出 `FOR UPDATE` → 同上的檢查 → 原因最多 200 字 → 審核的人 `FOR KEY SHARE` → `UPDATE ... WHERE status = 'pending'`。
+- `ConvertProposedProduct`：團購 **`FOR UPDATE`** → 檢查（PX-21、已封存、已經是上架商品）→ 這項商品的規格 `FOR UPDATE`（依 ID）→ 有它明細的訂單 `FOR UPDATE`（依 ID）→ `proposed_by` 清成 NULL、`sort_order` = 上架商品的最大值加 1。用 `FOR UPDATE` 是因為下單鎖規格時不鎖 `products`：只握 `FOR SHARE` 的話，等規格列的下單醒來仍照舊的 `proposed_by` 判斷。
+- 提出的 `cancelled`、`converted` 不存欄位，讀的時候算：已接受而提出者在這個團購的訂單沒有那項商品的明細（PX-17）；已接受而那項商品的 `proposed_by` 是 NULL（PX-33）。

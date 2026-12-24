@@ -25,9 +25,12 @@ type Proposal struct {
 	Version        int
 	RejectReason   *string
 	ProductID      *string
+	DecidedBy      *string
 	DecidedAt      *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Cancelled      bool `gorm:"->"` // computed by the queries that read
+	Converted      bool `gorm:"->"`
 }
 
 var proposalStatuses = map[groupbuy.ProposalStatus]string{
@@ -53,6 +56,7 @@ func (p *Proposal) ToDomain() *groupbuy.Proposal {
 		Note: fromNullable(p.Note), Status: status, Version: p.Version,
 		RejectReason: fromNullable(p.RejectReason), ProductID: fromNullable(p.ProductID),
 		DecidedAt: p.DecidedAt, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		Cancelled: p.Cancelled, Converted: p.Converted,
 	}
 }
 
@@ -62,7 +66,7 @@ func FromDomainProposal(p *groupbuy.Proposal) *Proposal {
 		URL: nullable(p.URL), Name: p.Name, SpecName: p.SpecName,
 		PriceOriginal: p.PriceOriginal, SourceCurrency: p.SourceCurrency, Quantity: p.Quantity,
 		Note: nullable(p.Note), Status: ProposalStatusText(p.Status), Version: p.Version,
-		RejectReason: nullable(p.RejectReason), ProductID: nullable(p.ProductID),
+		RejectReason: nullable(p.RejectReason), ProductID: nullable(p.ProductID), DecidedBy: nullable(p.DecidedBy),
 		DecidedAt: p.DecidedAt, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}
 }

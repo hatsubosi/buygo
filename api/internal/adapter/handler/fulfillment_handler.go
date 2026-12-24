@@ -60,6 +60,7 @@ func (h *GroupBuyHandler) GetSpecSummary(ctx context.Context, req *connect.Reque
 			IsDefault:        r.IsDefault,
 			ProductSortOrder: safeIntToInt32(r.ProductSortOrder),
 			SpecSortOrder:    safeIntToInt32(r.SpecSortOrder),
+			MemberProposed:   r.MemberProposed,
 		}
 		if r.MaxQuantity != nil {
 			n := safeIntToInt32(*r.MaxQuantity)

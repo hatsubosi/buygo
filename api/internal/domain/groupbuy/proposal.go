@@ -23,6 +23,8 @@ const (
 	MaxProposalNameRunes = 100
 	MaxProposalSpecRunes = 50
 	MaxProposalNoteRunes = 500
+	// MaxRejectReasonRunes is the longest reason a rejection may give (PX-15).
+	MaxRejectReasonRunes = 200
 	// MaxProposalsPerMember counts what one member has in one group buy,
 	// whatever its status; a withdrawn one is gone and does not count.
 	MaxProposalsPerMember = 100
@@ -48,9 +50,15 @@ type Proposal struct {
 	Version      int
 	RejectReason string
 	ProductID    string // the product an accepted one became, if it still exists
+	DecidedBy    string // the reviewer; written with a decision
 	DecidedAt    *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	// Cancelled and Converted are read, not stored (PX-17, PX-33): an
+	// accepted one whose proposer's order holds nothing of its product, and
+	// one whose product is now listed.
+	Cancelled bool
+	Converted bool
 }
 
 // ProposerContact is how to reach a member of a group buy and when they

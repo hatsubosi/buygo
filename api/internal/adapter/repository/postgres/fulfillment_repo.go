@@ -20,6 +20,7 @@ import (
 // aggregate query. A spec nobody ordered gives one row with a NULL status.
 const specSummarySQL = `
 SELECT p.id AS product_id, p.name AS product_name, p.sort_order AS product_sort_order,
+	p.proposed_by IS NOT NULL AS member_proposed,
 	s.id AS spec_id, s.name AS spec_name, s.max_quantity, s.is_default, s.sort_order AS spec_sort_order,
 	oi.status, COALESCE(sum(oi.quantity), 0) AS quantity
 FROM product_specs s
@@ -45,6 +46,7 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 		ProductID        string
 		ProductName      string
 		ProductSortOrder int
+		MemberProposed   bool
 		SpecID           string
 		SpecName         string
 		MaxQuantity      *int
@@ -94,6 +96,7 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 				IsDefault:        row.IsDefault,
 				ProductSortOrder: row.ProductSortOrder,
 				SpecSortOrder:    row.SpecSortOrder,
+				MemberProposed:   row.MemberProposed,
 				Quantities:       map[groupbuy.OrderItemStatus]int{},
 			}
 			out.Rows = append(out.Rows, last)

@@ -149,6 +149,7 @@ func toProtoOrder(img image.PublicBase, v *service.OrderView, to orderAudience) 
 			Id: it.ID, ProductId: it.ProductID, SpecId: it.SpecID, ProductName: product, SpecName: spec,
 			Quantity: safeIntToInt32(it.Quantity), UnitPrice: it.UnitPrice,
 			Status: toProtoOrderItemStatus(it.Status), OrderedAt: timestamppb.New(it.OrderedAt),
+			MemberProposed: v.MemberProposed(it),
 		})
 	}
 	for _, a := range o.Adjustments {

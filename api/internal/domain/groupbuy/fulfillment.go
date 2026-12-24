@@ -200,6 +200,7 @@ type SpecSummaryRow struct {
 	ProductSortOrder int
 	SpecSortOrder    int
 	Quantities       map[OrderItemStatus]int
+	MemberProposed   bool // the product is a proposed one
 }
 
 // SpecSummary is the batch screen's overview (GetSpecSummary): the rows by

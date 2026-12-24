@@ -277,6 +277,20 @@ func TestRule_AZ01_ForeignIdsRejected(t *testing.T) {
 	assert.Empty(t, mine.Proposals, "only one's own")
 	require.NoError(t, e.db.Raw(`SELECT count(*) FROM proposals WHERE id = ? AND name = 'n' AND version = 1`, proposal).Scan(&left).Error)
 	assert.Equal(t, 1, left, "B's proposal is unchanged")
+
+	// Nor reviewing B's proposals, or listing B's proposed products.
+	_, _, err = e.svc.AcceptProposal(e.orgCtx, service.AcceptProposalInput{ProposalID: proposal, ExpectedVersion: 1, Name: "x", PriceOriginal: "1", Quantity: 1})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	_, err = e.svc.RejectProposal(e.orgCtx, proposal, 1, "")
+	require.ErrorIs(t, err, service.ErrNotFound)
+	theirs := fixtures.ID("b-proposed-product")
+	require.NoError(t, e.db.Exec(`INSERT INTO products (id, group_buy_id, name, price_original, price_final, sort_order, proposed_by, created_at)
+		VALUES (?, ?, 'p', 1, 1, 0, ?, now())`, theirs, b, e.plain.ID).Error)
+	_, err = e.svc.ConvertProposedProduct(e.orgCtx, theirs)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	require.NoError(t, e.db.Raw(`SELECT (SELECT count(*) FROM products WHERE id = ? AND proposed_by IS NOT NULL)
+		+ (SELECT count(*) FROM proposals WHERE id = ? AND status = 'pending')`, theirs, proposal).Scan(&left).Error)
+	assert.Equal(t, 2, left, "both as they were")
 }
 
 func TestRevokeManagerInvite_Rules(t *testing.T) {
