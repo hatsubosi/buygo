@@ -320,8 +320,8 @@
 | BD-20 | 自己開的那一套，主人至少要在裡面留 1 個（`BUNDLE_OWNER`），代為調整也一樣；被指定或換來的主人可以是 0 個 | `TestRule_BD20_SelfOpenedKeepsOne` |
 | BD-21 | 主人可以取消自己的一套（`CancelMyBundle`）：團購實際開放中（`NOT_OPEN`）、沒結算（`BUNDLE_SETTLED`）、沒有別人的非失敗認領（`BUNDLE_OWNER`）。那一套與他在裡面的認領一起刪除。訂單因此沒有任何明細、他也不是別套的主人時，視同取消訂單，套用 OR-12，不符就整個拒絕。不是主人的回 `PermissionDenied` | `TestRule_BD21_OwnerCancelsWhileAlone`、`TestRule_BD21_CancelAgainstClaim` |
 | BD-22 | 主人不能取消整張訂單（`BUNDLE_OWNER`），訂單清空了也留著 | `TestRule_BD22_OwnerCannotCancelOrder`、`TestRule_BD22_EmptyOwnerOrderIsKept` |
-| BD-25 | 團購不再是實際開放中之後（截止時間到了，或已截止、已封存），每一套活著而且沒結算的，把每個子項目沒人認領的數量記成主人訂單上的明細（未下單、歸來的），並記下 `settled_at`；全部被認領的也記。每分鐘找一次，不設時間窗，停機後會補上；寄信與 Discord 都沒開也照做。一個團購失敗不擋其他團購（A-23） | `TestRule_BD25_UnclaimedFallToOwnerAfterDeadline`、`TestRule_BD25_CatchesUpAfterDowntime`、`TestBundleSettleRefusesOverClaimed` |
-| BD-26 | 結算幾次、幾個程式同時做，結果都只有一次 | `TestRule_BD26_SettlesOnce`、`TestRule_BD26_TwoProcessesSettleOnce` |
+| BD-25 | 團購不再是實際開放中之後（截止時間到了，或已截止、已封存），每一套活著而且沒結算的，把每個子項目沒人認領的數量記成主人訂單上的明細（未下單、歸來的），並記下 `settled_at`；全部被認領的也記。每分鐘找一次，不設時間窗，停機後會補上；寄信與 Discord 都沒開也照做。一個團購失敗不擋其他團購（A-23） | `TestRule_BD25_UnclaimedFallToOwnerAfterDeadline`、`TestRule_BD25_CatchesUpAfterDowntime`、`TestBundleSettleRefusesOverClaimed`、`TestBundleSettleSkipsFailed` |
+| BD-26 | 結算幾次、幾個程式同時做，結果都只有一次 | `TestRule_BD26_SettlesOnce`、`TestRule_BD26_TwoProcessesSettleOnce`、`TestBundleSettleLocksTheOwnersOrderFirst` |
 | BD-27 | 經營者手動截止或封存時，在改狀態的同一筆交易裡結算 | `TestRule_BD27_SettledWithManualCloseAndArchive` |
 | BD-28 | 截止後要確定分攤（以後換主人、推進套組、移給別人也一樣）而那個團購還有沒結算的：確認歸他管之後，先在另一筆交易結算，再做原本的事；鎖到之後仍有沒結算的就請他再試（`Aborted`，`CONFLICT`） | `TestRule_BD28_LateWritersSettleFirst` |
 | BD-29 | 歸來的明細單價是結算當下的價格，主人是 VIP 就用 VIP 價；整單結算不存單價；沒有代購費。下單時間是截止時間（手動截止、封存時截止時間沒到就是那一刻），但不早於那一套開的時間 | `TestRule_BD29_FallenPriceAndTime` |

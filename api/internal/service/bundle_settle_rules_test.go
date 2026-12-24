@@ -180,3 +180,17 @@ func TestBundleSettleRefusesOverClaimed(t *testing.T) {
 	assert.Zero(t, n)
 	assert.Equal(t, before, f.snapshotAll(t))
 }
+
+// A failed bundle is neither settled nor given fallen lines, and does not
+// stand in the way of the live one.
+func TestBundleSettleSkipsFailed(t *testing.T) {
+	f := newFigures(t, nil)
+	failed := f.open(t)
+	require.NoError(t, f.db.Exec(`UPDATE bundles SET failed_at = ? WHERE id = ?`, f.clk.Now(), failed).Error)
+	require.NoError(t, f.db.Exec(`UPDATE order_items SET status = 'failed' WHERE bundle_id = ?`, failed).Error)
+	f.passDeadline(t)
+	require.Equal(t, 1, f.job(t))
+	assert.Len(t, f.fallen(t, f.id), 3)
+	assert.Empty(t, f.fallen(t, failed))
+	assert.Equal(t, 1, f.count2(t, `SELECT count(*) FROM bundles WHERE id = ? AND settled_at IS NULL`, failed))
+}

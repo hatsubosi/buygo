@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
@@ -265,4 +266,22 @@ func TestBundlePriceChangeAgainstSettle(t *testing.T) {
 			assert.Empty(t, f.wrongPieces(t))
 		}
 	})
+}
+
+// The owner's order is locked before any line is written (layer 4 before 5):
+// waiting for it, a settlement holds no write lock on order_items.
+func TestBundleSettleLocksTheOwnersOrderFirst(t *testing.T) {
+	f := newFigures(t, nil)
+	f.passDeadline(t)
+	var writing int
+	err := f.behind(t, func(tx *gorm.DB) {
+		require.NoError(t, tx.Exec(`SELECT id FROM orders WHERE id = ? FOR NO KEY UPDATE`, f.orderOfUser(t, f.owner)).Error)
+	}, f.settling(f.svc), func(*gorm.DB) {
+		require.NoError(t, f.db.Raw(`SELECT count(*) FROM pg_locks WHERE relation = 'order_items'::regclass
+			AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+			AND mode = 'RowExclusiveLock'`).Scan(&writing).Error)
+	})
+	require.NoError(t, err)
+	assert.Zero(t, writing)
+	assert.Len(t, f.fallen(t, f.id), 3)
 }
