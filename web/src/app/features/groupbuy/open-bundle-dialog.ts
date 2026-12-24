@@ -22,8 +22,20 @@ export interface OpenBundleData {
   bundlePrice: bigint;
   /** The member has claimed nothing here yet: their name has not been shown before. */
   firstTime: boolean;
-  /** Rejects with the sentence to show; the dialog then stays open. */
+  /** An earlier try whose outcome is unknown: shown locked, to be sent as it was. */
+  unresolved?: { specId: string; quantity: number }[];
+  /**
+   * Rejects with the sentence to show; the dialog then stays open. An
+   * OpeningUnknownError locks the choice.
+   */
   run: (pieces: { specId: string; quantity: number }[]) => Promise<void>;
+}
+
+/** Neither the save nor the read after it answered: the bundle may be open. */
+export class OpeningUnknownError extends Error {
+  constructor() {
+    super('不確定剛才那一次有沒有開成。確認之前不能改認領的子項目，請再試一次。');
+  }
 }
 
 /**
@@ -45,6 +57,7 @@ export interface OpenBundleData {
               [itemName]="p.name"
               [value]="quantityOf(p.specId)"
               [max]="p.max"
+              [disabled]="locked()"
               (valueChange)="choose(p.specId, $event)"
             />
           </li>
@@ -68,7 +81,7 @@ export interface OpenBundleData {
           [submitting]="ref.submitting()"
           (click)="confirm()"
         >
-          開這一套，我當主人
+          {{ locked() ? '再試一次' : '開這一套，我當主人' }}
         </button>
       </ng-container>
     </ui-dialog-frame>
@@ -98,8 +111,11 @@ export interface OpenBundleData {
 export class OpenBundleDialog {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
   protected readonly data = inject<OpenBundleData>(DIALOG_DATA);
-  private readonly chosen = signal<ReadonlyMap<string, number>>(new Map());
-  protected readonly error = signal('');
+  private readonly chosen = signal<ReadonlyMap<string, number>>(
+    new Map(this.data.unresolved?.map((p) => [p.specId, p.quantity])),
+  );
+  protected readonly locked = signal(!!this.data.unresolved);
+  protected readonly error = signal(this.data.unresolved ? new OpeningUnknownError().message : '');
 
   protected readonly count = computed(() => [...this.chosen().values()].reduce((n, q) => n + q, 0));
   /** An estimate: nothing is saved yet. */
@@ -132,6 +148,7 @@ export class OpenBundleDialog {
       this.ref.close(true);
     } catch (err) {
       this.ref.submitting.set(false);
+      this.locked.set(err instanceof OpeningUnknownError);
       this.error.set(err instanceof Error ? err.message : '操作失敗，請再試一次');
     }
   }

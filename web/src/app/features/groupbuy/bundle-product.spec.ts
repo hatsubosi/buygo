@@ -30,6 +30,7 @@ import { CART_STASH_KEY, GroupBuyCart } from '../../core/groupbuy/cart';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { ProductPageComponent } from './product-page.component';
+import { GroupBuyShop } from './shop.store';
 
 const DAY = 24 * 60 * 60 * 1000;
 const LETTERS = 'ABCDEFGHIJKL'.split('');
@@ -812,5 +813,325 @@ describe('opening a new bundle', () => {
       queryParams: { redirect: '/g/g1/p/box' },
     });
     expect(document.querySelector('ui-dialog-frame')).toBeNull();
+  });
+});
+
+/** The dialog's way out has an animation: wait for it. */
+async function left(t: { settle: () => Promise<void> }) {
+  await t.settle();
+  await new Promise((r) => setTimeout(r, 200));
+  await t.settle();
+}
+
+describe('an opening whose answer was lost', () => {
+  const lost = () => new ConnectError('x', Code.Unavailable);
+  const dialog = () => document.querySelector('ui-dialog-frame');
+  const inDialog = (name: string) =>
+    [...must(dialog()).querySelectorAll('button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === name,
+    );
+  const UNSURE = '不確定剛才那一次有沒有開成。確認之前不能改認領的子項目，請再試一次。';
+  interface Sent {
+    openBundles: { id: string; pieces: { specId: string; quantity: number }[] }[];
+  }
+  const sent = (t: Awaited<ReturnType<typeof setup>>) =>
+    (t.groupBuys.saveMyOrder.mock.calls as unknown as [Sent][]).map(([r]) => r.openBundles[0]);
+
+  async function chooseA(o: Options = {}) {
+    const t = await setup({ order: order(), ...o });
+    await t.click('開新的一套（我當主人）');
+    await t.click('增加 A 款');
+    return t;
+  }
+
+  async function press(t: Awaited<ReturnType<typeof setup>>, name: string) {
+    must(inDialog(name)).click();
+    await t.settle();
+  }
+
+  /** The server stored what was sent, then the answer got lost. */
+  function storedThenLost(t: Awaited<ReturnType<typeof setup>>) {
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      const id = sent(t)[0].id;
+      t.server.list = [
+        ...listed(),
+        create(BundleSchema, { id, number: 2, owner: { displayName: '我', me: true } }),
+      ];
+      t.server.order = order({ items: [item('A', { bundle: id })] });
+      t.server.product = box({ bundles: [count(1, NINE), { ...count(2, { A: 1 }), id }] });
+      throw lost();
+    });
+  }
+
+  it('is taken as opened when the read finds the bundle', async () => {
+    const t = await chooseA();
+    storedThenLost(t);
+    await press(t, '開這一套，我當主人');
+    await left(t);
+    expect(dialog()).toBeNull();
+    expect(t.toast.mock.calls).toEqual([['已開新的一套']]);
+    expect(sent(t)).toHaveLength(1);
+    expect(t.el.querySelectorAll('[data-bundle]')).toHaveLength(2);
+  });
+
+  it('lets the choice change once the read shows there is none, under the same ID', async () => {
+    const t = await chooseA();
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(lost());
+    await press(t, '開這一套，我當主人');
+    expect(inDialog('減少 A 款')?.disabled).toBe(false);
+    await press(t, '減少 A 款');
+    await press(t, '增加 B 款');
+    await press(t, '開這一套，我當主人');
+    expect(sent(t).map((o) => o.pieces)).toEqual([
+      [{ specId: 'sA', quantity: 1 }],
+      [{ specId: 'sB', quantity: 1 }],
+    ]);
+    expect(sent(t)[1].id).toBe(sent(t)[0].id);
+  });
+
+  it('locks the choice while the read fails too, and sends the same again', async () => {
+    const t = await chooseA();
+    t.groupBuys.saveMyOrder.mockRejectedValue(lost());
+    t.groupBuys.listBundles.mockRejectedValue(lost());
+    await press(t, '開這一套，我當主人');
+    expect(t.text(must(dialog()).querySelector('[role="alert"]'))).toBe(UNSURE);
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+    expect(inDialog('減少 A 款')?.disabled).toBe(true);
+    expect(inDialog('開這一套，我當主人')).toBeUndefined();
+    await press(t, '再試一次');
+    expect(sent(t)).toHaveLength(2);
+    expect(sent(t)[1]).toEqual(sent(t)[0]);
+    // A refusal of the second try says nothing about the first.
+    t.groupBuys.saveMyOrder.mockRejectedValue(refusal('CONFLICT'));
+    await press(t, '再試一次');
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+    expect(sent(t)[2]).toEqual(sent(t)[0]);
+    // The read works again and has no such bundle: the choice is free.
+    t.groupBuys.listBundles.mockResolvedValue(listed());
+    await press(t, '再試一次');
+    expect(inDialog('增加 B 款')?.disabled).toBe(false);
+  });
+
+  it('stays locked in a new dialog until a read succeeds', async () => {
+    const t = await chooseA();
+    t.groupBuys.saveMyOrder.mockRejectedValue(lost());
+    t.groupBuys.listBundles.mockRejectedValue(lost());
+    await press(t, '開這一套，我當主人');
+    await press(t, '先不要');
+    await left(t);
+    await t.click('開新的一套（我當主人）');
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+    expect(must(dialog()).querySelector('input')?.value).toBe('1');
+    await press(t, '再試一次');
+    expect(sent(t)[1]).toEqual(sent(t)[0]);
+    await press(t, '先不要');
+    await left(t);
+    t.groupBuys.listBundles.mockResolvedValue(listed());
+    await t.click('開新的一套（我當主人）');
+    expect(inDialog('增加 B 款')?.disabled).toBe(false);
+  });
+});
+
+describe('taking back a claim', () => {
+  const pickupGroup = () => groupBuy({ pickupTiming: PickupTiming.AT_ORDER });
+  const picked = (items: ReturnType<typeof item>[]) =>
+    order({ items, pickup: { type: PickupType.SELF } });
+  const other = item('K', { bundle: 'b9' });
+
+  it('only empties the cart of a claim that waits there, pickup chosen since or not', async () => {
+    const t = await setup({ gb: pickupGroup(), order: order({ items: [other] }) });
+    await t.click('認領第 1 套的 J 款');
+    t.server.order = picked([other]);
+    await TestBed.inject(GroupBuyShop).load('g1');
+    await t.settle();
+    await t.click('取消認領第 1 套的 J 款');
+    expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+    expect(t.cart.pendingClaims()).toEqual([]);
+    expect(t.cart.desired()).toEqual([]);
+    expect(t.text(t.piece('J'))).toBe('J 款 NT$220 認領');
+  });
+
+  it('asks the server to drop a saved claim, whatever a new claim would need', async () => {
+    const t = await setup({ gb: pickupGroup(), order: order({ items: [item('D'), other] }) });
+    await t.click('取消認領第 1 套的 D 款');
+    expect(t.groupBuys.saveMyOrder.mock.calls[0]).toEqual([
+      expect.objectContaining({ items: [{ specId: 'sD', bundleId: 'b1', quantity: 0 }] }),
+    ]);
+    expect(t.cart.pendingClaims()).toEqual([]);
+  });
+
+  it('ends at 0 on the server and nothing waiting when a piece has both', async () => {
+    const t = await setup({
+      product: box({ quantity: 3, bundles: [count(1, { A: 1 })] }),
+      order: picked([item('A'), other]),
+      list: [],
+    });
+    t.cart.setClaim('sA', 'b1', 2);
+    await t.settle();
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.order = picked([other]);
+      t.server.product = box({ quantity: 3, bundles: [count(1, {})] });
+      return { order: t.server.order, cancelled: false };
+    });
+    // The waiting one first: nothing is sent for it.
+    await t.click('減少 第 1 套的 A 款');
+    expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+    await t.click('減少 第 1 套的 A 款');
+    expect(t.groupBuys.saveMyOrder.mock.calls).toEqual([
+      [expect.objectContaining({ items: [{ specId: 'sA', bundleId: 'b1', quantity: 0 }] })],
+    ]);
+    expect(t.cart.pendingClaims()).toEqual([]);
+  });
+
+  describe('that is all the order has', () => {
+    const confirm = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('ui-dialog-frame button')].find(
+        (b) => b.textContent?.trim() === '取消訂單',
+      );
+
+    it('asks first as cancelling an order does, and says the order is gone', async () => {
+      const t = await setup({ order: order({ items: [item('D')] }) });
+      await t.click('取消認領第 1 套的 D 款');
+      expect(t.text(document.querySelector('ui-dialog-frame h3'))).toBe('取消這張訂單？');
+      expect(t.text(document.querySelector('ui-dialog-frame p'))).toBe(
+        '訂單與還沒確認的付款紀錄會一起刪除，不能復原；之後想買要重新下單。',
+      );
+      expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+      t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+        t.server.order = undefined;
+        return { order: undefined, cancelled: true };
+      });
+      must(confirm()).click();
+      await left(t);
+      expect(t.groupBuys.saveMyOrder.mock.calls).toEqual([
+        [expect.objectContaining({ items: [{ specId: 'sD', bundleId: 'b1', quantity: 0 }] })],
+      ]);
+      expect(t.toast.mock.calls).toEqual([['已取消訂單']]);
+      expect(t.button('認領第 1 套的 J 款')).toBeDefined();
+    });
+
+    it('sends nothing when the member keeps the order', async () => {
+      const t = await setup({ order: order({ items: [item('D')] }) });
+      await t.click('取消認領第 1 套的 D 款');
+      await t.click('取消');
+      await left(t);
+      expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+    });
+
+    it('does not ask an owner, whose emptied order stays', async () => {
+      const t = await setup({ order: order({ items: [item('D')], bundles: [OWNED] }) });
+      await t.click('取消認領第 1 套的 D 款');
+      expect(t.groupBuys.saveMyOrder).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe('only the owner’s own bundle', () => {
+  it('has the block and the cancel control, among several', async () => {
+    const t = await setup({
+      product: box({ bundles: [count(1, {}), count(2, {}), count(3, {})] }),
+      order: order({ bundles: [{ ...OWNED, bundleId: 'b2', number: 2, canCancel: true }] }),
+    });
+    expect([1, 2, 3].map((n) => !!t.bundle(n).querySelector('[data-testid="owned"]'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect([1, 2, 3].map((n) => t.bundle(n).textContent?.includes('取消這一套'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  const down = (t: Awaited<ReturnType<typeof setup>>) =>
+    must(t.button('減少 第 1 套的 A 款')).disabled;
+  const three = async (items: ReturnType<typeof item>[], bundles: (typeof OWNED)[]) =>
+    setup({
+      product: box({ quantity: 3, bundles: [count(1, { A: 1, B: 1 })] }),
+      order: order({ items, bundles }),
+      list: [],
+    });
+
+  it('keeps the owner’s last claim on a piece that comes more than once', async () => {
+    const t = await three([item('A')], [{ ...OWNED, selfOpened: true }] as never);
+    expect(down(t)).toBe(true);
+  });
+
+  it.each([
+    ['someone who is not the owner', [item('A')], []],
+    ['an owner who holds another claim there', [item('A'), item('B')], [OWNED]],
+  ])('lets %s drop it', async (_who, items, bundles) => {
+    const t = await three(
+      items,
+      bundles.map((b) => ({ ...b, selfOpened: true })),
+    );
+    expect(down(t)).toBe(false);
+  });
+
+  it('is nobody’s to see once the reader signed out', async () => {
+    const t = await setup({
+      order: order({ items: [item('D')], bundles: [{ ...OWNED, canCancel: true }] }),
+    });
+    expect(t.el.textContent).toContain('NT$1,103');
+    t.signedIn.set(false);
+    await t.settle();
+    expect(t.el.querySelector('[data-testid="owned"]')).toBeNull();
+    expect(t.button('取消這一套')).toBeUndefined();
+    expect(t.el.textContent).not.toContain('NT$1,103');
+    expect(t.el.textContent).not.toContain('你認領了');
+  });
+});
+
+describe('claiming without a pointer', () => {
+  const focusAndClick = async (t: Awaited<ReturnType<typeof setup>>, name: string) => {
+    must(t.button(name)).focus();
+    await t.click(name);
+    await t.settle();
+  };
+
+  it('keeps focus on the button that takes the pressed one’s place', async () => {
+    const t = await setup({ order: MINE() });
+    document.body.appendChild(t.fixture.nativeElement);
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.order = order({ items: [item('D'), item('J')] });
+      t.server.product = box({ bundles: [count(1, { ...NINE, J: 1 })] });
+      return { order: t.server.order, cancelled: false };
+    });
+    await focusAndClick(t, '認領第 1 套的 J 款');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('取消認領第 1 套的 J 款');
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.order = MINE();
+      t.server.product = box();
+      return { order: t.server.order, cancelled: false };
+    });
+    await focusAndClick(t, '取消認領第 1 套的 J 款');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('認領第 1 套的 J 款');
+    t.fixture.nativeElement.remove();
+  });
+
+  it('keeps focus on the row when someone else got the piece', async () => {
+    const t = await setup({ order: MINE() });
+    document.body.appendChild(t.fixture.nativeElement);
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.product = box({ bundles: [count(1, { ...NINE, J: 1 })] });
+      throw refusal('QUANTITY_EXCEEDED', { specId: 'sJ', bundleId: 'b1' });
+    });
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'error');
+    await focusAndClick(t, '認領第 1 套的 J 款');
+    expect(document.activeElement).toBe(t.piece('J'));
+    expect(toast.mock.calls).toEqual([['J 款剛剛被認領了。']]);
+    t.fixture.nativeElement.remove();
+  });
+
+  it('ties the per-person limit to the button it disables', async () => {
+    const t = await setup({
+      product: box({ limit: 1, bundles: [count(1, NINE), count(2, {})] }),
+      order: order({ items: [item('J')] }),
+    });
+    const button = must(t.button('認領第 2 套的 J 款'));
+    const why = button.getAttribute('aria-describedby') ?? '';
+    expect(t.text(t.el.querySelector(`[id="${why}"]`))).toBe('每人限購 1');
+    expect(t.button('認領第 1 套的 J 款')).toBeUndefined();
   });
 });

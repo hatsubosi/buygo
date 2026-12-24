@@ -46,13 +46,13 @@
         </div>
       }
       @if (failure(); as f) {
-        @if (f.bundleId === b.id) {
+        @if (signedIn() && f.bundleId === b.id) {
           <ui-alert>{{ f.text }}</ui-alert>
         }
       }
       <ul>
         @for (p of b.pieces; track p.specId) {
-          <li [attr.data-piece]="p.specId">
+          <li [attr.data-piece]="p.specId" tabindex="-1">
             <span class="piece">
               <strong>{{ p.name }}</strong>
               <span class="muted">{{ p.price }}</span>
@@ -110,6 +110,7 @@
                     type="button"
                     [attr.aria-label]="'認領' + p.label"
                     [disabled]="!!busy() || (signedIn() && p.max === 0)"
+                    [attr.aria-describedby]="p.limit ? 'limit-' + b.id + '-' + p.specId : null"
                     [submitting]="busy()?.key === b.id + '|' + p.specId"
                     (click)="claim(b, p, 1)"
                   >
@@ -118,7 +119,9 @@
                 }
               }
               @if (b.claimable && p.limit) {
-                <span class="muted small">{{ p.limit }}</span>
+                <span class="muted small" [id]="'limit-' + b.id + '-' + p.specId">{{
+                  p.limit
+                }}</span>
               }
               @if (p.keptAsOwner && b.claimable) {
                 <span class="muted small"

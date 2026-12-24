@@ -452,6 +452,8 @@ export class GroupBuyCart {
 
   /** The ID to open a new bundle of a product with, until it is known to be open. */
   private readonly openingIds = new Map<string, string>();
+  /** By product: an opening that was sent and may or may not have been stored. */
+  private readonly unresolved = new Map<string, PendingOpening>();
 
   /** Claims waiting for the ordering steps. */
   readonly pendingClaims = computed(() => this.state().claims);
@@ -549,6 +551,7 @@ export class GroupBuyCart {
       openings: [],
     });
     this.openingIds.clear();
+    this.unresolved.clear();
   }
 
   /**
@@ -695,6 +698,26 @@ export class GroupBuyCart {
   /** The bundle with the kept ID is open (or waits in the cart): the next one takes another. */
   forgetOpeningId(productId: string, id: string): void {
     if (this.openingIds.get(productId) === id) this.openingIds.delete(productId);
+    if (this.unresolved.get(productId)?.id === id) this.unresolved.delete(productId);
+  }
+
+  /**
+   * The opening of the product whose outcome is unknown. Only this very one
+   * may be sent again: under the same ID the server takes a different choice
+   * as more claims on the bundle.
+   */
+  unresolvedOpening(productId: string): PendingOpening | undefined {
+    return this.unresolved.get(productId);
+  }
+
+  /** Keeps an opening as sent until its outcome is known. */
+  holdOpening(opening: PendingOpening): void {
+    this.unresolved.set(opening.productId, opening);
+  }
+
+  /** It was refused, or the server has no such bundle: the choice is free again. */
+  releaseOpening(productId: string): void {
+    this.unresolved.delete(productId);
   }
 
   /** Forgets a kept selection (signing out, or another user signed in). */

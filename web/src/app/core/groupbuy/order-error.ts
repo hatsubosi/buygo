@@ -1,4 +1,4 @@
-import { ConnectError } from '@connectrpc/connect';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { ErrorDetailSchema } from '../api/gen/buygo/v1/common_pb';
 import { serverText } from '../../shared/utils/rpc-error';
@@ -35,6 +35,21 @@ export function orderErrorMessage(err: unknown): string {
   }
   if (err instanceof ConnectError) return serverText(err);
   return '發生錯誤，請稍後再試';
+}
+
+/** Codes that do not say whether a write was made: it may have been. */
+const OUTCOME_UNKNOWN: readonly Code[] = [
+  Code.Unknown,
+  Code.Canceled,
+  Code.DeadlineExceeded,
+  Code.Internal,
+  Code.Unavailable,
+  Code.DataLoss,
+];
+
+/** Whether the server itself turned the request down, so that nothing was written. */
+export function isRefusal(err: unknown): boolean {
+  return err instanceof ConnectError && !OUTCOME_UNKNOWN.includes(err.code);
 }
 
 /** What the screen knows of the bundle an action was about, to name it. */
