@@ -149,7 +149,18 @@ export class CostsPageComponent implements OnInit {
     () => this.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
   /** GB-17: the pricing mode is fixed once anyone has ordered. */
-  protected readonly modeLocked = computed(() => (this.groupBuy()?.orderCount ?? 0) > 0);
+  /** A bundle was opened: the pricing mode is fixed like the currency (BD-04). */
+  private readonly bundleOpened = signal(false);
+  protected readonly modeLocked = computed(
+    () => this.bundleOpened() || (this.groupBuy()?.orderCount ?? 0) > 0,
+  );
+  protected readonly modeHint = computed(() =>
+    this.bundleOpened()
+      ? '已經開過套，不能改計價方式與幣別'
+      : this.modeLocked()
+        ? '已經有人下單，計價方式不能改'
+        : '',
+  );
   /** A-10: re-pricing exists only under per-item pricing (as saved). */
   protected readonly canReprice = computed(
     () => this.groupBuy()?.settings?.pricingMode !== PricingMode.WHOLE_ORDER,
@@ -277,6 +288,7 @@ export class CostsPageComponent implements OnInit {
       const groupBuy = gb.groupBuy ?? null;
       this.groupBuy.set(groupBuy);
       if (groupBuy) this.manager.showGroupBuy(groupBuy);
+      this.bundleOpened.set(gb.products.some((p) => p.bundle?.bundles.length));
       this.resetPricing();
       this.costs.set(costs.costs);
       void this.refreshPreviews();

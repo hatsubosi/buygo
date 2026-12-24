@@ -16,6 +16,7 @@ import { firstValueFrom, startWith } from 'rxjs';
 import { ItemVisibility, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   type GroupBuy,
+  type Product,
   type GroupBuySettings,
   PaymentTiming,
   PickupInfoMode,
@@ -88,6 +89,7 @@ import {
   settingsForm,
   toSettings,
 } from './settings-form';
+import { statusNotes } from '../bundles/bundle-view';
 import { StatusDialogComponent, type StatusDialogData } from './status-dialog';
 import { TemplateDialogComponent, type TemplateDialogData } from './template-dialog';
 import { type HasUnsavedChanges, warnBeforeUnload } from '../../../../shared/utils/unsaved-changes';
@@ -209,6 +211,9 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     () => !this.loading() && !this.loadFailed() && !this.notFound(),
   );
   protected readonly groupBuy = signal<GroupBuy | null>(null);
+  /** Whether a product is a bundle, and whether a bundle of one was opened (BD-04). */
+  private readonly hasBundles = signal(false);
+  protected readonly bundleOpened = signal(false);
   protected readonly favorites = signal<UserRef[]>([]);
   protected readonly favoritesFailed = signal(false);
   /** /manage/g/new: favourites ticked to become managers after CreateGroupBuy. */
@@ -434,12 +439,14 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     this.manager.reopenFrame(this.id ?? '');
     this.loading.set(true);
     try {
-      const gb = (await this.groupBuys.getGroupBuy(this.id ?? '')).groupBuy;
+      const res = await this.groupBuys.getGroupBuy(this.id ?? '');
+      const gb = res.groupBuy;
       if (!gb?.canManage) {
         this.notFound.set(true);
         return;
       }
       this.show(gb);
+      this.showBundles(res.products);
       resetSettingsForm(this.form, gb.settings);
       this.extraCurrency.set(gb.settings?.sourceCurrency ?? '');
       this.coverUrl.set(gb.coverImageUrl);
@@ -454,8 +461,11 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   /** Managers or invites changed: read the group buy again, leaving unsaved edits alone. */
   protected async refresh(): Promise<void> {
     try {
-      const gb = (await this.groupBuys.getGroupBuy(this.id ?? '')).groupBuy;
-      if (gb?.canManage) this.show(gb);
+      const res = await this.groupBuys.getGroupBuy(this.id ?? '');
+      if (res.groupBuy?.canManage) {
+        this.show(res.groupBuy);
+        this.showBundles(res.products);
+      }
     } catch {
       // The page keeps what it showed; the next action reports a real problem.
     }
@@ -474,6 +484,33 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     this.groupBuy.set(gb);
     this.manager.showGroupBuy(gb);
     this.shownStatus.set(statusKey(gb.effectiveStatus));
+  }
+
+  private showBundles(products: readonly Product[]): void {
+    this.hasBundles.set(products.some((p) => p.bundle));
+    this.bundleOpened.set(products.some((p) => p.bundle?.bundles.length));
+    const currency = this.form.controls.sourceCurrency;
+    if (this.bundleOpened()) currency.disable();
+    else currency.enable();
+  }
+
+  /** The sentences about opened bundles in the confirmation of a status change. */
+  private bundleNotes(from: StatusKey, to: StatusKey): (() => Promise<string[]>) | undefined {
+    const closing = to === 'archived' || (to === 'closed' && from !== 'archived');
+    const kind = to === 'open' && from !== 'draft' ? 'reopen' : closing ? ('close' as const) : null;
+    if (!this.hasBundles() || !kind) return undefined;
+    const id = this.id ?? '';
+    return async () => {
+      const [bundles, costs] = await Promise.all([
+        this.groupBuys.listBundles(id, ''),
+        kind === 'reopen' ? this.manager.listCosts(id) : { costs: [] },
+      ]);
+      return statusNotes(
+        kind,
+        bundles,
+        costs.costs.some((c) => !!c.shareConfirmedAt),
+      );
+    };
   }
 
   hasUnsavedChanges(): boolean {
@@ -524,6 +561,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     this.coverUrl.set('');
   }
 
+  protected readonly currencyFixed = '已經開過套，不能改計價方式與幣別';
+
   protected openTemplates(): void {
     // A template may change the currency, which the VIP rate was quoted for (VP-09).
     if (this.groupBuy()?.vipExchangeRate) {
@@ -542,6 +581,10 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       )
       .closed.subscribe((t) => {
         if (!t) return;
+        if (this.bundleOpened() && t.sourceCurrency !== this.c.sourceCurrency.value) {
+          this.toast.show(this.currencyFixed);
+          return;
+        }
         this.extraCurrency.set(t.sourceCurrency);
         this.form.patchValue({
           sourceCurrency: t.sourceCurrency,
@@ -641,6 +684,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     const deadline = gb.settings?.deadline ? timestampDate(gb.settings.deadline) : undefined;
     const data: StatusDialogData = {
       ...statusTexts(from, target),
+      notes: this.bundleNotes(from, target),
       danger: target === 'archived',
       askDeadline: target === 'open' && from === 'closed' && !!deadline && deadline <= new Date(),
       run: async (reopen) => {

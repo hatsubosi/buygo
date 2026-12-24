@@ -201,7 +201,7 @@
                 </button>
               </div>
               <div class="pair">
-                <ui-field label="來源幣別">
+                <ui-field label="來源幣別" [hint]="bundleOpened() ? currencyFixed : ''">
                   <select uiInput formControlName="sourceCurrency">
                     @for (cur of currencies(); track cur.code) {
                       <option [value]="cur.code">{{ cur.label }}</option>

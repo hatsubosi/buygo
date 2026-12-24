@@ -1,3 +1,4 @@
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -38,11 +39,11 @@ import { ImageUploadService } from '../../../../core/upload/image-upload.service
 import { ImageError } from '../../../../core/upload/shrink-image';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import type { UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
-import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiDialog, UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { coverColour } from '../../../../shared/utils/cover-colour';
 import { GroupBuySettingsComponent, statusTexts } from './group-buy-settings.component';
-import type { StatusDialogData } from './status-dialog';
+import { StatusDialogComponent, type StatusDialogData } from './status-dialog';
 
 /** The value, or a failed test when it is missing. */
 function must<T>(value: T | null | undefined): T {
@@ -74,6 +75,8 @@ function groupBuy(extra: Partial<Omit<GroupBuy, '$typeName'>> = {}): GroupBuy {
 }
 
 interface Options {
+  products?: { bundle?: { bundles: object[] } }[];
+  bundles?: object[];
   id?: string | null;
   gb?: GroupBuy;
   favorites?: UserRef[];
@@ -88,7 +91,8 @@ interface Options {
 async function setup(o: Options = {}) {
   const gb = o.gb ?? groupBuy();
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: [] }),
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: o.products ?? [] }),
+    listBundles: vi.fn().mockResolvedValue(o.bundles ?? []),
     updateGroupBuy: vi
       .fn()
       .mockImplementation(async (_id: string, s: GroupBuySettings) => groupBuy({ settings: s })),
@@ -111,7 +115,11 @@ async function setup(o: Options = {}) {
   const toast = { show: vi.fn(), error: vi.fn() };
   const listFavorites = vi.fn().mockResolvedValue(o.favorites ?? []);
   if (o.favoritesFail) listFavorites.mockRejectedValueOnce(new Error('down'));
-  const manager = { showGroupBuy: vi.fn(), reopenFrame: vi.fn() };
+  const manager = {
+    showGroupBuy: vi.fn(),
+    reopenFrame: vi.fn(),
+    listCosts: vi.fn().mockResolvedValue({ costs: [{ shareConfirmedAt: { seconds: 1n } }] }),
+  };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -1194,5 +1202,96 @@ describe('the 代購 settings', () => {
     await t.settle();
     expect(control(t, 'proxyFeePercent')).toBeNull();
     expect(control(t, 'proxyPendingLimit')).not.toBeNull();
+  });
+});
+
+describe('settings of a group buy with bundles', () => {
+  const box = (opened: number) => [
+    { bundle: { bundles: Array.from({ length: opened }, () => ({})) } },
+  ];
+  const currency = (el: HTMLElement) =>
+    must(el.querySelector<HTMLSelectElement>('select[formcontrolname="sourceCurrency"]'));
+
+  it('fixes the currency once a bundle was opened, and says why', async () => {
+    const t = await setup({ products: box(1) });
+    const select = currency(t.el);
+    expect(select.disabled).toBe(true);
+    expect(t.el.querySelector(`#${select.getAttribute('aria-describedby')}`)?.textContent).toBe(
+      '已經開過套，不能改計價方式與幣別',
+    );
+    TestBed.resetTestingModule();
+    const unopened = await setup({ products: box(0) });
+    expect(currency(unopened.el).disabled).toBe(false);
+  });
+
+  const notesFor = async (from: LifecycleStatus, segment: string) => {
+    const t = await setup({
+      gb: groupBuy({ status: from, effectiveStatus: from }),
+      products: box(1),
+      bundles: [
+        { unclaimed: 3, pieces: [] },
+        { unclaimed: 2, pieces: [] },
+        {
+          unclaimed: 0,
+          settledAt: {},
+          pieces: [{ specId: 'a', shares: [{ fallback: true, quantity: 5 }] }],
+        },
+        { unclaimed: 0, failedAt: {}, pieces: [] },
+      ],
+    });
+    must(
+      Array.from(t.el.querySelectorAll<HTMLButtonElement>('ui-segmented button')).find(
+        (b) => b.textContent?.trim() === segment,
+      ),
+    ).click();
+    return (t.opened[0].data as StatusDialogData).notes?.();
+  };
+
+  it('says what falls when closing, and what comes back when reopening', async () => {
+    expect(await notesFor(LifecycleStatus.OPEN, '已截止')).toEqual([
+      '還有 2 套沒認領滿，共 5 個，會歸各自的主人。',
+    ]);
+    TestBed.resetTestingModule();
+    expect(await notesFor(LifecycleStatus.CLOSED, '開放中')).toEqual([
+      '已結算、還沒下單的 1 套會重新開放認領，歸主人的 5 個先收回。已經付清的主人會顯示應退；先不要退款，等下次截止結算完再看。',
+      '已經確定的分攤不會變。',
+    ]);
+  });
+});
+
+describe('StatusDialogComponent with sentences about bundles', () => {
+  const render = async (notes: () => Promise<string[]>) => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: DIALOG_DATA,
+          useValue: { title: 't', body: 'b', action: '確定改', notes, run: vi.fn() },
+        },
+        {
+          provide: UiDialogRef,
+          useValue: { submitting: signal(false), dirty: signal(false), titleId: 't' },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(StatusDialogComponent);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const confirm = must(
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === '確定改'),
+    );
+    return { el, confirm };
+  };
+
+  it('shows them, and cannot be confirmed before they were read', async () => {
+    const shown = await render(async () => ['會歸各自的主人。']);
+    expect(shown.el.querySelector('[data-testid="status-note"]')?.textContent).toBe(
+      '會歸各自的主人。',
+    );
+    expect(shown.confirm.disabled).toBe(false);
+    TestBed.resetTestingModule();
+    const failed = await render(() => Promise.reject(new Error('down')));
+    expect(failed.confirm.disabled).toBe(true);
+    expect(failed.el.textContent).toContain('讀不到套組的現況');
   });
 });

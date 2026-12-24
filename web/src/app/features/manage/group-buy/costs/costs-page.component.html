@@ -158,10 +158,7 @@
         <ui-sheet class="folds">
           <ui-fold heading="計價與匯率" [summary]="pricingSummary()" [(open)]="pricingOpen">
             <form class="pricing" [formGroup]="pricingForm" (ngSubmit)="savePricing()">
-              <ui-field
-                label="計價方式"
-                [hint]="modeLocked() ? '已經有人下單，計價方式不能改' : ''"
-              >
+              <ui-field label="計價方式" [hint]="modeHint()">
                 <select uiInput formControlName="mode" data-testid="pricing-mode">
                   @for (m of modes; track m.value) {
                     <option [ngValue]="m.value">{{ m.label }}</option>

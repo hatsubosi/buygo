@@ -91,7 +91,11 @@ function groupBuy(
   });
 }
 
-async function setup(gb = groupBuy(), costs = [ABSORBED, PREVIEW, CONFIRMED]) {
+async function setup(
+  gb = groupBuy(),
+  costs = [ABSORBED, PREVIEW, CONFIRMED],
+  products: { bundle?: { bundles: object[] } }[] = [],
+) {
   const manager = {
     reopenFrame: vi.fn(),
     groupBuy: signal(gb),
@@ -121,7 +125,7 @@ async function setup(gb = groupBuy(), costs = [ABSORBED, PREVIEW, CONFIRMED]) {
     repriceOrders: vi.fn(),
   };
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: [] }),
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products }),
     updateGroupBuy: vi
       .fn()
       .mockImplementation((_id, settings) =>
@@ -286,6 +290,19 @@ describe('CostsPageComponent', () => {
       true,
     );
     expect(text(el)).toContain('已經有人下單，計價方式不能改');
+  });
+
+  it('locks the pricing mode once a bundle was opened, and says why (BD-04)', async () => {
+    const { el } = await setup(groupBuy(), [], [{ bundle: { bundles: [{}] } }]);
+    const mode = el.querySelector<HTMLSelectElement>('[data-testid="pricing-mode"]')!;
+    expect(mode.disabled).toBe(true);
+    const why = mode.getAttribute('aria-describedby');
+    expect(text(el.querySelector(`#${why}`))).toBe('已經開過套，不能改計價方式與幣別');
+    TestBed.resetTestingModule();
+    const unopened = await setup(groupBuy(), [], [{ bundle: { bundles: [] } }]);
+    expect(
+      unopened.el.querySelector<HTMLSelectElement>('[data-testid="pricing-mode"]')?.disabled,
+    ).toBe(false);
   });
 
   it('shows the server message when switching to whole-order pricing is refused (PR-12)', async () => {

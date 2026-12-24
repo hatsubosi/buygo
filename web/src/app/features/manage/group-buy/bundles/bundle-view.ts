@@ -315,3 +315,26 @@ export function conflictBundles(err: unknown): BundleSeen[] | null {
   const detail = err.findDetails(ErrorDetailSchema)[0];
   return detail?.reason === 'CONFLICT' ? detail.bundles : null;
 }
+
+/** What closing or reopening the group buy does to its bundles (BD-14, BD-22). */
+export function statusNotes(
+  to: 'close' | 'reopen',
+  bundles: readonly Bundle[],
+  confirmedShare: boolean,
+): string[] {
+  const live = bundles.filter((b) => !b.failedAt);
+  if (to === 'close') {
+    const short = live.filter((b) => !b.settledAt && b.unclaimed > 0);
+    const n = short.reduce((sum, b) => sum + b.unclaimed, 0);
+    return short.length ? [`還有 ${short.length} 套沒認領滿，共 ${n} 個，會歸各自的主人。`] : [];
+  }
+  const back = live.filter((b) => b.settledAt && !b.orderedAt);
+  if (!back.length) return [];
+  const n = back.reduce((sum, b) => sum + pieceCount(fallenPieces(b)), 0);
+  const notes = [
+    `已結算、還沒下單的 ${back.length} 套會重新開放認領，歸主人的 ${n} 個先收回。` +
+      '已經付清的主人會顯示應退；先不要退款，等下次截止結算完再看。',
+  ];
+  if (confirmedShare) notes.push('已經確定的分攤不會變。');
+  return notes;
+}
