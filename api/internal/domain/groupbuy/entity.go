@@ -472,6 +472,8 @@ type ManagedGroupBuy struct {
 	ItemQuantity int // non-failed order item quantities
 	// PendingPaymentCount counts pending payment records over its orders.
 	PendingPaymentCount int
+	// PendingProposalCount counts the proposals waiting for review (PX-36).
+	PendingProposalCount int
 	// DeliverableOrderCount counts the orders with an item that arrived
 	// domestically and is not delivered yet (A-18).
 	DeliverableOrderCount int
@@ -514,6 +516,9 @@ type Repository interface {
 	// WaitingPayments lists what userID created or manages that has pending
 	// payments, newest first, archived ones too (PY-14).
 	WaitingPayments(ctx context.Context, userID string) ([]payment.Waiting, error)
+	// WaitingProposals is WaitingPayments for the proposals waiting for
+	// review, without the archived group buys (PX-36).
+	WaitingProposals(ctx context.Context, userID string) ([]payment.Waiting, error)
 	// RemindUnpaid locks the group buy row, lets due pick who to tell from
 	// every order of it, and when that is anybody stamps unpaid_reminded_at
 	// with now and records the rows, all in one transaction. It returns how

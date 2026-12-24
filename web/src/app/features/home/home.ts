@@ -244,6 +244,11 @@ export function todoRows(
         link = `/manage/${t.groupBuyId ? `g/${t.groupBuyId}` : `e/${t.eventId}`}/payments`;
         text = `${t.count} 筆付款待確認`;
         break;
+      case TodoKind.REVIEW_PROPOSALS:
+        // The group buy's management pages: the review page comes later.
+        link = `/manage/g/${t.groupBuyId}`;
+        text = `${t.count} 筆提出的商品要審核`;
+        break;
       case TodoKind.CHOOSE_PICKUP:
         text = '要選取貨方式';
         break;

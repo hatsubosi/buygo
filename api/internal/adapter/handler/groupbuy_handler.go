@@ -82,6 +82,7 @@ func (h *GroupBuyHandler) ListManagerGroupBuys(ctx context.Context, req *connect
 			ItemQuantity:          safeIntToInt32(v.ItemQuantity),
 			PendingPaymentCount:   safeIntToInt32(v.PendingPaymentCount),
 			DeliverableOrderCount: safeIntToInt32(v.DeliverableOrderCount),
+			PendingProposalCount:  safeIntToInt32(v.PendingProposalCount),
 		})
 	}
 	return connect.NewResponse(&v1.ListManagerGroupBuysResponse{GroupBuys: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil

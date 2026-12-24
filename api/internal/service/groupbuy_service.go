@@ -75,6 +75,8 @@ type ManagedGroupBuyView struct {
 	GroupBuyView
 	ItemQuantity        int
 	PendingPaymentCount int // pending payment records over its orders
+	// PendingProposalCount counts the proposals waiting for review (PX-36).
+	PendingProposalCount int
 	// DeliverableOrderCount: orders with an item in arrived_domestic.
 	DeliverableOrderCount int
 }
@@ -259,7 +261,8 @@ func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, includeArchi
 	for _, row := range rows {
 		v := s.view(row.GroupBuy, c, groupbuy.AccessManageList)
 		v.OrderCount = row.OrderCount
-		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity, PendingPaymentCount: row.PendingPaymentCount, DeliverableOrderCount: row.DeliverableOrderCount})
+		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity, PendingPaymentCount: row.PendingPaymentCount, DeliverableOrderCount: row.DeliverableOrderCount,
+			PendingProposalCount: row.PendingProposalCount})
 	}
 	return views, total, nil
 }

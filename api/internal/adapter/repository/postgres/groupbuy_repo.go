@@ -213,6 +213,7 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 		ItemQuantity        int
 		PendingPaymentCount int
 		DeliverableCount    int
+		ProposalCount       int
 	}
 	if err := r.db.WithContext(ctx).Raw(`
 		SELECT g.id,
@@ -221,6 +222,7 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 			 WHERE o.group_buy_id = g.id AND oi.status <> @failed) AS item_quantity,
 			(SELECT count(*) FROM payments p JOIN orders o ON o.id = p.order_id
 			 WHERE o.group_buy_id = g.id AND p.status = 'pending') AS pending_payment_count,
+			(SELECT count(*) FROM proposals pr WHERE pr.group_buy_id = g.id AND pr.status = 'pending') AS proposal_count,
 			(SELECT count(*) FROM orders o WHERE o.group_buy_id = g.id AND EXISTS
 				(SELECT 1 FROM order_items oi WHERE oi.order_id = o.id AND oi.status = 'arrived_domestic')) AS deliverable_count
 		FROM group_buys g WHERE `+where+`
@@ -239,7 +241,8 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 	res := make([]*groupbuy.ManagedGroupBuy, 0, len(gbs))
 	for i, gb := range gbs {
 		res = append(res, &groupbuy.ManagedGroupBuy{GroupBuy: gb, OrderCount: rows[i].OrderCount,
-			ItemQuantity: rows[i].ItemQuantity, PendingPaymentCount: rows[i].PendingPaymentCount, DeliverableOrderCount: rows[i].DeliverableCount})
+			ItemQuantity: rows[i].ItemQuantity, PendingPaymentCount: rows[i].PendingPaymentCount, DeliverableOrderCount: rows[i].DeliverableCount,
+			PendingProposalCount: rows[i].ProposalCount})
 	}
 	return res, int(total), nil
 }
@@ -593,6 +596,18 @@ func (r *GroupBuyRepository) WaitingPayments(ctx context.Context, userID string)
 	err := r.db.WithContext(ctx).Raw(`SELECT g.id, g.title, count(*) AS count FROM payments p
 		JOIN orders c ON c.id = p.order_id JOIN group_buys g ON g.id = c.group_buy_id
 		WHERE p.status = 'pending' AND (g.creator_id = @user OR EXISTS
+			(SELECT 1 FROM group_buy_managers m WHERE m.group_buy_id = g.id AND m.user_id = @user))
+		GROUP BY g.id ORDER BY g.created_at DESC, g.id`, map[string]any{"user": userID}).Scan(&out).Error
+	return out, err
+}
+
+// WaitingProposals lists what userID runs that has proposals waiting for
+// review, newest first; an archived group buy cannot be reviewed (PX-36).
+func (r *GroupBuyRepository) WaitingProposals(ctx context.Context, userID string) ([]payment.Waiting, error) {
+	var out []payment.Waiting
+	err := r.db.WithContext(ctx).Raw(`SELECT g.id, g.title, count(*) AS count FROM proposals p
+		JOIN group_buys g ON g.id = p.group_buy_id
+		WHERE p.status = 'pending' AND g.status <> 'archived' AND (g.creator_id = @user OR EXISTS
 			(SELECT 1 FROM group_buy_managers m WHERE m.group_buy_id = g.id AND m.user_id = @user))
 		GROUP BY g.id ORDER BY g.created_at DESC, g.id`, map[string]any{"user": userID}).Scan(&out).Error
 	return out, err

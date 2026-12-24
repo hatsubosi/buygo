@@ -1956,8 +1956,10 @@ type ManagerGroupBuy struct {
 	PendingPaymentCount int32 `protobuf:"varint,4,opt,name=pending_payment_count,json=pendingPaymentCount,proto3" json:"pending_payment_count,omitempty"`
 	// Orders that have at least one item arrived domestically and not yet delivered.
 	DeliverableOrderCount int32 `protobuf:"varint,5,opt,name=deliverable_order_count,json=deliverableOrderCount,proto3" json:"deliverable_order_count,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Proposed products waiting for review (PX-36).
+	PendingProposalCount int32 `protobuf:"varint,6,opt,name=pending_proposal_count,json=pendingProposalCount,proto3" json:"pending_proposal_count,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ManagerGroupBuy) Reset() {
@@ -2021,6 +2023,13 @@ func (x *ManagerGroupBuy) GetPendingPaymentCount() int32 {
 func (x *ManagerGroupBuy) GetDeliverableOrderCount() int32 {
 	if x != nil {
 		return x.DeliverableOrderCount
+	}
+	return 0
+}
+
+func (x *ManagerGroupBuy) GetPendingProposalCount() int32 {
+	if x != nil {
+		return x.PendingProposalCount
 	}
 	return 0
 }
@@ -7532,8 +7541,10 @@ type GetSpecSummaryResponse struct {
 	// Tracking numbers of the parcels sent from overseas for this group buy, oldest first. Only
 	// this response carries them: members and visitors never receive them (TN-05).
 	OverseasTrackingNumbers []*TrackingNumber `protobuf:"bytes,4,rep,name=overseas_tracking_numbers,json=overseasTrackingNumbers,proto3" json:"overseas_tracking_numbers,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Proposed products waiting for review, for the badge on the products tab (PX-36).
+	PendingProposalCount int32 `protobuf:"varint,5,opt,name=pending_proposal_count,json=pendingProposalCount,proto3" json:"pending_proposal_count,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetSpecSummaryResponse) Reset() {
@@ -7592,6 +7603,13 @@ func (x *GetSpecSummaryResponse) GetOverseasTrackingNumbers() []*TrackingNumber 
 		return x.OverseasTrackingNumbers
 	}
 	return nil
+}
+
+func (x *GetSpecSummaryResponse) GetPendingProposalCount() int32 {
+	if x != nil {
+		return x.PendingProposalCount
+	}
+	return 0
 }
 
 type SpecQuantity struct {
@@ -11873,14 +11891,15 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x15ListGroupBuysResponse\x121\n" +
 	"\n" +
 	"group_buys\x18\x01 \x03(\v2\x12.buygo.v1.GroupBuyR\tgroupBuys\x12/\n" +
-	"\tpage_info\x18\x02 \x01(\v2\x12.buygo.v1.PageInfoR\bpageInfo\"\xf4\x01\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x12.buygo.v1.PageInfoR\bpageInfo\"\xaa\x02\n" +
 	"\x0fManagerGroupBuy\x12/\n" +
 	"\tgroup_buy\x18\x01 \x01(\v2\x12.buygo.v1.GroupBuyR\bgroupBuy\x12\x1f\n" +
 	"\vorder_count\x18\x02 \x01(\x05R\n" +
 	"orderCount\x12#\n" +
 	"\ritem_quantity\x18\x03 \x01(\x05R\fitemQuantity\x122\n" +
 	"\x15pending_payment_count\x18\x04 \x01(\x05R\x13pendingPaymentCount\x126\n" +
-	"\x17deliverable_order_count\x18\x05 \x01(\x05R\x15deliverableOrderCount\"l\n" +
+	"\x17deliverable_order_count\x18\x05 \x01(\x05R\x15deliverableOrderCount\x124\n" +
+	"\x16pending_proposal_count\x18\x06 \x01(\x05R\x14pendingProposalCount\"l\n" +
 	"\x1bListManagerGroupBuysRequest\x12\"\n" +
 	"\x04page\x18\x01 \x01(\v2\x0e.buygo.v1.PageR\x04page\x12)\n" +
 	"\x10include_archived\x18\x02 \x01(\bR\x0fincludeArchived\"\x89\x01\n" +
@@ -12273,13 +12292,14 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\r_max_quantity\"9\n" +
 	"\x15GetSpecSummaryRequest\x12 \n" +
 	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
-	"groupBuyId\"\xf1\x01\n" +
+	"groupBuyId\"\xa7\x02\n" +
 	"\x16GetSpecSummaryResponse\x12,\n" +
 	"\x04rows\x18\x01 \x03(\v2\x18.buygo.v1.SpecSummaryRowR\x04rows\x12\x1f\n" +
 	"\vbuyer_count\x18\x02 \x01(\x05R\n" +
 	"buyerCount\x122\n" +
 	"\x15pending_payment_count\x18\x03 \x01(\x05R\x13pendingPaymentCount\x12T\n" +
-	"\x19overseas_tracking_numbers\x18\x04 \x03(\v2\x18.buygo.v1.TrackingNumberR\x17overseasTrackingNumbers\"C\n" +
+	"\x19overseas_tracking_numbers\x18\x04 \x03(\v2\x18.buygo.v1.TrackingNumberR\x17overseasTrackingNumbers\x124\n" +
+	"\x16pending_proposal_count\x18\x05 \x01(\x05R\x14pendingProposalCount\"C\n" +
 	"\fSpecQuantity\x12\x17\n" +
 	"\aspec_id\x18\x01 \x01(\tR\x06specId\x12\x1a\n" +
 	"\bquantity\x18\x02 \x01(\x05R\bquantity\"\x9a\x02\n" +

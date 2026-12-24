@@ -45,9 +45,10 @@ func (h *GroupBuyHandler) GetSpecSummary(ctx context.Context, req *connect.Reque
 		return nil, mapError(err)
 	}
 	resp := &v1.GetSpecSummaryResponse{
-		BuyerCount:          safeIntToInt32(sum.BuyerCount),
-		PendingPaymentCount: safeIntToInt32(sum.PendingPaymentCount),
-		Rows:                make([]*v1.SpecSummaryRow, 0, len(sum.Rows)),
+		BuyerCount:           safeIntToInt32(sum.BuyerCount),
+		PendingPaymentCount:  safeIntToInt32(sum.PendingPaymentCount),
+		PendingProposalCount: safeIntToInt32(sum.PendingProposalCount),
+		Rows:                 make([]*v1.SpecSummaryRow, 0, len(sum.Rows)),
 
 		OverseasTrackingNumbers: toProtoTrackingNumbers(sum.OverseasTrackingNumbers),
 	}

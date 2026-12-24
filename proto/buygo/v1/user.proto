@@ -467,6 +467,8 @@ enum TodoKind {
   TODO_KIND_FILL_STORE_SYSTEM = 3;
   // Payments wait for someone who runs the group buy or the event.
   TODO_KIND_CONFIRM_PAYMENTS = 4;
+  // Proposed products wait for review in a group buy the caller runs.
+  TODO_KIND_REVIEW_PROPOSALS = 5;
 }
 
 message Todo {
@@ -478,7 +480,8 @@ message Todo {
   // Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report,
   // PaymentSummary.difference - pending_amount.
   int64 amount = 5;
-  // Set for TODO_KIND_CONFIRM_PAYMENTS: how many payments wait.
+  // Set for TODO_KIND_CONFIRM_PAYMENTS and TODO_KIND_REVIEW_PROPOSALS: how
+  // many payments or proposals wait.
   int32 count = 6;
 }
 

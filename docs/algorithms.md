@@ -1009,7 +1009,7 @@ GetOrderByPickupCode(code)：
 
 報名只有「應補」一種，條件是活動沒有封存，而且 `diff - pending_amount > 0`。「應補」顯示的金額是 `diff - pending_amount`（還沒付也還沒回報的部分）。
 
-第二部分看呼叫者創建或管理的團購與活動（`creator_id` 或管理員名單，系統管理員不因角色列入）：有 `pending` 的付款紀錄時各一件，帶筆數，**已封存的照列**（PY-14：封存後成員照樣回報、管理員照樣要確認）。和第一部分一樣由目前的資料算出，確認或退回後自己消失。順序：本人的訂單、本人的報名、團購、活動，各依建立時間新到舊。
+第二部分看呼叫者創建或管理的團購與活動（`creator_id` 或管理員名單，系統管理員不因角色列入）：有 `pending` 的付款紀錄時各一件，帶筆數，**已封存的照列**（PY-14：封存後成員照樣回報、管理員照樣要確認）。和第一部分一樣由目前的資料算出，確認或退回後自己消失。同樣這些人經營的團購有 `pending` 的提出、團購沒封存時各一件，帶筆數（PX-36；封存後不能審，所以不列），接受、拒絕、撤回後自己消失。順序：本人的訂單、本人的報名、團購的待確認付款、團購的待審核提出、活動的待確認付款，各依建立時間新到舊。
 
 `GetMyOrders` 的排序：有上面任何一項要處理的訂單排前面，其餘依建立時間新到舊。
 每張訂單帶團購的 `group_buy_status`（實際狀態，A-1；含已封存）與 `group_buy_deadline`（沒有截止時間就不帶）（OR-19）。
@@ -1177,6 +1177,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 
 管理端的摘要數字：
 - `ManagerGroupBuy.pending_payment_count`：這個團購裡狀態是待確認的付款紀錄筆數。
+- `ManagerGroupBuy.pending_proposal_count`、`GetSpecSummaryResponse.pending_proposal_count`：這個團購待審核的提出筆數（PX-36）。只在這兩個經營者的回應裡。
 - `ManagerGroupBuy.deliverable_order_count`：至少有一筆明細是國內抵達的訂單數。
 - `GetSpecSummaryResponse.buyer_count`：至少有一筆非失敗明細的訂單數；`pending_payment_count` 同上。
 - `GetSpecSummary` 的 `rows` 列出這個團購**每一個**規格，包含還沒有人訂的（那一列 `quantities` 是空的），依商品排序、再依規格排序。

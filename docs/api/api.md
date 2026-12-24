@@ -3329,6 +3329,7 @@ One order item&#39;s part of an allocation.
 | buyer_count | [int32](#int32) |  | Orders that have at least one non-failed item. |
 | pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation, for the badge on the payments tab. |
 | overseas_tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | Tracking numbers of the parcels sent from overseas for this group buy, oldest first. Only this response carries them: members and visitors never receive them (TN-05). |
+| pending_proposal_count | [int32](#int32) |  | Proposed products waiting for review, for the badge on the products tab (PX-36). |
 
 
 
@@ -3757,6 +3758,7 @@ Settings a creator or manager can edit. Used by create and update.
 | item_quantity | [int32](#int32) |  | Sum of quantities of non-failed order items. |
 | pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation. |
 | deliverable_order_count | [int32](#int32) |  | Orders that have at least one item arrived domestically and not yet delivered. |
+| pending_proposal_count | [int32](#int32) |  | Proposed products waiting for review (PX-36). |
 
 
 
@@ -6296,7 +6298,7 @@ The caller&#39;s own account.
 | event_id | [string](#string) |  |  |
 | title | [string](#string) |  |  |
 | amount | [int64](#int64) |  | Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report, PaymentSummary.difference - pending_amount. |
-| count | [int32](#int32) |  | Set for TODO_KIND_CONFIRM_PAYMENTS: how many payments wait. |
+| count | [int32](#int32) |  | Set for TODO_KIND_CONFIRM_PAYMENTS and TODO_KIND_REVIEW_PROPOSALS: how many payments or proposals wait. |
 
 
 
@@ -6559,6 +6561,7 @@ The two kinds of notification a person switches.
 | TODO_KIND_PAY_DIFFERENCE | 2 |  |
 | TODO_KIND_FILL_STORE_SYSTEM | 3 |  |
 | TODO_KIND_CONFIRM_PAYMENTS | 4 | Payments wait for someone who runs the group buy or the event. |
+| TODO_KIND_REVIEW_PROPOSALS | 5 | Proposed products wait for review in a group buy the caller runs. |
 
 
 

@@ -309,6 +309,8 @@ const (
 	TodoKind_TODO_KIND_FILL_STORE_SYSTEM TodoKind = 3
 	// Payments wait for someone who runs the group buy or the event.
 	TodoKind_TODO_KIND_CONFIRM_PAYMENTS TodoKind = 4
+	// Proposed products wait for review in a group buy the caller runs.
+	TodoKind_TODO_KIND_REVIEW_PROPOSALS TodoKind = 5
 )
 
 // Enum value maps for TodoKind.
@@ -319,6 +321,7 @@ var (
 		2: "TODO_KIND_PAY_DIFFERENCE",
 		3: "TODO_KIND_FILL_STORE_SYSTEM",
 		4: "TODO_KIND_CONFIRM_PAYMENTS",
+		5: "TODO_KIND_REVIEW_PROPOSALS",
 	}
 	TodoKind_value = map[string]int32{
 		"TODO_KIND_UNSPECIFIED":       0,
@@ -326,6 +329,7 @@ var (
 		"TODO_KIND_PAY_DIFFERENCE":    2,
 		"TODO_KIND_FILL_STORE_SYSTEM": 3,
 		"TODO_KIND_CONFIRM_PAYMENTS":  4,
+		"TODO_KIND_REVIEW_PROPOSALS":  5,
 	}
 )
 
@@ -2714,7 +2718,8 @@ type Todo struct {
 	// Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report,
 	// PaymentSummary.difference - pending_amount.
 	Amount int64 `protobuf:"varint,5,opt,name=amount,proto3" json:"amount,omitempty"`
-	// Set for TODO_KIND_CONFIRM_PAYMENTS: how many payments wait.
+	// Set for TODO_KIND_CONFIRM_PAYMENTS and TODO_KIND_REVIEW_PROPOSALS: how
+	// many payments or proposals wait.
 	Count         int32 `protobuf:"varint,6,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4078,13 +4083,14 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x11ManagerInviteKind\x12#\n" +
 	"\x1fMANAGER_INVITE_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMANAGER_INVITE_KIND_GROUP_BUY\x10\x01\x12\x1d\n" +
-	"\x19MANAGER_INVITE_KIND_EVENT\x10\x02*\xa1\x01\n" +
+	"\x19MANAGER_INVITE_KIND_EVENT\x10\x02*\xc1\x01\n" +
 	"\bTodoKind\x12\x19\n" +
 	"\x15TODO_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17TODO_KIND_CHOOSE_PICKUP\x10\x01\x12\x1c\n" +
 	"\x18TODO_KIND_PAY_DIFFERENCE\x10\x02\x12\x1f\n" +
 	"\x1bTODO_KIND_FILL_STORE_SYSTEM\x10\x03\x12\x1e\n" +
-	"\x1aTODO_KIND_CONFIRM_PAYMENTS\x10\x042\xa5\x15\n" +
+	"\x1aTODO_KIND_CONFIRM_PAYMENTS\x10\x04\x12\x1e\n" +
+	"\x1aTODO_KIND_REVIEW_PROPOSALS\x10\x052\xa5\x15\n" +
 	"\vUserService\x128\n" +
 	"\x05GetMe\x12\x16.buygo.v1.GetMeRequest\x1a\x17.buygo.v1.GetMeResponse\x12A\n" +
 	"\bUpdateMe\x12\x19.buygo.v1.UpdateMeRequest\x1a\x1a.buygo.v1.UpdateMeResponse\x12q\n" +

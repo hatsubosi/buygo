@@ -34,7 +34,8 @@ type EventHomeSource interface {
 // Todo is one thing the caller must do (A-15 GetMyTodos). Exactly one of
 // GroupBuyID and EventID is set; Amount is what is still to pay and report
 // for groupbuy.TodoPayDifference, Count the payments waiting for
-// groupbuy.TodoConfirmPayments.
+// groupbuy.TodoConfirmPayments or the proposals waiting for
+// groupbuy.TodoReviewProposals.
 type Todo struct {
 	Kind       groupbuy.TodoKind
 	GroupBuyID string
@@ -83,8 +84,8 @@ func (s *HomeService) GetHomeFeatured(ctx context.Context) (*Featured, error) {
 // order first, then by order ID, and within an order in the order choose
 // pickup, pay, fill in the store system (archived group buys give none);
 // then the registrations with something to pay, newest first; then, for
-// what the caller runs, the payments waiting to be confirmed, group buys
-// before events.
+// what the caller runs, the payments waiting to be confirmed (group buys),
+// the proposals waiting for review (PX-36) and the events' payments.
 func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 	views, err := s.groupBuys.myOrderViews(ctx)
 	if err != nil {
@@ -118,6 +119,13 @@ func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 	}
 	for _, w := range waiting {
 		todos = append(todos, &Todo{Kind: groupbuy.TodoConfirmPayments, GroupBuyID: w.ID, Title: w.Title, Count: w.Count})
+	}
+	proposed, err := s.groupBuys.repo.WaitingProposals(ctx, callerOf(ctx).id)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range proposed {
+		todos = append(todos, &Todo{Kind: groupbuy.TodoReviewProposals, GroupBuyID: w.ID, Title: w.Title, Count: w.Count})
 	}
 	return append(todos, events...), nil
 }

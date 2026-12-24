@@ -696,6 +696,8 @@ message ManagerGroupBuy {
   int32 pending_payment_count = 4;
   // Orders that have at least one item arrived domestically and not yet delivered.
   int32 deliverable_order_count = 5;
+  // Proposed products waiting for review (PX-36).
+  int32 pending_proposal_count = 6;
 }
 
 message ListManagerGroupBuysRequest {
@@ -1353,6 +1355,8 @@ message GetSpecSummaryResponse {
   // Tracking numbers of the parcels sent from overseas for this group buy, oldest first. Only
   // this response carries them: members and visitors never receive them (TN-05).
   repeated TrackingNumber overseas_tracking_numbers = 4;
+  // Proposed products waiting for review, for the badge on the products tab (PX-36).
+  int32 pending_proposal_count = 5;
 }
 
 message SpecQuantity {

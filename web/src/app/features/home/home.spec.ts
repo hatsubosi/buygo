@@ -243,6 +243,14 @@ describe('todoRows and emptyText', () => {
     ]);
   });
 
+  it('counts the proposals waiting for someone who runs it', () => {
+    const rows = todoRows(
+      [create(TodoSchema, { kind: TodoKind.REVIEW_PROPOSALS, groupBuyId: 'g1', count: 3 })],
+      [],
+    );
+    expect(rows.map((r) => [r.text, r.link])).toEqual([['3 筆提出的商品要審核', '/manage/g/g1']]);
+  });
+
   it('asks for the rest of a partial report', () => {
     const part = order(PaymentStatus.UNPAID, 924n);
     part.summary = create(PaymentSummarySchema, {

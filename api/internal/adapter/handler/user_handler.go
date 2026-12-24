@@ -517,6 +517,8 @@ func (h *UserHandler) GetMyTodos(ctx context.Context, _ *connect.Request[v1.GetM
 			kind = v1.TodoKind_TODO_KIND_FILL_STORE_SYSTEM
 		case groupbuy.TodoConfirmPayments:
 			kind = v1.TodoKind_TODO_KIND_CONFIRM_PAYMENTS
+		case groupbuy.TodoReviewProposals:
+			kind = v1.TodoKind_TODO_KIND_REVIEW_PROPOSALS
 		}
 		out = append(out, &v1.Todo{Kind: kind, GroupBuyId: t.GroupBuyID, EventId: t.EventID, Title: t.Title, Amount: t.Amount, Count: safeIntToInt32(t.Count)})
 	}

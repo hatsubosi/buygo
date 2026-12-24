@@ -244,6 +244,9 @@ const (
 	// TodoConfirmPayments: payments wait for someone who runs the group buy
 	// or the event. Not one of Todos: it is not about an order of their own.
 	TodoConfirmPayments
+	// TodoReviewProposals: proposed products wait for someone who runs the
+	// group buy (PX-36). Not one of Todos either.
+	TodoReviewProposals
 )
 
 // Todos returns which of A-15's three things the owner of o has to do, in

@@ -210,6 +210,8 @@ type SpecSummary struct {
 	Rows                []*SpecSummaryRow
 	BuyerCount          int
 	PendingPaymentCount int
+	// PendingProposalCount counts the proposals waiting for review (PX-36).
+	PendingProposalCount int
 	// OverseasTrackingNumbers are the group buy's overseas tracking numbers,
 	// oldest first (TN-05: only the people who run the group buy read them).
 	OverseasTrackingNumbers []*TrackingNumber

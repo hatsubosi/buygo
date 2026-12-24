@@ -38,7 +38,8 @@ SELECT
 	(SELECT count(DISTINCT oi.order_id) FROM order_items oi JOIN orders o ON o.id = oi.order_id
 	 WHERE o.group_buy_id = ? AND oi.status <> 'failed') AS buyers,
 	(SELECT count(*) FROM payments pm JOIN orders o ON o.id = pm.order_id
-	 WHERE o.group_buy_id = ? AND pm.status = 'pending') AS pending`
+	 WHERE o.group_buy_id = ? AND pm.status = 'pending') AS pending,
+	(SELECT count(*) FROM proposals WHERE group_buy_id = ? AND status = 'pending') AS proposals`
 
 // GetSpecSummary returns the overview of every spec; see groupbuy.Repository.
 func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID string, check func(gb *groupbuy.GroupBuy) error) (*groupbuy.SpecSummary, error) {
@@ -56,8 +57,9 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 		Quantity         int
 	}
 	var counts struct {
-		Buyers  int
-		Pending int
+		Buyers    int
+		Pending   int
+		Proposals int
 	}
 	var overseas []*model.TrackingNumber
 	err := r.snapshot(ctx, func(tx *gorm.DB) error {
@@ -71,7 +73,7 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 		if err := tx.Raw(specSummarySQL, groupBuyID).Scan(&rows).Error; err != nil {
 			return err
 		}
-		if err := tx.Raw(specSummaryCountsSQL, groupBuyID, groupBuyID).Scan(&counts).Error; err != nil {
+		if err := tx.Raw(specSummaryCountsSQL, groupBuyID, groupBuyID, groupBuyID).Scan(&counts).Error; err != nil {
 			return err
 		}
 		// After check: only the people who run the group buy read these (TN-05).
@@ -80,7 +82,8 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 	if err != nil {
 		return nil, err
 	}
-	out := &groupbuy.SpecSummary{BuyerCount: counts.Buyers, PendingPaymentCount: counts.Pending}
+	out := &groupbuy.SpecSummary{BuyerCount: counts.Buyers, PendingPaymentCount: counts.Pending,
+		PendingProposalCount: counts.Proposals}
 	for _, n := range overseas {
 		out.OverseasTrackingNumbers = append(out.OverseasTrackingNumbers, n.ToDomain())
 	}
