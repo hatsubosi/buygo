@@ -641,6 +641,20 @@ describe('the fail dialog', () => {
     expect(calls(data.fail)).toEqual([{ bundleId: 'bd1', expectedConfirmedShare: true }]);
   });
 
+  it('claims no confirmed share was shown when there is none', async () => {
+    const data = failData({
+      read: vi.fn(async () => ({
+        open: true,
+        products: [BOX],
+        bundles: [settledOne()],
+        confirmedShare: false,
+      })),
+    });
+    const t = await render(FailDialogComponent, data);
+    await t.click('整套標成失敗');
+    expect(calls(data.fail)).toEqual([{ bundleId: 'bd1', expectedConfirmedShare: false }]);
+  });
+
   it('offers nothing once something of it was handed over', async () => {
     const delivered = settledOne({
       pieces: [{ specId: 'b', total: 1, shares: [shareOf(HUA, 'i2', 1, { status: S.DELIVERED })] }],
@@ -786,7 +800,11 @@ async function setup(bundles: Bundle[] | Error, archived = false) {
         .map((c) => c.textContent?.replace(/\s+/g, ' ').trim())
         .join('|'),
     );
-  return { el, buttons, open, lines, groupBuys, settle };
+  const reload = async () => {
+    await (fixture.componentInstance as unknown as { load(): Promise<void> }).load();
+    await settle();
+  };
+  return { el, buttons, open, lines, groupBuys, settle, reload };
 }
 
 describe('the bundles on 到貨進度', () => {
@@ -804,7 +822,6 @@ describe('the bundles on 到貨進度', () => {
   });
 
   it('draws two fallen lines of one piece as two rows', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const two = settledOne({
       pieces: [
         {
@@ -823,9 +840,28 @@ describe('the bundles on 到貨進度', () => {
       'A 款 ×1|NT$220|小美 歸主人|未下單',
       'A 款 ×1|NT$220|小美 歸主人|未下單',
     ]);
-    // NG0955 is Angular's warning for two rows under one key.
-    expect(warn.mock.calls.flat().join(' ')).not.toContain('NG0955');
-    warn.mockRestore();
+  });
+
+  it('moves a row with its line, also between two fallen lines of one piece', async () => {
+    const fallen = (order: string[]) =>
+      settledOne({
+        pieces: [
+          {
+            specId: 'a',
+            total: 3,
+            shares: order.map((id) => shareOf(MEI, id, id === 'f1' ? 1 : 2, { fallback: true })),
+          },
+        ],
+      });
+    const bundles = [fallen(['f1', 'f2'])];
+    const t = await setup(bundles);
+    await t.open();
+    const [first, second] = t.el.querySelectorAll('[data-testid="bundle-line"]');
+    bundles[0] = fallen(['f2', 'f1']);
+    await t.reload();
+    const after = t.el.querySelectorAll('[data-testid="bundle-line"]');
+    expect(after[0]).toBe(second);
+    expect(after[1]).toBe(first);
   });
 
   it('says 整單結算 for a line without an amount', async () => {

@@ -887,7 +887,11 @@ describe('bundle claims on an adjusted order', () => {
   it('groups the lines of a bundle, two fallen ones of a sub-item apart and marked', async () => {
     const order = inBox([{ id: 'c1' }, { id: 'f1', fallback: true }, { id: 'f2', fallback: true }]);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const t = await setup({ order, moreProducts: [boxWith(true)] });
+    const t = await setup({
+      order,
+      moreProducts: [boxWith(true)],
+      status: LifecycleStatus.OPEN,
+    });
     // NG0955 is Angular's warning for two rows under one key.
     expect(warn.mock.calls.flat().join(' ')).not.toContain('NG0955');
     warn.mockRestore();
