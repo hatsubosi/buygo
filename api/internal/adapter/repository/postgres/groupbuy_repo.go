@@ -449,6 +449,10 @@ func (l lifecycleTx) HasBundles() (bool, error) {
 	return hasBundles(l.tx, l.id)
 }
 
+func (l lifecycleTx) SettleBundles(at, now time.Time) ([]groupbuy.SettledBundle, error) {
+	return settle(l.tx, l.id, nil, at, now)
+}
+
 func (l lifecycleTx) CountOrders() (int, error) {
 	var n int64
 	err := l.tx.Raw(`SELECT count(*) FROM orders WHERE group_buy_id = ?`, l.id).Scan(&n).Error

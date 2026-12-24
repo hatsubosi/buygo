@@ -420,10 +420,7 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 			}
 			if gb.PricingMode != groupbuy.PricingModeWholeOrder {
 				// The locked row, not gb.Products, which may be stale.
-				price := spec.PriceFinal
-				if o.VIP && spec.VIPPriceFinal != nil {
-					price = *spec.VIPPriceFinal
-				}
+				price := groupbuy.PriceFor(o.VIP, spec.PriceFinal, spec.VIPPriceFinal)
 				item.UnitPrice = &price
 				item.UnitFee = spec.ProxyFeeFinal
 				if o.VIP && spec.VIPProxyFeeFinal != nil {

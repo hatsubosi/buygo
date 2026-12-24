@@ -1,6 +1,7 @@
 package groupbuy
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -156,10 +157,7 @@ func (g *GroupBuy) unclaimedLines(o *Order, p *Product, held map[string]int) []*
 		}
 		it := &OrderItem{ProductID: p.ID, SpecID: s.ID, Quantity: n, Status: OrderItemStatusUnordered}
 		if g.PricingMode != PricingModeWholeOrder {
-			price := s.PriceFinal
-			if o.VIP && s.VIPPriceFinal != nil {
-				price = *s.VIPPriceFinal
-			}
+			price := PriceFor(o.VIP, s.PriceFinal, s.VIPPriceFinal)
 			it.UnitPrice = &price
 		}
 		out = append(out, it)
@@ -227,4 +225,69 @@ func (g *GroupBuy) FallTotal(o *Order) (int64, error) {
 	}
 	without, err := g.GoodsOf(o, o.Items)
 	return with - without, err
+}
+
+// PriceFor is the unit price of a new line: the spec's, or its VIP price for
+// a VIP where there is one (VP-03).
+func PriceFor(vip bool, price int64, vipPrice *int64) int64 {
+	if vip && vipPrice != nil {
+		return *vipPrice
+	}
+	return price
+}
+
+// SettledBundle is a bundle that was just settled: its owner's order and how
+// many pieces fell to it (BD-25).
+type SettledBundle struct {
+	BundleID, OrderID string
+	Pieces            int
+}
+
+// SettleAt says whether g's unsettled bundles are to be settled at now, which
+// is once it is no longer effectively open (BD-25), and the time the fallen
+// lines then carry: the deadline that closed it, else now.
+func (g *GroupBuy) SettleAt(now time.Time) (at time.Time, due bool) {
+	switch g.EffectiveStatus(now) {
+	case GroupBuyStatusActive, GroupBuyStatusDraft:
+		return time.Time{}, false
+	}
+	if g.Status == GroupBuyStatusActive {
+		return *g.Deadline, true
+	}
+	return now, true
+}
+
+// ClosingAt is the time the fallen lines carry when a manager closes or
+// archives g at now (BD-29): the deadline if it has passed, else now.
+func (g *GroupBuy) ClosingAt(now time.Time) time.Time {
+	if g.Deadline != nil && !g.Deadline.After(now) {
+		return *g.Deadline
+	}
+	return now
+}
+
+// UnsettledBundles counts the live bundles of g that are not settled.
+func (g *GroupBuy) UnsettledBundles() int {
+	n := 0
+	for _, p := range g.Products {
+		for _, b := range p.Bundles {
+			if b.SettledAt == nil && b.FailedAt == nil {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// FallenLines are the lines that settling p's bundle b adds to o, its owner's
+// order: each spec nobody claimed, at the price of now (BD-25, BD-29). More
+// claimed than a bundle holds cannot happen, and is an error rather than
+// nothing to fall.
+func (g *GroupBuy) FallenLines(o *Order, p *Product, b *Bundle) ([]*OrderItem, error) {
+	for _, s := range p.Specs {
+		if s.BundleQuantity != nil && b.Claimed[s.ID] > *s.BundleQuantity {
+			return nil, fmt.Errorf("bundle %s holds %d of spec %s, more than its %d", b.ID, b.Claimed[s.ID], s.ID, *s.BundleQuantity)
+		}
+	}
+	return g.unclaimedLines(o, p, b.Claimed), nil
 }

@@ -2,8 +2,12 @@ package postgres
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"slices"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
@@ -290,4 +294,190 @@ func bundlePeople(db *gorm.DB, groupBuyID string, bundles []*groupbuy.Bundle) ([
 		names[u.ID] = u.DisplayName
 	}
 	return orders, names, nil
+}
+
+// DueSettlements: see groupbuy.Repository. There is no time window: a host
+// that was off catches up.
+func (r *GroupBuyRepository) DueSettlements(ctx context.Context, now time.Time) ([]string, error) {
+	var ids []string
+	err := r.db.WithContext(ctx).Raw(`SELECT DISTINCT p.group_buy_id
+		FROM bundles b JOIN products p ON p.id = b.product_id JOIN group_buys g ON g.id = p.group_buy_id
+		WHERE b.settled_at IS NULL AND b.failed_at IS NULL
+		AND (g.status IN ('closed', 'archived') OR (g.status = 'open' AND g.deadline <= ?))
+		ORDER BY 1`, now).Scan(&ids).Error
+	return ids, err
+}
+
+// SettleDue: see groupbuy.Repository. FOR SHARE is enough: only a change of
+// status or deadline, which takes the row FOR UPDATE, alters whether to
+// settle, and two settlements queue on the spec rows. It is never upgraded.
+func (r *GroupBuyRepository) SettleDue(ctx context.Context, groupBuyID string, now time.Time) ([]groupbuy.SettledBundle, error) {
+	var out []groupbuy.SettledBundle
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, groupBuyID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return nil // deleted meanwhile
+		}
+		gb, err := getGroupBuy(tx, groupBuyID)
+		if err != nil {
+			return err
+		}
+		at, due := gb.SettleAt(now)
+		if !due {
+			return nil // reopened meanwhile
+		}
+		out, err = settle(tx, groupBuyID, nil, at, now)
+		return err
+	})
+	if err != nil {
+		return nil, txError(err)
+	}
+	return out, nil
+}
+
+// lockWholeProducts locks every spec of the products, by ID (algorithms.md,
+// layer 3), which holds every bundle of theirs still.
+func lockWholeProducts(tx *gorm.DB, groupBuyID string, productIDs []string) error {
+	ids, err := bundleSpecIDs(tx, groupBuyID, productIDs)
+	if err != nil {
+		return err
+	}
+	var rows []string
+	if err := tx.Raw(`SELECT id FROM product_specs WHERE id IN ? ORDER BY id FOR UPDATE`, ids).Scan(&rows).Error; err != nil {
+		return err
+	}
+	locked := make(map[string]*groupbuy.LockedSpec, len(rows))
+	for _, id := range rows {
+		locked[id] = &groupbuy.LockedSpec{}
+	}
+	return checkWholeProducts(tx, groupBuyID, productIDs, locked)
+}
+
+// lockOrdersOf locks the orders of these members in the group buy, in one
+// statement by ID (layer 4), and returns their IDs by member.
+func lockOrdersOf(tx *gorm.DB, groupBuyID string, userIDs []string) (map[string]string, error) {
+	var rows []struct{ ID, UserID string }
+	if err := tx.Raw(`SELECT id, user_id FROM orders WHERE group_buy_id = ? AND user_id IN ? ORDER BY id FOR UPDATE`,
+		groupBuyID, userIDs).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.UserID] = r.ID
+	}
+	return out, nil
+}
+
+// settle settles the live, unsettled bundles of the group buy, those of only
+// when it names some (A-23): every piece nobody claimed becomes a line of the
+// owner's order. The caller holds the group buy row and has decided that they
+// are to be settled. Running it again, or twice at once, changes nothing:
+// what is left to do is read again under the spec locks. No limit of the
+// owner's is checked (BD-30).
+func settle(tx *gorm.DB, groupBuyID string, only []string, at, now time.Time) ([]groupbuy.SettledBundle, error) {
+	query := `SELECT DISTINCT b.product_id FROM bundles b JOIN products p ON p.id = b.product_id
+		WHERE p.group_buy_id = @gb AND b.settled_at IS NULL AND b.failed_at IS NULL`
+	args := map[string]any{"gb": groupBuyID}
+	if len(only) > 0 {
+		query += ` AND b.id IN @only`
+		args["only"] = only
+	}
+	var productIDs []string
+	if err := tx.Raw(query, args).Scan(&productIDs).Error; err != nil || len(productIDs) == 0 {
+		return nil, err
+	}
+	if err := lockWholeProducts(tx, groupBuyID, productIDs); err != nil {
+		return nil, err
+	}
+	// Read under the locks: what is claimed, the prices, and which bundles
+	// another settlement has done while this waited.
+	gb, err := getGroupBuy(tx, groupBuyID)
+	if err != nil {
+		return nil, err
+	}
+	type unsettled struct {
+		p *groupbuy.Product
+		b *groupbuy.Bundle
+	}
+	var due []unsettled
+	var owners, bundleIDs []string
+	for _, p := range gb.Products {
+		if !slices.Contains(productIDs, p.ID) {
+			continue
+		}
+		for _, b := range p.Bundles {
+			if b.SettledAt == nil && b.FailedAt == nil && (len(only) == 0 || slices.Contains(only, b.ID)) {
+				due = append(due, unsettled{p, b})
+				owners = append(owners, b.OwnerID)
+				bundleIDs = append(bundleIDs, b.ID)
+			}
+		}
+	}
+	if len(due) == 0 {
+		return nil, nil
+	}
+
+	orderIDs, err := lockOrdersOf(tx, groupBuyID, owners)
+	if err != nil {
+		return nil, err
+	}
+	var models []*model.Order
+	if err := withOrderDetails(tx).Where("id IN ?", slices.Collect(maps.Values(orderIDs))).Find(&models).Error; err != nil {
+		return nil, err
+	}
+	orders, err := withPayments(tx, models)
+	if err != nil {
+		return nil, err
+	}
+	byOwner := make(map[string]*groupbuy.Order, len(orders))
+	for _, o := range orders {
+		byOwner[o.UserID] = o
+	}
+
+	out := make([]groupbuy.SettledBundle, 0, len(due))
+	var grew []string
+	for _, d := range due {
+		o := byOwner[d.b.OwnerID]
+		if o == nil {
+			// An owner always has an order: nothing is skipped quietly.
+			return nil, fmt.Errorf("bundle %s: its owner has no order in group buy %s", d.b.ID, groupBuyID)
+		}
+		lines, err := gb.FallenLines(o, d.p, d.b)
+		if err != nil {
+			return nil, err
+		}
+		orderedAt := at
+		if d.b.CreatedAt.After(orderedAt) {
+			orderedAt = d.b.CreatedAt
+		}
+		settled := groupbuy.SettledBundle{BundleID: d.b.ID, OrderID: o.ID}
+		for _, it := range lines {
+			it.ID, it.OrderID, it.BundleID = uuid.NewString(), o.ID, d.b.ID
+			it.BundleFallback, it.OrderedAt = true, orderedAt
+			if err := tx.Create(model.FromDomainOrderItem(it)).Error; err != nil {
+				return nil, err
+			}
+			settled.Pieces += it.Quantity
+		}
+		if settled.Pieces > 0 {
+			grew = append(grew, o.ID)
+		}
+		out = append(out, settled)
+	}
+	res := tx.Exec(`UPDATE bundles SET settled_at = ? WHERE id IN ? AND settled_at IS NULL AND failed_at IS NULL`, now, bundleIDs)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected != int64(len(bundleIDs)) {
+		return nil, conflict()
+	}
+	if len(grew) > 0 {
+		if err := tx.Exec(`UPDATE orders SET updated_at = ? WHERE id IN ?`, now, grew).Error; err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

@@ -320,6 +320,12 @@
 | BD-20 | 自己開的那一套，主人至少要在裡面留 1 個（`BUNDLE_OWNER`），代為調整也一樣；被指定或換來的主人可以是 0 個 | `TestRule_BD20_SelfOpenedKeepsOne` |
 | BD-21 | 主人可以取消自己的一套（`CancelMyBundle`）：團購實際開放中（`NOT_OPEN`）、沒結算（`BUNDLE_SETTLED`）、沒有別人的非失敗認領（`BUNDLE_OWNER`）。那一套與他在裡面的認領一起刪除。訂單因此沒有任何明細、他也不是別套的主人時，視同取消訂單，套用 OR-12，不符就整個拒絕。不是主人的回 `PermissionDenied` | `TestRule_BD21_OwnerCancelsWhileAlone`、`TestRule_BD21_CancelAgainstClaim` |
 | BD-22 | 主人不能取消整張訂單（`BUNDLE_OWNER`），訂單清空了也留著 | `TestRule_BD22_OwnerCannotCancelOrder`、`TestRule_BD22_EmptyOwnerOrderIsKept` |
+| BD-25 | 團購不再是實際開放中之後（截止時間到了，或已截止、已封存），每一套活著而且沒結算的，把每個子項目沒人認領的數量記成主人訂單上的明細（未下單、歸來的），並記下 `settled_at`；全部被認領的也記。每分鐘找一次，不設時間窗，停機後會補上；寄信與 Discord 都沒開也照做。一個團購失敗不擋其他團購（A-23） | `TestRule_BD25_UnclaimedFallToOwnerAfterDeadline`、`TestRule_BD25_CatchesUpAfterDowntime`、`TestBundleSettleRefusesOverClaimed` |
+| BD-26 | 結算幾次、幾個程式同時做，結果都只有一次 | `TestRule_BD26_SettlesOnce`、`TestRule_BD26_TwoProcessesSettleOnce` |
+| BD-29 | 歸來的明細單價是結算當下的價格，主人是 VIP 就用 VIP 價；整單結算不存單價；沒有代購費。下單時間是截止時間（手動截止、封存時截止時間沒到就是那一刻），但不早於那一套開的時間 | `TestRule_BD29_FallenPriceAndTime` |
+| BD-30 | 結算不因為金額上限（OR-21）、每人限購、主人停權而失敗 | `TestRule_BD30_SettleNeverRefused`、`TestRule_BD50_SuspendedOwnerIsSettled` |
+| BD-31 | 截止到結算之間應付金額還是舊的，讀取不寫任何東西；主人的訂單與 `ListBundles` 給出會歸他幾個、多少錢。結算前後同一組欄位：自己認領的、歸他的、合計（合計等於前兩個相加） | `TestRule_BD31_GapShowsWhatWillFall`、`TestRule_BD31_AmountsAddUpInBothPricingModes` |
+| BD-42 | 重新計價一起換掉認領的與歸來的單價，沒結算的一套不用先結算 | `TestRule_BD42_RepriceCoversBundles` |
 | BD-37 | 依規格或依單筆明細的動作（`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems`、`FailOrderItem`）一律拒絕套組子項目（`FailedPrecondition`，「套組要整套處理」），整個請求什麼都不寫；照舊先檢查存在與權限。採購總表的列帶 `bundle`，讓畫面分得出來。以人為單位出貨（`MarkOrderDelivered`）不受影響 | `TestRule_BD37_PerSpecActionsRefuseBundles` |
 | BD-41 | 出貨照舊一次一張訂單，整筆明細一起走。任何抄寫明細的程式都保留是哪一套、是不是歸給主人的；依規格拆開明細的那一段走不到套組，照樣抄寫當作保險 | `TestRule_BD41_DeliverKeepsBundle`、`TestSplitCopiesBundleColumns`、`TestOrderItemCopiesBundleColumns` |
 | BD-40 | 代為調整訂單可以改套組的認領，但只在那一套沒結算（`BUNDLE_SETTLED`）、團購實際開放中（`NOT_OPEN`）；歸給主人的明細不算認領，不能這樣刪 | `TestRule_BD40_AdjustOnlyBeforeSettle` |

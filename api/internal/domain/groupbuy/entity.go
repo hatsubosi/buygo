@@ -536,6 +536,9 @@ type LifecycleTx interface {
 	// HasBundles reports whether a product of the group buy has an opened
 	// bundle (BD-06).
 	HasBundles() (bool, error)
+	// SettleBundles settles every unsettled bundle of the group buy, its
+	// fallen lines carrying at, stamped settled at now (BD-27).
+	SettleBundles(at, now time.Time) ([]SettledBundle, error)
 	// Announce records a channel message with the write (NT-26). With
 	// oncePerDeadline it does so only if the closing at the current deadline
 	// has not been said, and marks it said.
@@ -577,6 +580,12 @@ type Repository interface {
 	// ListAll lists every group buy whose title contains query (all when
 	// empty), newest first.
 	ListAll(ctx context.Context, query string, limit, offset int) ([]*GroupBuy, int, error)
+	// DueSettlements lists the group buys that are no longer effectively
+	// open at now and have a live bundle to settle (BD-25).
+	DueSettlements(ctx context.Context, now time.Time) ([]string, error)
+	// SettleDue settles the group buy's bundles, with its row FOR SHARE, if
+	// it is still no longer effectively open at now (A-23).
+	SettleDue(ctx context.Context, groupBuyID string, now time.Time) ([]SettledBundle, error)
 	// UpdateSettings locks the group buy row (FOR UPDATE), loads it, and
 	// calls change in the same transaction. If change returns a group buy,
 	// its settings, pickup options and product prices are written; if it

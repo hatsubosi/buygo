@@ -28,7 +28,7 @@
 
 不需要某一層就跳過，但不可以倒著拿。
 
-`bundles` 的列本身不是一層：只在握著團購列、而且**這項商品的每一個規格列**都 `FOR UPDATE` 時寫入（和別的規格一起依 ID 鎖；鎖住之後多出沒鎖到的規格就回 `CONFLICT`），指定主人時另外握著主人的訂單列。所以開一套與改這項商品、開滿套數的另一個人都排隊；認領只鎖自己要的規格，和同一個子項目的其他認領排隊。`bundles` 指向商品而不是團購，寫它的交易握著訂單鎖也不會回頭拿團購列。
+`bundles` 的列本身不是一層：只在握著團購列、而且**這項商品的每一個規格列**都 `FOR UPDATE` 時寫入（和別的規格一起依 ID 鎖；鎖住之後多出沒鎖到的規格就回 `CONFLICT`），指定主人時另外握著主人的訂單列。所以開一套與改這項商品、開滿套數的另一個人都排隊；認領只鎖自己要的規格，和同一個子項目的其他認領排隊。`bundles` 指向商品而不是團購，寫它的交易握著訂單鎖也不會回頭拿團購列。結算（A-23）是團購列、那幾項商品的全部規格（一次，依 ID）、主人的訂單（一次，依 ID）、明細。
 
 `tracking_numbers` 的列本身不上鎖，只在握著擁有者那一列的鎖時寫入：國內的號碼先拿訂單列 `FOR UPDATE`（第 4 層），海外的號碼先拿團購列 `FOR UPDATE`（第 1 層）；上限也在這把鎖底下數（A-19）。
 
@@ -43,6 +43,7 @@
 | `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
 | `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、BD-06 的「有沒有開過套組」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
 | `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal`、`AcceptProposal`、`RejectProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21、A-22） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出或審核同時發生 |
+| 結算的定時工作（A-23） | 交易一開始 `FOR SHARE` 鎖團購列，再用這次讀到的狀態與截止時間判斷要不要結算 | 和重新開放、改截止時間同時發生 |
 | `ConvertProposedProduct` | 交易一開始 `FOR UPDATE` 鎖團購列（A-22） | 轉換和同時的下單、新增商品、重新計價交錯 |
 | `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
 | `DeleteProduct`、`UpdateProduct` 刪規格 | 先依 ID 由小到大 `FOR UPDATE` 鎖住要刪的規格列，再查有沒有明細（PR-05） | 刪規格與同時的下單 |
@@ -55,7 +56,7 @@
 
 1. **任何會新增、修改、刪除 `order_items` 的交易，都要先用 `FOR UPDATE` 鎖住它會碰到的規格列**（依規格 ID 由小到大）。
    開一套（`SaveMyOrder` 的 `open_bundles`）與取消一套另外鎖那項商品的全部規格。
-   這包含：SaveMyOrder、AdjustOrder、AdvanceStatus、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
+   這包含：結算（A-23）、SaveMyOrder、AdjustOrder、AdvanceStatus、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
    改規格的數量上限（UpdateProduct）也要先鎖那一列。這樣同一個規格上的所有寫入都是排隊的，不會互相看到過期的資料，也不會死結。
    活動相同：任何會動 `registration_items` 的**名額數或列的增減**的交易先鎖它碰到的 `event_items` 列；改項目的上限也是。
    例外：`AcceptProposal` 的規格是同一筆交易剛建的，提交之前別人看不到，不用鎖，也不會有人等它。
@@ -1177,6 +1178,35 @@ OpenBundle(id, product_id, user_id, contact?)
 ```
 
 `ListBundles`：登入、讀得到團購（封存的只剩經營者與有訂單的人），依商品順序、第幾套排序後分頁；這一頁的訂單與名稱用固定次數的查詢讀。使用者 ID、訂單、明細、狀態、單價只填給經營者，主人的三個金額只填給主人與經營者，沒填的欄位不在回應裡。
+
+### 結算（BD-25、BD-26、BD-29、BD-30）
+
+`settle(團購, 只限哪幾套, at, now)`：呼叫的人已經握著團購列、決定要結算。
+
+```
+1. 找有「活著（沒失敗）、沒結算」的套（有指定就只看指定的）的商品；沒有就結束，什麼都不寫
+2. 鎖那些商品的全部規格，一次、依 ID FOR UPDATE；鎖到之後多出規格 → CONFLICT
+3. 重讀團購：仍活著、仍沒結算的套才留下（別的結算可能剛做完）
+4. 鎖主人們的訂單，一次、依 ID FOR UPDATE；少了任何一張 → 錯誤、整筆回滾
+5. 每套每個子項目：沒人認領 = 每套幾個 − 非失敗數量；小於 0 → 錯誤、整筆回滾
+   大於 0 的插入一筆：主人的訂單、unordered、歸來的、unit_price = 現在的價格（VIP 用 VIP 價；整單結算是空的）、
+   unit_fee = 0、ordered_at = max(at, 那一套開的時間)
+6. UPDATE bundles SET settled_at = now WHERE id IN (…) AND settled_at IS NULL AND failed_at IS NULL，列數要等於套數
+7. 多了明細的訂單 updated_at = now
+```
+
+第 2 到 6 步讓做幾次、幾個程式同時做都只有一次。不檢查金額上限、每人限購、主人停權（BD-30）。
+
+定時工作（每分鐘，每一份 API 都跑）：
+
+```
+找出有「活著、沒結算」的套，而且狀態是已截止、已封存，或開放中但 deadline <= now 的團購（沒有時間窗）
+每個團購各一筆交易：FOR SHARE 鎖團購 → 用這次讀到的狀態與截止時間再判斷一次（剛重新開放就離開）
+  → settle(全部, at = 狀態是開放中 ? 截止時間 : now)
+一個失敗：記 log、做下一個，下一分鐘再試
+```
+
+`FOR SHARE` 就夠：只有改狀態與改截止時間會改變「該不該結算」，兩者都拿 `FOR UPDATE`；兩個結算在規格列排隊。同一筆交易裡不可以把它升成 `FOR UPDATE`。
 
 ## A-17 錯誤的回報方式
 

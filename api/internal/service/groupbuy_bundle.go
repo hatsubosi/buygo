@@ -3,6 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -201,4 +202,28 @@ func (s *GroupBuyService) fillOwnedBundles(v *OrderView, now time.Time) error {
 	fall, err := gb.FallTotal(o)
 	v.BundlesFallTotal = fall
 	return err
+}
+
+// SettleDue settles the bundles of every group buy that is no longer
+// effectively open (BD-25, A-23), and returns how many it settled. One group
+// buy that fails does not stop the others. It is safe to run in several
+// processes at once (BD-26).
+func (s *GroupBuyService) SettleDue(ctx context.Context) (int, error) {
+	ids, err := s.repo.DueSettlements(ctx, s.now())
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	var failed []error
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			break
+		}
+		settled, err := s.repo.SettleDue(ctx, id, s.now())
+		if err != nil {
+			failed = append(failed, fmt.Errorf("group buy %s: %w", id, err))
+		}
+		n += len(settled)
+	}
+	return n, errors.Join(failed...)
 }
