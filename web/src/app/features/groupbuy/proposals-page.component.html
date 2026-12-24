@@ -1,0 +1,86 @@
+<app-order-step
+  title="我提出的商品"
+  [backLabel]="shop.groupBuy()?.settings?.title || '團購'"
+  [backLink]="'/g/' + id()"
+  [footer]="false"
+>
+  @if (notFound() || shop.notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (failed(); as f) {
+    <ui-load-error [reason]="f.reason" (retry)="load()" />
+  } @else if (shop.loadFailed(); as f) {
+    <ui-load-error [reason]="f.reason" (retry)="load()" />
+  } @else if (!ready()) {
+    <ui-skeleton shape="sheet" [rows]="3" />
+  } @else if (rows().length === 0) {
+    <ui-empty message="你還沒提出商品">
+      @if (mayPropose()) {
+        <a uiButton="primary" [routerLink]="['/g', id(), 'proposals', 'new']">提出商品</a>
+      }
+    </ui-empty>
+  } @else {
+    @if (mayPropose()) {
+      <a uiButton="primary" class="propose" [routerLink]="['/g', id(), 'proposals', 'new']">
+        提出商品
+      </a>
+    }
+    @for (row of rows(); track row.id) {
+      <ui-sheet [heading]="row.name" padded [attr.data-proposal]="row.id">
+        <div class="proposal">
+          <ui-tag [tone]="row.tag.tone">{{ row.tag.label }}</ui-tag>
+          @if (row.specName) {
+            <span>{{ row.specName }}</span>
+          }
+          <strong>{{ row.price }}</strong>
+          @if (row.link; as l) {
+            <a class="source ui-hit" [href]="l.href" target="_blank" rel="noopener noreferrer">
+              來源連結 · {{ l.domain }}
+              <ui-icon name="external" />
+            </a>
+          }
+          @if (row.note) {
+            <p class="text muted">備註：{{ row.note }}</p>
+          }
+          @if (row.rejectReason) {
+            <p class="text">原因：{{ row.rejectReason }}</p>
+          }
+          @if (row.converted) {
+            <p class="text muted">主辦人已把它轉成上架商品</p>
+          }
+          @if (row.closedNote) {
+            <p class="text muted">團購已截止，不能再修改，但主辦人仍可能接受。不想要了可以撤回。</p>
+          }
+          @if (row.canWithdraw) {
+            <div class="actions">
+              @if (row.canEdit) {
+                <a
+                  uiButton="secondary"
+                  size="small"
+                  [routerLink]="['/g', id(), 'proposals', row.id, 'edit']"
+                  [attr.aria-label]="'修改 ' + row.name"
+                  >修改</a
+                >
+              }
+              <button
+                uiButton="secondary"
+                size="small"
+                type="button"
+                [attr.aria-label]="'撤回 ' + row.name"
+                (click)="withdraw(row.id)"
+              >
+                撤回
+              </button>
+            </div>
+          }
+        </div>
+      </ui-sheet>
+    }
+    <ui-more
+      [count]="count()"
+      [more]="hasMore()"
+      [loading]="loadingMore()"
+      [error]="moreError()"
+      (loadMore)="loadMore()"
+    />
+  }
+</app-order-step>

@@ -26,6 +26,7 @@ export const STATUS_TONES = {
   payment: { 尚未付款: 'neutral', 部分付款: 'warn', 已付清: 'done', 溢付: 'warn' },
   attendance: { 到齊: 'done', 還沒到齊: 'neutral' },
   groupBuy: { 草稿: 'neutral', 已封存: 'neutral', 開放中: 'selected', 已截止: 'closed' },
+  proposal: { 待審核: 'selected', 已接受: 'done', 已拒絕: 'danger', 已取消: 'neutral' },
   announcement: { 顯示中: 'selected', 還沒開始: 'neutral', 已結束: 'closed' },
   cost: { 預估中: 'warn', 已確定分攤: 'done', '主辦人吸收（不分攤）': 'neutral' },
 } as const satisfies Record<string, Record<string, UiTagTone>>;

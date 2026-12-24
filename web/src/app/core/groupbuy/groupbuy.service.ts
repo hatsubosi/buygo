@@ -20,6 +20,8 @@ import {
   type PickupSchema,
   type Product,
   type ProductInput,
+  type Proposal,
+  type ProposalInputSchema,
   type RateRoundingTemplate,
   type RoundingMethod,
   type SpecTemplate,
@@ -32,6 +34,20 @@ export const MANAGER_PAGE_SIZE = 200;
 
 /** Rows asked for per GetMyOrders request (the server's cap). */
 export const MY_ORDERS_PAGE_SIZE = 200;
+
+/** Rows asked for per ListMyProposals request (the server's default). */
+export const MY_PROPOSALS_PAGE_SIZE = 50;
+
+/** What a proposal says (ProposalInput). */
+export type ProposalFields = MessageInitShape<typeof ProposalInputSchema>;
+
+/** A page of the caller's proposals, and what proposing again need not ask (PX-04). */
+export interface MyProposals {
+  proposals: Proposal[];
+  total: number;
+  hasContact: boolean;
+  noticeAgreed: boolean;
+}
 
 /** Contact and pickup as a SaveMyOrder or UpdateMyPickup request takes them. */
 export type ContactInit = MessageInitShape<typeof ContactSchema>;
@@ -295,6 +311,40 @@ export class GroupBuyService {
       const res = await this.client.listSpecTemplates({ page });
       return { rows: res.templates, total: res.pageInfo?.total };
     });
+  }
+
+  // --- What the member proposed (proxy mode). ---
+
+  async listMyProposals(
+    groupBuyId: string,
+    offset = 0,
+    limit = MY_PROPOSALS_PAGE_SIZE,
+  ): Promise<MyProposals> {
+    const res = await this.client.listMyProposals({ groupBuyId, page: { limit, offset } });
+    return {
+      proposals: res.proposals,
+      total: res.pageInfo?.total ?? res.proposals.length,
+      hasContact: res.hasContact,
+      noticeAgreed: res.noticeAgreed,
+    };
+  }
+
+  /** `contact` left out: the one the group buy already has (PX-04). */
+  async proposeProduct(
+    groupBuyId: string,
+    proposal: ProposalFields,
+    contact: ContactInit | undefined,
+    noticeAgreed: boolean,
+  ): Promise<void> {
+    await this.client.proposeProduct({ groupBuyId, proposal, contact, noticeAgreed });
+  }
+
+  async updateMyProposal(proposalId: string, proposal: ProposalFields): Promise<void> {
+    await this.client.updateMyProposal({ proposalId, proposal });
+  }
+
+  async withdrawMyProposal(proposalId: string): Promise<void> {
+    await this.client.withdrawMyProposal({ proposalId });
   }
 
   // --- The member's own order. Amounts, payment status, the

@@ -1,0 +1,143 @@
+<app-order-step
+  [title]="heading()"
+  [big]="false"
+  backLabel="我提出的商品"
+  [backLink]="'/g/' + id() + '/proposals'"
+  [footer]="ready() && !blocked()"
+>
+  @if (shop.groupBuy()?.settings?.title; as name) {
+    <span stepTags class="of">{{ name }}</span>
+  }
+
+  @if (notFound() || shop.notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (failed(); as f) {
+    <ui-load-error [reason]="f.reason" (retry)="load()" />
+  } @else if (shop.loadFailed(); as f) {
+    <ui-load-error [reason]="f.reason" (retry)="load()" />
+  } @else if (!ready()) {
+    <ui-skeleton shape="form" [rows]="4" />
+  } @else if (blocked()) {
+    <ui-empty [message]="blocked()">
+      <a uiButton="primary" [routerLink]="['/g', id(), 'proposals']">回到我提出的商品</a>
+    </ui-empty>
+  } @else {
+    <form class="form" [formGroup]="form" (ngSubmit)="send()" novalidate>
+      <ui-sheet padded>
+        <div class="fields">
+          <ui-field label="來源連結" [error]="error('url')">
+            <input
+              uiInput
+              type="url"
+              formControlName="url"
+              data-field="url"
+              autocomplete="off"
+              (blur)="leave('url')"
+            />
+          </ui-field>
+          <ui-field label="名稱" [error]="error('name')">
+            <input
+              uiInput
+              type="text"
+              formControlName="name"
+              data-field="name"
+              autocomplete="off"
+              (blur)="leave('name')"
+            />
+          </ui-field>
+          <ui-field label="規格" optional [error]="error('specName')">
+            <input
+              uiInput
+              type="text"
+              formControlName="specName"
+              data-field="specName"
+              autocomplete="off"
+              (blur)="leave('specName')"
+            />
+          </ui-field>
+          <ui-field [label]="'原始價格（' + currency() + '）'" [error]="error('price')">
+            <input
+              uiInput
+              type="text"
+              inputmode="decimal"
+              formControlName="price"
+              data-field="price"
+              autocomplete="off"
+              (blur)="leave('price')"
+            />
+          </ui-field>
+          <ui-field label="數量" [error]="error('quantity')">
+            <input
+              uiInput
+              type="text"
+              inputmode="numeric"
+              formControlName="quantity"
+              data-field="quantity"
+              autocomplete="off"
+              (blur)="leave('quantity')"
+            />
+          </ui-field>
+          <ui-field label="備註" optional [error]="error('note')">
+            <textarea
+              uiInput
+              rows="2"
+              formControlName="note"
+              data-field="note"
+              (blur)="leave('note')"
+            ></textarea>
+          </ui-field>
+          @if (fee()) {
+            <p class="hint">{{ fee() }}</p>
+          }
+        </div>
+      </ui-sheet>
+
+      @if (askContact()) {
+        <ui-sheet heading="主辦人怎麼聯絡你" padded>
+          <ui-contact-fields
+            [group]="form"
+            [platforms]="platforms"
+            [errorOf]="errorOf"
+            [withNote]="false"
+            hint="這些資料只有你、主辦人與管理員看得到。"
+            (left)="leave($event)"
+          />
+        </ui-sheet>
+      }
+
+      @if (askNotice()) {
+        <ui-sheet heading="注意事項" padded>
+          <p class="notice">{{ shop.groupBuy()?.settings?.noticeText }}</p>
+        </ui-sheet>
+        <ui-choice [boxed]="true">
+          <input
+            type="checkbox"
+            data-field="notice"
+            [checked]="agreed()"
+            (change)="toggle($event)"
+          />
+          <strong>我已閱讀並同意以上注意事項</strong>
+        </ui-choice>
+        @if (error('notice'); as e) {
+          <span class="error" role="alert">{{ e }}</span>
+        }
+      }
+    </form>
+  }
+
+  <div stepFooter class="foot">
+    @if (failure()) {
+      <ui-alert class="failure">{{ failure() }}</ui-alert>
+    }
+    <button
+      uiButton="primary"
+      size="page"
+      type="button"
+      class="go"
+      [submitting]="sending()"
+      (click)="send()"
+    >
+      送出
+    </button>
+  </div>
+</app-order-step>

@@ -78,6 +78,37 @@ export const routes: Routes = [
         canActivate: [authGuard],
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
+      // What the member proposed to be bought (proxy mode).
+      {
+        path: 'g/:id/proposals',
+        title: '我提出的商品',
+        loadComponent: () =>
+          import('./features/groupbuy/proposals-page.component').then(
+            (m) => m.ProposalsPageComponent,
+          ),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'g/:id/proposals/new',
+        title: '提出商品',
+        loadComponent: () =>
+          import('./features/groupbuy/proposal-form-page.component').then(
+            (m) => m.ProposalFormPageComponent,
+          ),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'g/:id/proposals/:proposalId/edit',
+        title: '修改提出的商品',
+        loadComponent: () =>
+          import('./features/groupbuy/proposal-form-page.component').then(
+            (m) => m.ProposalFormPageComponent,
+          ),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
       // The event page and registration, and reporting a payment on it.
       {
         path: 'e/:id',

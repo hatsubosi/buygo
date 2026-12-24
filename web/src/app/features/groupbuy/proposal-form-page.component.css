@@ -1,0 +1,41 @@
+.of {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.form,
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fields {
+  gap: 16px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.notice {
+  margin: 0;
+  line-height: 1.7;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.foot {
+  display: contents;
+}
+
+.go {
+  width: 100%;
+}

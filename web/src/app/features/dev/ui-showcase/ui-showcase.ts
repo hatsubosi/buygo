@@ -49,6 +49,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
   payment: '付款狀態',
   attendance: '出席',
   groupBuy: '團購狀態',
+  proposal: '提出的商品',
   announcement: '公告',
   cost: '費用',
 };
