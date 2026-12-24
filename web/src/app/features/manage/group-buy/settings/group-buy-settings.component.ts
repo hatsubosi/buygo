@@ -12,13 +12,16 @@ import { FormControl, ReactiveFormsModule, type AbstractControl } from '@angular
 import { ActivatedRoute, Router } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { startWith } from 'rxjs';
+import { firstValueFrom, startWith } from 'rxjs';
 import { ItemVisibility, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   type GroupBuy,
+  type GroupBuySettings,
   PaymentTiming,
   PickupInfoMode,
   PickupTiming,
+  PricingMode,
+  ProxyFeeKind,
   type RateRoundingTemplate,
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
@@ -74,9 +77,11 @@ import { VipsSectionComponent } from './vips-section';
 import {
   CURRENCIES,
   describeRounding,
+  FEE_KINDS,
   fieldError,
   LIMITS,
   PICKUP_TYPES,
+  proxyFeeChanged,
   ROUNDING_DIGITS,
   ROUNDING_METHODS,
   resetSettingsForm,
@@ -100,6 +105,7 @@ type Part =
   | 'visibility'
   | 'contacts'
   | 'price'
+  | 'proxy'
   | 'payment'
   | 'pickup'
   | 'managers'
@@ -113,6 +119,7 @@ const PART_NAMES: Record<Part | 'status', string> = {
   visibility: '誰看得到',
   contacts: '主辦人聯絡方式',
   price: '價格換算',
+  proxy: '代購',
   payment: '收款',
   pickup: '取貨方式與國內運費',
   managers: '創建者與管理員',
@@ -189,6 +196,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly PickupTiming = PickupTiming;
   protected readonly PaymentTiming = PaymentTiming;
   protected readonly PickupInfoMode = PickupInfoMode;
+  protected readonly feeKinds = FEE_KINDS;
+  protected readonly ProxyFeeKind = ProxyFeeKind;
   protected readonly fieldError = (control: AbstractControl, label: string) =>
     control.touched ? fieldError(control, label) : '';
 
@@ -242,6 +251,21 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     if (twd === null) return null;
     return `${formatPrice(v.sourceCurrency, amount)} → ${formatTwd(twd)}`;
   });
+  /** The limit and the fee: asked about while proposals are open or a fee is set. */
+  protected readonly showProxyDetails = computed(() => {
+    this.formValue();
+    const v = this.form.getRawValue();
+    const stored = this.groupBuy()?.settings?.proxy?.feeKind ?? ProxyFeeKind.NONE;
+    return (
+      v.proxyProposalsOpen ||
+      v.proxyFeeKind !== ProxyFeeKind.NONE ||
+      stored > ProxyFeeKind.NONE ||
+      this.c.proxyPendingLimit.invalid
+    );
+  });
+  protected readonly wholeOrder = computed(
+    () => this.groupBuy()?.settings?.pricingMode === PricingMode.WHOLE_ORDER,
+  );
   protected readonly isCreator = computed(() => this.groupBuy()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.groupBuy()?.effectiveStatus));
   /** The Discord block: the server says the feature is on only to who runs it (NT-25). */
@@ -300,6 +324,16 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       price: rate
         ? `${currency?.label ?? v.sourceCurrency}，報價匯率 ${rate}，${describeRounding(v.roundingMethod, v.roundingDigit)}`
         : '還沒填報價匯率',
+      proxy: [
+        v.proxyProposalsOpen
+          ? `成員可以提出商品，每人待審核上限 ${v.proxyPendingLimit}`
+          : '成員不能提出商品',
+        v.proxyFeeKind === ProxyFeeKind.FIXED
+          ? `代購費每件 NT$${v.proxyFeeAmount}`
+          : v.proxyFeeKind === ProxyFeeKind.PERCENT
+            ? `代購費 ${v.proxyFeePercent}%`
+            : '不收代購費',
+      ].join('。'),
       payment: `${v.paymentTiming === PaymentTiming.AT_DELIVERY ? '出貨時收' : '訂時先收'}。${
         methods.length ? methods.join('、') : '還沒選付款方式'
       }`,
@@ -338,7 +372,10 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
         line('contacts'),
       ],
     });
-    groups.push({ name: '錢與取貨', items: [line('price'), line('payment'), line('pickup')] });
+    groups.push({
+      name: '錢與取貨',
+      items: [line('price'), line('proxy'), line('payment'), line('pickup')],
+    });
     if (this.showDiscord()) groups.push({ name: '通知', items: [line('discord')] });
     if (!this.isNew) groups.push({ name: '誰能管', items: [line('managers')] });
     else if (this.favoritesFailed() || this.favorites().length > 0) {
@@ -366,6 +403,14 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
         return [c.organizerContacts, c.organizerVisibility];
       case 'price':
         return [c.sourceCurrency, c.exchangeRate, c.roundingMethod, c.roundingDigit];
+      case 'proxy':
+        return [
+          c.proxyProposalsOpen,
+          c.proxyPendingLimit,
+          c.proxyFeeKind,
+          c.proxyFeeAmount,
+          c.proxyFeePercent,
+        ];
       case 'payment':
         return [c.paymentTiming, c.cash, c.transfer, c.transferInstructions];
       case 'pickup':
@@ -540,6 +585,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
         });
         return;
       }
+      if (!(await this.confirmFeeChange(settings))) return;
       const updated = await this.groupBuys.updateGroupBuy(this.id ?? '', settings);
       this.show(updated);
       resetSettingsForm(this.form, updated.settings);
@@ -552,6 +598,27 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /**
+   * Under whole-order pricing a fee is worked out when an order is read, so a
+   * change moves what accepted products cost (PX-27): asked once before it is
+   * saved. True: go on.
+   */
+  private async confirmFeeChange(settings: GroupBuySettings): Promise<boolean> {
+    const stored = this.groupBuy()?.settings;
+    if (stored?.pricingMode !== PricingMode.WHOLE_ORDER) return true;
+    if (!proxyFeeChanged(stored, settings)) return true;
+    // Read now: one may have been accepted since the page was opened.
+    const { proposedProducts } = await this.groupBuys.getGroupBuy(this.id ?? '');
+    if (!proposedProducts?.length) return true;
+    const data: UiConfirmData = {
+      title: '儲存代購費的改動？',
+      body: '已接受的商品，代購費會跟著改，已付清的人可能要補款。不會自動通知他們。',
+      action: '儲存',
+      run: () => Promise.resolve(),
+    };
+    return !!(await firstValueFrom(this.dialog.open(UiConfirmDialog, { data }).closed));
   }
 
   /** True when every ticked favourite became a manager (or none was ticked). */

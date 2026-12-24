@@ -22,6 +22,8 @@ import {
   GroupBuySettingsSchema,
   PickupInfoMode,
   PickupType,
+  PricingMode,
+  ProxyFeeKind,
   RoundingMethod,
   type GroupBuy,
   type GroupBuySettings,
@@ -693,6 +695,7 @@ describe('the frame of the group buy settings page', () => {
       '誰看得到',
       '主辦人聯絡方式',
       '價格換算',
+      '代購',
       '收款',
       '取貨方式與國內運費',
       '創建者與管理員',
@@ -1040,5 +1043,135 @@ describe('the Discord channel on the group buy settings page (NT-25)', () => {
       }),
     });
     expect(block(t.el)?.textContent).toContain('頻道裡的人仍會看到名稱和連結');
+  });
+});
+
+describe('the 代購 settings', () => {
+  const stored = (o: {
+    kind?: ProxyFeeKind;
+    percent?: string;
+    amount?: bigint;
+    open?: boolean;
+    mode?: PricingMode;
+  }) =>
+    groupBuy({
+      settings: create(GroupBuySettingsSchema, {
+        title: '冬季代購',
+        sourceCurrency: 'JPY',
+        exchangeRate: '0.215',
+        rounding: { method: RoundingMethod.CEIL, digit: 0 },
+        payment: { cashEnabled: true },
+        pickupOptions: [{ type: PickupType.SELF, fee: 0n }],
+        pricingMode: o.mode ?? PricingMode.PER_ITEM,
+        proxy: {
+          proposalsOpen: o.open ?? true,
+          pendingLimit: 5,
+          feeKind: o.kind ?? ProxyFeeKind.PERCENT,
+          feePercent:
+            (o.kind ?? ProxyFeeKind.PERCENT) === ProxyFeeKind.PERCENT ? (o.percent ?? '3') : '',
+          feeAmount: o.amount ?? 0n,
+        },
+      }),
+    });
+  type Page = Awaited<ReturnType<typeof setup>>;
+  const control = (t: Page, name: string) =>
+    t.el.querySelector<HTMLInputElement>(`[formcontrolname=${name}]`);
+  const save = async (t: Page) => {
+    t.click('儲存');
+    await t.settle();
+  };
+  const set = async (t: Page, name: string, value: string) => {
+    t.type(must(control(t, name)), value);
+    await t.settle();
+  };
+  const rename = async (t: Page) => {
+    t.type(t.input('標題'), '改個名字');
+    await t.settle();
+    await save(t);
+  };
+  const sent = (t: Awaited<ReturnType<typeof setup>>) =>
+    must(t.groupBuys.updateGroupBuy.mock.lastCall?.[1] as GroupBuySettings | undefined).proxy;
+
+  it('sends the stored fee back when something unrelated is saved', async () => {
+    const t = await setup({ gb: stored({}) });
+    await rename(t);
+    expect(sent(t)).toMatchObject({
+      proposalsOpen: true,
+      pendingLimit: 5,
+      feeKind: ProxyFeeKind.PERCENT,
+      feePercent: '3',
+      feeAmount: 0n,
+    });
+  });
+
+  it('sends a fixed fee with its amount, and none as none', async () => {
+    const t = await setup({ gb: stored({ kind: ProxyFeeKind.FIXED, amount: 100n }) });
+    await rename(t);
+    expect(sent(t)).toMatchObject({ feeKind: ProxyFeeKind.FIXED, feeAmount: 100n, feePercent: '' });
+    TestBed.resetTestingModule();
+    const plain = await setup();
+    await rename(plain);
+    expect(sent(plain)).toMatchObject({ feeKind: ProxyFeeKind.NONE, proposalsOpen: false });
+  });
+
+  it('shows the limit and the fee only while open or a fee is set, with the pricing explanation', async () => {
+    const off = await setup();
+    expect(control(off, 'proxyPendingLimit')).toBeNull();
+    must(control(off, 'proxyProposalsOpen')).click();
+    await off.settle();
+    expect(control(off, 'proxyPendingLimit')).not.toBeNull();
+    expect(off.el.textContent).toContain('改代購費不影響已接受的商品');
+    TestBed.resetTestingModule();
+    const whole = await setup({ gb: stored({ open: false, mode: PricingMode.WHOLE_ORDER }) });
+    expect(control(whole, 'proxyPendingLimit')).not.toBeNull();
+    expect(whole.el.textContent).toContain('改了會馬上影響所有提出的商品，包括已接受的。');
+  });
+
+  it.each([
+    ['proxyFeePercent', '0', '請填大於 0、最多 100 的數字，最多 2 位小數'],
+    ['proxyFeePercent', '100.01', '請填大於 0、最多 100 的數字，最多 2 位小數'],
+    ['proxyFeePercent', '1.234', '請填大於 0、最多 100 的數字，最多 2 位小數'],
+    ['proxyPendingLimit', '51', '請填 1 到 50 的整數'],
+    ['proxyPendingLimit', '0', '請填 1 到 50 的整數'],
+  ])('refuses %s %s', async (name, value, message) => {
+    const t = await setup({ gb: stored({}) });
+    await set(t, name, value);
+    await save(t);
+    expect(t.el.textContent).toContain(message);
+    expect(t.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+  });
+
+  it('asks before changing the fee of a whole-order group buy with proposed products', async () => {
+    const change = async (o: {
+      mode?: PricingMode;
+      proposed?: number;
+      percent?: string;
+      answer?: boolean;
+    }) => {
+      TestBed.resetTestingModule();
+      const gb = stored({ mode: o.mode ?? PricingMode.WHOLE_ORDER });
+      const t = await setup({ gb, dialogResult: o.answer ?? true });
+      t.groupBuys.getGroupBuy.mockResolvedValue({
+        groupBuy: gb,
+        products: [],
+        proposedProducts: Array.from({ length: o.proposed ?? 1 }, () => ({})),
+      });
+      await set(t, 'proxyFeePercent', o.percent ?? '5');
+      await save(t);
+      await t.settle();
+      return t;
+    };
+    const asked = await change({});
+    expect((asked.opened[0].data as UiConfirmData).body).toBe(
+      '已接受的商品，代購費會跟著改，已付清的人可能要補款。不會自動通知他們。',
+    );
+    expect(sent(asked)).toMatchObject({ feePercent: '5' });
+    const cancelled = await change({ answer: false });
+    expect(cancelled.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+    for (const quiet of [{ proposed: 0 }, { percent: '3.0' }, { mode: PricingMode.PER_ITEM }]) {
+      const t = await change(quiet);
+      expect(t.opened).toEqual([]);
+      expect(t.groupBuys.updateGroupBuy).toHaveBeenCalled();
+    }
   });
 });

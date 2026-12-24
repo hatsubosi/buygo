@@ -251,6 +251,80 @@
           </ui-fold>
 
           <ui-fold
+            id="proxy"
+            heading="代購"
+            closedOnly
+            [summary]="summary().proxy"
+            [mark]="parts.markOf('proxy')"
+            [open]="parts.isOpen('proxy')"
+            (openChange)="parts.setOpen('proxy', $event)"
+          >
+            <div class="part">
+              <ui-choice [boxed]="true">
+                <input type="checkbox" formControlName="proxyProposalsOpen" />開放成員提出商品
+              </ui-choice>
+              @if (showProxyDetails()) {
+                <ui-field
+                  label="每人待審核上限"
+                  [error]="fieldError(c.proxyPendingLimit, '每人待審核上限')"
+                >
+                  <input
+                    uiInput
+                    inputmode="numeric"
+                    formControlName="proxyPendingLimit"
+                    autocomplete="off"
+                  />
+                </ui-field>
+                <div class="set">
+                  <span class="name" aria-hidden="true">代購費</span>
+                  <div class="ui-rows" role="radiogroup" aria-label="代購費">
+                    @for (k of feeKinds; track k.value) {
+                      <ui-choice
+                        ><input type="radio" formControlName="proxyFeeKind" [value]="k.value" />{{
+                          k.label
+                        }}</ui-choice
+                      >
+                    }
+                  </div>
+                  @if (c.proxyFeeKind.value === ProxyFeeKind.FIXED) {
+                    <ui-field
+                      label="每件代購費（NT$）"
+                      [error]="fieldError(c.proxyFeeAmount, '代購費')"
+                    >
+                      <input
+                        uiInput
+                        inputmode="numeric"
+                        formControlName="proxyFeeAmount"
+                        autocomplete="off"
+                      />
+                    </ui-field>
+                  }
+                  @if (c.proxyFeeKind.value === ProxyFeeKind.PERCENT) {
+                    <ui-field
+                      label="代購費百分比（%）"
+                      [error]="fieldError(c.proxyFeePercent, '代購費')"
+                    >
+                      <input
+                        uiInput
+                        inputmode="decimal"
+                        formControlName="proxyFeePercent"
+                        autocomplete="off"
+                      />
+                    </ui-field>
+                  }
+                  <p class="hint">
+                    {{
+                      wholeOrder()
+                        ? '改了會馬上影響所有提出的商品，包括已接受的。'
+                        : '改代購費不影響已接受的商品；要套用請到「費用與獲利」重新計價。'
+                    }}
+                  </p>
+                </div>
+              }
+            </div>
+          </ui-fold>
+
+          <ui-fold
             id="payment"
             heading="收款"
             closedOnly
