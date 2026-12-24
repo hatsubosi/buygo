@@ -157,9 +157,10 @@ func TestRule_BD47_LetterRechecks(t *testing.T) {
 			_, err := f.failBundle(f.id, false)
 			require.NoError(t, err)
 		}, ownerOf, 0},
-		"settled, archived": {settle, func(t *testing.T, f *figures) { f.to(t, groupbuy.GroupBuyStatusArchived) }, ownerOf, 0},
-		"settled, a draft":  {settle, func(t *testing.T, f *figures) { f.exec(t, `UPDATE group_buys SET status = 'draft'`) }, ownerOf, 0},
-		"settled, gone":     {settle, gone, ownerOf, 0},
+		"settled, archived":  {settle, func(t *testing.T, f *figures) { f.to(t, groupbuy.GroupBuyStatusArchived) }, ownerOf, 0},
+		"settled, a draft":   {settle, func(t *testing.T, f *figures) { f.exec(t, `UPDATE group_buys SET status = 'draft'`) }, ownerOf, 0},
+		"settled, gone":      {settle, gone, ownerOf, 0},
+		"settled, no longer": {settle, func(t *testing.T, f *figures) { f.exec(t, `UPDATE bundles SET settled_at = NULL`) }, ownerOf, 0},
 		"settled, nothing fallen left": {settle, func(t *testing.T, f *figures) {
 			f.exec(t, `DELETE FROM order_items WHERE bundle_id = ? AND bundle_fallback`, f.id)
 		}, ownerOf, 0},
@@ -221,7 +222,7 @@ func TestRule_BD47_TwoFirstBundlesInOneLetter(t *testing.T) {
 // the whole order, not a sum of bundles converted one by one.
 func TestRule_BD47_WholeOrderSettle(t *testing.T) {
 	f, e := mailedFigures(t, withPricing(groupbuy.PricingModeWholeOrder))
-	f.settings(t, withPricing(groupbuy.PricingModeWholeOrder), func(in *service.GroupBuySettingsInput) { in.ExchangeRate = "0.2137" })
+	f.settings(t, withPricing(groupbuy.PricingModeWholeOrder), func(in *service.GroupBuySettingsInput) { in.ExchangeRate = "0.2139" })
 	e.confirm(t, f.owner, "mei@example.com")
 	second, err := f.svc.AddProduct(f.orgCtx, f.gb.ID, figureBox())
 	require.NoError(t, err)
@@ -232,6 +233,7 @@ func TestRule_BD47_WholeOrderSettle(t *testing.T) {
 	require.Equal(t, 2, f.job(t))
 	all := f.memberOwes(t, f.ownerC)
 
+	// Each box's three pieces alone convert to another sum.
 	m := e.one(t)
 	assert.Contains(t, m.Body, "有 2 套共 6 個子項目沒有人認領，已經歸你，共 "+twdOf(all-claimed)+"。\n")
 	assert.Contains(t, m.Body, "目前應補 "+twdOf(all)+"。")
