@@ -657,4 +657,82 @@ describe('ProductsPageComponent with proposed products, who and when', () => {
     expect(t.manager.listGroupBuyOrders).toHaveBeenCalledTimes(1);
     expect(t.confirms).toHaveLength(1);
   });
+
+  // The order of the whole-order specs above: 2 × ¥12,650 to convert and
+  // 1 × ¥10,000 also proposed. At 0.215 it is NT$7,590, fee 228; other line 65.
+  const atQuoteRate = () => create(OrderSchema, { ...bought(), proxyFee: 228n });
+
+  it('names no fee when the product has left the list by the time it asks', async () => {
+    const gb = proxyGroupBuy(PricingMode.WHOLE_ORDER);
+    const t = await setup({ gb, proposed: [OWN, other], orders: [atQuoteRate()] });
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: gb,
+      products: PRODUCTS,
+      proposedProducts: [other],
+    });
+    expect(await convert(t)).not.toContain('代購費');
+  });
+
+  it('prices a proposer who is not a VIP at the quote rate, though others are', async () => {
+    const gb = create(GroupBuySchema, {
+      ...proxyGroupBuy(PricingMode.WHOLE_ORDER),
+      vipExchangeRate: '0.2',
+    });
+    const t = await setup({ gb, proposed: [OWN, other], orders: [atQuoteRate()] });
+    t.groupBuys.listVips.mockResolvedValue([{ id: 'u-someone' }]);
+    expect(await convert(t)).toContain('代購費 NT$163 會拿掉');
+  });
+
+  it('takes a spec’s own original price over the product’s', async () => {
+    const priced = create(ProductSchema, {
+      ...other,
+      priceOriginal: '1000',
+      specs: [create(ProductSpecSchema, { id: 'sy', priceOriginal: '10000', orderedQuantity: 1 })],
+    });
+    const gb = proxyGroupBuy(PricingMode.WHOLE_ORDER);
+    const t = await setup({ gb, proposed: [OWN, priced], orders: [atQuoteRate()] });
+    // With the product's ¥1,000 the other line would keep 7, not 65.
+    expect(await convert(t)).toContain('代購費 NT$163 會拿掉');
+  });
+
+  it('reads the proposed products only after the order has arrived', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN] });
+    let answer: (res: unknown) => void = () => undefined;
+    t.manager.listGroupBuyOrders.mockReturnValue(new Promise((r) => (answer = r)));
+    const reads = t.groupBuys.getGroupBuy.mock.calls.length;
+    must(act(t.el, ASK)).click();
+    await t.settle();
+    // One accepted while the order is on its way would be missing from an earlier read.
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(reads);
+    answer({ orders: [theirs()], pageInfo: { total: 1 } });
+    await t.settle();
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(reads + 1);
+  });
+
+  it('asks about a second product after the first was cancelled', async () => {
+    const second = create(ProductSchema, { ...other, proposer: OWN.proposer });
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN, second] });
+    await convert(t);
+    must(act(t.el, '把 另一個 轉成上架商品')).click();
+    await t.settle();
+    expect(t.confirms).toHaveLength(2);
+  });
+
+  it('names no fee when what the others come to is too large to convert', async () => {
+    const huge = create(ProductSchema, { ...other, priceOriginal: '9000000000' });
+    const gb = proxyGroupBuy(PricingMode.WHOLE_ORDER);
+    must(gb.settings).exchangeRate = '0.01';
+    // 3% of 253 + 180,000,000 up is 5,400,008; converting OWN takes NT$8 off.
+    const order = create(OrderSchema, {
+      id: 'o1',
+      user: { id: 'u-wang' },
+      proxyFee: 5_400_008n,
+      items: [
+        { specId: 'sx', quantity: 2, status: OrderItemStatus.UNORDERED, memberProposed: true },
+        { specId: 'sy', quantity: 2, status: OrderItemStatus.UNORDERED, memberProposed: true },
+      ],
+    });
+    const t = await setup({ gb, proposed: [OWN, huge], orders: [order] });
+    expect(await convert(t)).not.toContain('代購費');
+  });
 });

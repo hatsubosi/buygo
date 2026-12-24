@@ -104,7 +104,8 @@ export function acceptPreview(
  * The proxy fee converting `product` takes off `order` (PX-32). Per item it
  * is what the product's lines carry. Under whole-order pricing the fee is
  * one figure for the order, so it is that figure less the fee on the other
- * proposed products, worked out as the server does (PX-27).
+ * proposed products, worked out as the server does (PX-27). 0, so no figure
+ * is named, when that fee cannot be worked out here.
  */
 export function feeDropped(
   p: Pricer,
@@ -139,7 +140,10 @@ export function feeDropped(
     const rate = vip && p.vipRate ? p.vipRate : p.rate;
     const subtotal = `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
     const twd = convertPrice(subtotal, rate, p.mode, p.digits);
-    after = twd === null ? 0n : (percentOf(twd, p) ?? 0n);
+    const kept = twd === null ? null : percentOf(twd, p);
+    // Too large to convert: taking it for 0 would name the whole fee.
+    if (kept === null) return 0n;
+    after = kept;
   }
   return order.proxyFee - after;
 }
