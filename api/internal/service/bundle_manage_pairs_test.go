@@ -359,6 +359,7 @@ func TestBundleFailAgainstDelivery(t *testing.T) {
 			require.NoError(t, firstErr)
 			require.ErrorIs(t, secondErr, service.ErrFailedPrecondition)
 			f.wholeOrNot(t, f.id)
+			assert.Empty(t, f.broken(t))
 		})
 	}
 	t.Run("racing", func(t *testing.T) {
@@ -372,6 +373,7 @@ func TestBundleFailAgainstDelivery(t *testing.T) {
 				}
 			}
 			f.wholeOrNot(t, f.id)
+			require.Empty(t, f.broken(t), "round %d", round)
 			undo(t, f)
 		}
 	})
@@ -513,6 +515,8 @@ func TestBundleSwapOwners(t *testing.T) {
 
 // P32: changing the owner against repricing.
 func TestBundleChangeOwnerAgainstReprice(t *testing.T) {
+	// The goods the last repricing found before it wrote.
+	var found int64
 	setup := func(t *testing.T) (f *figures, change, reprice func() error) {
 		f = newFigures(t, func(f *figures) {
 			f.vipRate(t, "0.2")
@@ -524,7 +528,10 @@ func TestBundleChangeOwnerAgainstReprice(t *testing.T) {
 		f.settings(t, func(in *service.GroupBuySettingsInput) { in.ExchangeRate = "0.3" })
 		p := f.previewOwner(t, f.id, f.other)
 		return f, f.changeCall(asPreviewed(p, f.other)), func() error {
-			_, err := f.svc.RepriceOrders(f.orgCtx, f.gb.ID, false)
+			res, err := f.svc.RepriceOrders(f.orgCtx, f.gb.ID, false)
+			if err == nil {
+				found = res.OldGoodsTotal
+			}
 			return err
 		}
 	}
@@ -543,6 +550,26 @@ func TestBundleChangeOwnerAgainstReprice(t *testing.T) {
 		require.NoError(t, repriceErr)
 		require.ErrorIs(t, changeErr, domainerr.ErrAborted)
 		assert.Empty(t, f.broken(t))
+	})
+	t.Run("racing", func(t *testing.T) {
+		_, change, reprice := setup(t)
+		require.NoError(t, change())
+		require.NoError(t, reprice())
+		afterChange := found
+		for round := range raceRounds {
+			f, change, reprice := setup(t)
+			errs := released(2, func(i int) error { return []func() error{change, reprice}[i]() })
+			require.NoError(t, errs[1], "round %d", round)
+			if errs[0] == nil {
+				// An accepted change was committed before the repricing.
+				assert.Equal(t, afterChange, found, "round %d", round)
+				assert.Equal(t, newOwners, f.fallen(t, f.id), "round %d", round)
+			} else {
+				require.ErrorIs(t, errs[0], domainerr.ErrAborted, "round %d", round)
+				assert.Equal(t, 1, f.count2(t, `SELECT count(*) FROM bundles WHERE owner_id = ?`, f.owner), "round %d", round)
+			}
+			require.Empty(t, f.broken(t), "round %d", round)
+		}
 	})
 }
 

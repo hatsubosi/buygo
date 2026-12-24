@@ -3,11 +3,13 @@ package service_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -201,6 +203,41 @@ func TestRule_BD24_ChangeOwnerRefusesSuspended(t *testing.T) {
 	_, err := f.changeOwner(f.ownerChange(f.other, false))
 	require.ErrorIs(t, err, service.ErrFailedPrecondition)
 	assert.Equal(t, before, f.snapshotAll(t))
+
+	gone, ctx := f.buyer(t)
+	accounts := service.NewAccountService(postgres.NewAccountRepository(f.db), f.clk.Now)
+	require.NoError(t, accounts.DeleteMe(ctx, gone.DisplayName))
+	in := f.ownerChange(gone.ID, false)
+	_, err = f.changeOwner(in)
+	require.ErrorIs(t, err, service.ErrNotFound, "deleted")
+	// Without a contact too: it is not their order that is missing.
+	in.Contact = nil
+	_, err = f.changeOwner(in)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	assert.Equal(t, before, f.snapshotAll(t))
+}
+
+// Cost shares stay confirmed through a reopening (CO-04), so an unsettled
+// bundle can have them: the manager is asked about them too.
+func TestRule_BD23_ConfirmedShareBeforeSettle(t *testing.T) {
+	f := newFigures(t, nil)
+	cost := f.cost(t)
+	f.to(t, groupbuy.GroupBuyStatusEnded)
+	require.NoError(t, f.confirm(cost)())
+	f.reopen(t)
+	before := f.snapshotAll(t)
+	shares := f.shares(t)
+	require.NotEmpty(t, shares)
+
+	assert.True(t, f.previewOwner(t, f.id, f.other).HasConfirmedShare)
+	in := f.ownerChange(f.other, false)
+	_, err := f.changeOwner(in)
+	requireSeen(t, err, f.seen())
+	assert.Equal(t, before, f.snapshotAll(t))
+	in.ExpectedConfirmedShare = true
+	_, err = f.changeOwner(in)
+	require.NoError(t, err)
+	assert.Equal(t, shares, f.shares(t))
 }
 
 func TestRule_BD24_OwnerChangedMeanwhile(t *testing.T) {
@@ -256,6 +293,7 @@ func TestRule_BD24_ConfirmedShareStays(t *testing.T) {
 	in := f.ownerChange(f.other, true)
 	_, err := f.changeOwner(in)
 	requireSeen(t, err, f.settledSeen())
+	assert.True(t, f.previewOwner(t, f.id, f.other).HasConfirmedShare, "the preview says so first")
 	in.ExpectedConfirmedShare = true
 	_, err = f.changeOwner(in)
 	require.NoError(t, err)
@@ -290,6 +328,41 @@ func TestRule_BD24_ShareConfirmedMeanwhile(t *testing.T) {
 		require.NoError(t, changeErr)
 		requireReason(t, confirmErr, domainerr.ErrAborted, domainerr.ReasonConflict)
 		assert.Empty(t, f.shares(t))
+	})
+	t.Run("racing", func(t *testing.T) {
+		// The shares of a confirmation that saw the write.
+		after, in, confirm := setup(t)
+		require.NoError(t, after.changeCall(in)())
+		require.NoError(t, confirm())
+		want := after.shares(t)
+		for round := range raceRounds {
+			f, in, confirm := setup(t)
+			write := f.changeCall(in)
+			errs := released(2, func(i int) error {
+				if i == 0 {
+					return confirm()
+				}
+				// The write starts 0 to 9 ms late, so that the confirmation
+				// gets to commit first in some rounds.
+				time.Sleep(time.Duration(round%10) * time.Millisecond)
+				return write()
+			})
+			// Either the confirmation came first and the change is asked
+			// about it, or the change did and the confirmation may have been
+			// computed from before it.
+			if errs[1] != nil {
+				require.NoError(t, errs[0], "round %d", round)
+				requireSeen(t, errs[1], f.settledSeen())
+				assert.Equal(t, 1, f.count2(t, `SELECT count(*) FROM bundles WHERE owner_id = ?`, f.owner), "round %d", round)
+			} else if errs[0] != nil {
+				requireReason(t, errs[0], domainerr.ErrAborted, domainerr.ReasonConflict)
+				assert.Empty(t, f.shares(t), "round %d", round)
+			} else {
+				// Both: the write was committed before the shares were computed.
+				assert.Equal(t, want, f.shares(t), "round %d", round)
+			}
+			require.Empty(t, f.broken(t), "round %d", round)
+		}
 	})
 }
 

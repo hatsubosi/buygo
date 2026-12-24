@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -192,6 +193,33 @@ func TestRule_BD39_MovePieceBetweenMembers_Refused(t *testing.T) {
 	require.ErrorIs(t, try(claimed, f.owner, 1), service.ErrNotFound, "that line went with the move")
 }
 
+// Each case starts from a move that would go through: the line is there and
+// every expectation is right.
+func TestRule_BD39_MovePieceBetweenMembers_RefusedState(t *testing.T) {
+	for name, spoil := range map[string]func(t *testing.T, f *figures, line string){
+		"a failed bundle": func(t *testing.T, f *figures, _ string) {
+			// The mark alone, so that the lines do not refuse for it.
+			f.exec(t, `UPDATE bundles SET failed_at = now() WHERE id = ?`, f.id)
+		},
+		"a failed line": func(t *testing.T, f *figures, line string) {
+			f.exec(t, `UPDATE order_items SET status = 'failed' WHERE id = ?`, line)
+		},
+		"a delivered line": func(t *testing.T, f *figures, line string) {
+			f.exec(t, `UPDATE order_items SET status = 'delivered' WHERE id = ?`, line)
+		},
+		"an archived group buy": func(t *testing.T, f *figures, _ string) { f.to(t, groupbuy.GroupBuyStatusArchived) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, _, in := settledMove(t)
+			spoil(t, f, in.ItemID)
+			before := f.snapshotAll(t)
+			_, err := f.moveItem(in)
+			require.ErrorIs(t, err, service.ErrFailedPrecondition)
+			assert.Equal(t, before, f.snapshotAll(t))
+		})
+	}
+}
+
 // settledMove is the settled figures' box and the move of the owner's J to
 // the claimer as previewed.
 func settledMove(t *testing.T) (*figures, string, service.MoveBundleItemInput) {
@@ -257,6 +285,39 @@ func TestRule_BD39_ShareConfirmedMeanwhile(t *testing.T) {
 		require.NoError(t, moveErr)
 		requireReason(t, confirmErr, domainerr.ErrAborted, domainerr.ReasonConflict)
 		assert.Empty(t, f.shares(t))
+	})
+	t.Run("racing", func(t *testing.T) {
+		// The shares of a confirmation that saw the write.
+		after, in, confirm := setup(t)
+		require.NoError(t, after.moveCall(in)())
+		require.NoError(t, confirm())
+		want := after.shares(t)
+		for round := range raceRounds {
+			f, in, confirm := setup(t)
+			write := f.moveCall(in)
+			errs := released(2, func(i int) error {
+				if i == 0 {
+					return confirm()
+				}
+				// The write starts 0 to 9 ms late, so that the confirmation
+				// gets to commit first in some rounds.
+				time.Sleep(time.Duration(round%10) * time.Millisecond)
+				return write()
+			})
+			if errs[1] != nil {
+				require.NoError(t, errs[0], "round %d", round)
+				requireSeen(t, errs[1], f.settledSeen())
+				assert.Zero(t, f.count2(t, `SELECT count(*) FROM order_items i JOIN orders o ON o.id = i.order_id
+					WHERE o.user_id = ?`, in.ToUserID), "round %d", round)
+			} else if errs[0] != nil {
+				requireReason(t, errs[0], domainerr.ErrAborted, domainerr.ReasonConflict)
+				assert.Empty(t, f.shares(t), "round %d", round)
+			} else {
+				// Both: the write was committed before the shares were computed.
+				assert.Equal(t, want, f.shares(t), "round %d", round)
+			}
+			require.Empty(t, f.broken(t), "round %d", round)
+		}
 	})
 }
 
@@ -376,4 +437,95 @@ func TestRule_BD53_PreviewOfALineMovedMeanwhile(t *testing.T) {
 
 	_, err := svc.PreviewBundleChange(f.orgCtx, service.BundleChangeInput{MoveItemID: line, UserID: f.other, Quantity: 1})
 	require.ErrorIs(t, err, service.ErrNotFound)
+}
+
+// The numbers a preview of a move gave are what the write does.
+func TestRule_BD53_PreviewOfAMoveMatchesTheWrite(t *testing.T) {
+	for name, mode := range map[string]groupbuy.PricingMode{"per item": groupbuy.PricingModePerItem, "whole order": groupbuy.PricingModeWholeOrder} {
+		for kind, c := range map[string]struct {
+			// claimed moves the claimer's C, else the owner's fallen J.
+			claimed, toOwner, vip bool
+		}{
+			"a claim to another member":      {claimed: true},
+			"a claim to a VIP":               {claimed: true, vip: true},
+			"a claim to the owner":           {claimed: true, toOwner: true},
+			"a fallen piece to a member":     {},
+			"a fallen piece to a VIP member": {vip: true},
+		} {
+			t.Run(name+", "+kind, func(t *testing.T) {
+				f := newFigures(t, func(f *figures) { f.vipRate(t, "0.2") }, withPricing(mode))
+				third, thirdC := f.buyer(t)
+				f.save(t, thirdC, f.order(want(f.snack, 1)))
+				if c.vip {
+					f.addVip(t, third.ID)
+				}
+				cost := f.cost(t)
+				f.to(t, groupbuy.GroupBuyStatusEnded)
+
+				from, fromC, spec := f.owner, f.ownerC, f.s[9]
+				if c.claimed {
+					from, fromC, spec = f.other, f.otherC, f.s[2]
+				}
+				to, toC, seen := third.ID, thirdC, f.settledSeen()
+				if c.toOwner {
+					to, toC = f.owner, f.ownerC
+				}
+				line := f.lineOf(t, from, f.id, spec)
+				preview := func() *service.BundlePreview {
+					p, err := f.svc.PreviewBundleChange(f.orgCtx, service.BundleChangeInput{MoveItemID: line, UserID: to, Quantity: 1})
+					require.NoError(t, err)
+					return p
+				}
+				p := preview()
+				assert.False(t, p.HasConfirmedShare)
+				require.NoError(t, f.confirm(cost)())
+				p = preview()
+				assert.True(t, p.HasConfirmedShare)
+				assert.True(t, p.ReceiverHasOrder)
+				assert.Equal(t, from, p.GiverUserID)
+				assert.Equal(t, 1, p.LineQuantity)
+				assert.Equal(t, f.owner, p.Seen.OwnerUserID)
+				assert.True(t, p.Seen.Settled)
+				assert.Equal(t, seen.FallAmount, p.Seen.FallAmount)
+				assert.ElementsMatch(t, seen.Fallen, p.Seen.Fallen)
+				assert.Equal(t, p.ReceiverAmount, p.WorstCaseAmount)
+
+				had, has := f.memberOwes(t, fromC), f.memberOwes(t, toC)
+				in := f.previewedMove(t, line, to, 1)
+				in.ExpectedConfirmedShare = true
+				_, err := f.moveItem(in)
+				require.NoError(t, err)
+				assert.Equal(t, p.ReceiverAmount, f.memberOwes(t, toC)-has, "the receiver")
+				assert.Equal(t, p.GiverAmount, had-f.memberOwes(t, fromC), "the giver")
+				assert.Positive(t, p.ReceiverAmount)
+				var fallen bool
+				require.NoError(t, f.db.Raw(`SELECT i.bundle_fallback FROM order_items i JOIN orders o ON o.id = i.order_id
+					WHERE o.user_id = ? AND i.bundle_id = ? AND i.spec_id = ?`, to, f.id, spec.ID).Scan(&fallen).Error)
+				assert.Equal(t, c.toOwner, fallen)
+			})
+		}
+	}
+}
+
+// A move dates both orders it writes, the giver's and the receiver's, and no
+// other.
+func TestRule_BD39_MoveDatesBothOrders(t *testing.T) {
+	f := newFigures(t, nil)
+	third, thirdC := f.buyer(t)
+	f.save(t, thirdC, f.order(want(f.snack, 1)))
+	f.to(t, groupbuy.GroupBuyStatusEnded)
+	in := f.previewedMove(t, f.lineOf(t, f.other, f.id, f.s[2]), third.ID, 1)
+	updated := func(userID string) time.Time {
+		var at time.Time
+		require.NoError(t, f.db.Raw(`SELECT updated_at FROM orders WHERE group_buy_id = ? AND user_id = ?`, f.gb.ID, userID).Row().Scan(&at))
+		return at.UTC()
+	}
+	owner := updated(f.owner)
+	f.clk.Advance(time.Hour)
+	_, err := f.moveItem(in)
+	require.NoError(t, err)
+	now := f.clk.Now().UTC().Truncate(time.Microsecond)
+	assert.Equal(t, now, updated(f.other), "the giver")
+	assert.Equal(t, now, updated(third.ID), "the receiver")
+	assert.Equal(t, owner, updated(f.owner), "the owner, whose lines did not change")
 }
