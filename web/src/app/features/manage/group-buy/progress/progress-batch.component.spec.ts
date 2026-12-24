@@ -534,6 +534,13 @@ describe('a bundle on 整批推進', () => {
     expect(box(t.el).checked).toBe(false);
     expect(box(t.el).disabled).toBe(true);
     expect(t.el.querySelector('[data-spec="a"]')?.textContent).toContain('套組要整套處理');
+    const controls = t.el.querySelectorAll<HTMLInputElement>('[data-spec="a"] input');
+    expect(controls).toHaveLength(2);
+    for (const control of controls) {
+      expect(control.disabled).toBe(true);
+      const why = control.getAttribute('aria-describedby');
+      expect(t.el.querySelector(`#${why}`)?.textContent?.trim()).toBe('套組要整套處理');
+    }
     expect(stop(t.el, S.SHIPPED_OVERSEAS).querySelector('b')?.dataset['count']).toBe('19');
     expect(t.el.querySelector('[data-testid="sum-moved"]')?.textContent).toBe('19 件');
   });
