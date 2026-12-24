@@ -73,16 +73,16 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 	assert.Equal(t, int64(5), after1["user"])
 	assert.Equal(t, int64(8), after1["users"])
 	assert.Equal(t, int64(8), after1["dev"])
-	assert.Equal(t, int64(3), after1["group_buys"])
-	assert.Equal(t, int64(1), after1["open"])
+	assert.Equal(t, int64(4), after1["group_buys"])
+	assert.Equal(t, int64(2), after1["open"])
 	assert.Equal(t, int64(1), after1["draft"])
 	assert.Equal(t, int64(1), after1["closed"])
-	assert.Equal(t, int64(9), after1["products"])
+	assert.Equal(t, int64(10), after1["products"])
 	assert.Equal(t, int64(1), after1["managers"])
 	assert.Equal(t, int64(1), after1["favorites"])
 	assert.Equal(t, int64(2), after1["rate_tmpl"])
 	assert.Equal(t, int64(2), after1["spec_tmpl"])
-	assert.Equal(t, int64(3), after1["orders"])
+	assert.Equal(t, int64(6), after1["orders"], "three of them claims in the bundle")
 	assert.Equal(t, int64(2), after1["payments"], "one pending, one confirmed")
 	assert.Equal(t, int64(1), after1["pending"])
 	assert.Equal(t, int64(1), after1["events"])
@@ -110,25 +110,27 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 
 	var note string
 	require.NoError(t, db.Raw(`SELECT note FROM pickup_options po JOIN group_buys g ON g.id = po.group_buy_id
-		WHERE g.status = 'open' AND po.type = 'self'`).Scan(&note).Error)
+		WHERE g.title = ? AND po.type = 'self'`, openGroupBuyTitle).Scan(&note).Error)
 	assert.Equal(t, "面交（限雙北）", note)
 	var capped int64
 	require.NoError(t, db.Raw(`SELECT count(*) FROM product_specs WHERE max_quantity IS NOT NULL`).Scan(&capped).Error)
 	assert.Equal(t, int64(2), capped, "one named spec and one default spec have a cap")
 
-	// Three different members ordered in the open group buy, at three
+	// Three different members ordered in the first open group buy, at three
 	// different times and in different quantities; one reported a payment.
 	var buyers, times, quantities, inOpen int64
 	require.NoError(t, db.Raw(`SELECT count(DISTINCT o.user_id), count(DISTINCT o.created_at),
 			count(DISTINCT (SELECT sum(i.quantity) FROM order_items i WHERE i.order_id = o.id)),
 			count(*) FILTER (WHERE g.status = 'open')
-		FROM orders o JOIN group_buys g ON g.id = o.group_buy_id`).Row().Scan(&buyers, &times, &quantities, &inOpen))
+		FROM orders o JOIN group_buys g ON g.id = o.group_buy_id WHERE g.title = ?`, openGroupBuyTitle).Row().Scan(&buyers, &times, &quantities, &inOpen))
 	assert.Equal(t, int64(3), buyers)
 	assert.Equal(t, int64(3), times, "order times are staggered")
 	assert.Equal(t, int64(3), quantities, "quantities differ")
 	assert.Equal(t, int64(3), inOpen)
 	var itemTimes int64
-	require.NoError(t, db.Raw(`SELECT count(DISTINCT i.ordered_at) FROM order_items i`).Scan(&itemTimes).Error)
+	require.NoError(t, db.Raw(`SELECT count(DISTINCT i.ordered_at) FROM order_items i
+		JOIN orders o ON o.id = i.order_id JOIN group_buys g ON g.id = o.group_buy_id
+		WHERE g.title = ?`, openGroupBuyTitle).Scan(&itemTimes).Error)
 	assert.Equal(t, int64(3), itemTimes, "an item is ordered when its order is made")
 	var early int64
 	require.NoError(t, db.Raw(`SELECT count(*) FROM orders o JOIN group_buys g ON g.id = o.group_buy_id
@@ -137,6 +139,20 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 	var paid int64
 	require.NoError(t, db.Raw(`SELECT p.amount FROM payments p WHERE p.status = 'pending'`).Scan(&paid).Error)
 	assert.Positive(t, paid)
+
+	// The bundle: one box of twelve sub-items, opened by user2, 7 of them
+	// claimed by three members.
+	var pieces, claimed, claimers int64
+	require.NoError(t, db.Raw(`SELECT count(*) FROM product_specs WHERE bundle_quantity = 1`).Scan(&pieces).Error)
+	assert.Equal(t, int64(12), pieces)
+	require.NoError(t, db.Raw(`SELECT coalesce(sum(i.quantity), 0), count(DISTINCT o.user_id)
+		FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.bundle_id = ?`, seedBundleID).Row().Scan(&claimed, &claimers))
+	assert.Equal(t, int64(7), claimed)
+	assert.Equal(t, int64(3), claimers)
+	var owner string
+	require.NoError(t, db.Raw(`SELECT u.display_name FROM bundles b JOIN users u ON u.id = b.owner_id
+		WHERE b.id = ? AND b.self_opened AND b.settled_at IS NULL`, seedBundleID).Scan(&owner).Error)
+	assert.Equal(t, "user2", owner)
 
 	// The event is open for registration, owned by organizer1, and one of its
 	// three items has no seats left; the three registrations belong to three

@@ -31,8 +31,9 @@ func intp(n int) *int { return &n }
 // seedGroupBuys makes the group-buy data through the same services the API
 // uses, acting as the seeded users: two rate templates and two spec
 // templates (by the sysadmin), then an open, a draft and a closed group buy
-// of organizer1. The open one has six products and a manager, user1, who is
-// on organizer1's favourite-manager list, and three orders (seedOrders).
+// of organizer1, and a second open one with a bundle product (seedBundles).
+// The first open one has six products and a manager, user1, who is on
+// organizer1's favourite-manager list, and three orders (seedOrders).
 func seedGroupBuys(ctx context.Context, database *gorm.DB, users *seededUsers, stdout io.Writer) error {
 	// The group buys read a day ago, so they predate the orders seedOrders
 	// staggers over the last few hours.
@@ -83,7 +84,10 @@ func seedGroupBuys(ctx context.Context, database *gorm.DB, users *seededUsers, s
 	if err := seedOrders(ctx, database, users, open, stdout); err != nil {
 		return err
 	}
-	return seedFulfillment(ctx, database, users, open, stdout)
+	if err := seedFulfillment(ctx, database, users, open, stdout); err != nil {
+		return err
+	}
+	return seedBundles(ctx, database, users, stdout)
 }
 
 // seedManager makes user1 a manager of the open group buy through an invite,
