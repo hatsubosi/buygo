@@ -1,3 +1,4 @@
+import { ErrorDetailSchema } from '../../core/api/gen/buygo/v1/common_pb';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
@@ -709,5 +710,79 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
     expect(document.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(
       '團購目前沒有開放下單',
     );
+  });
+
+  it('has no 減少數量 on a failed line, which has nothing left to take off', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [own, proposed({ status: OrderItemStatus.FAILED })] }),
+    });
+    expect(t.button(REDUCE)).toBeUndefined();
+  });
+
+  it('takes off the live pieces only when part of the line failed', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({
+        items: [
+          own,
+          proposed({ quantity: 2 }),
+          proposed({ id: 'i3', quantity: 3, status: OrderItemStatus.FAILED }),
+        ],
+      }),
+    });
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    expect(must(t.button('增加 限定玩偶')).disabled).toBe(true);
+    await stepDown(t);
+    must(t.button('確定減少')).click();
+    await t.settle();
+    expect(t.groupBuys.saveMyOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [{ specId: 'px', quantity: 1 }] }),
+    );
+  });
+
+  it('does not warn of cancelling while another line stays on the order', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [own, proposed({ quantity: 1 })] }),
+    });
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    expect(document.body.textContent).not.toContain('會取消整張訂單');
+  });
+
+  it.each([
+    ['PICKUP_REQUIRED', '請選擇取貨方式'],
+    ['NOTICE_REQUIRED', '請先閱讀並同意注意事項'],
+  ])('leads to where it is filled in when the server says %s', async (reason, sentence) => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    t.groupBuys.saveMyOrder.mockRejectedValue(
+      new ConnectError(`invalid argument: ${sentence}`, Code.InvalidArgument, undefined, [
+        { desc: ErrorDetailSchema, value: { reason } },
+      ]),
+    );
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    must(t.button('確定減少')).click();
+    await t.settle();
+    const dialog = must(document.querySelector('[role="dialog"]'));
+    expect(dialog.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(sentence);
+    const link = must(dialog.querySelector<HTMLAnchorElement>('a[href]'));
+    expect(link.getAttribute('href')).toBe('/g/g1/checkout');
+    expect(link.textContent?.trim()).toBe('去填寫訂單資料');
+    expect(dialog.textContent).toContain('送出訂單之後，回到這裡再減少數量。');
+  });
+
+  it('offers no such link for another refusal', async () => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    t.groupBuys.saveMyOrder.mockRejectedValue(
+      new ConnectError('failed precondition: 團購目前沒有開放下單', Code.FailedPrecondition),
+    );
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    must(t.button('確定減少')).click();
+    await t.settle();
+    expect(document.querySelector('[role="dialog"] a[href]')).toBeNull();
   });
 });

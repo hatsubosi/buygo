@@ -306,8 +306,10 @@ export class MyOrderPageComponent {
     let cancelled = false;
     const data: ReduceProposedData = {
       name: row.name,
-      quantity: row.quantity,
+      quantity: row.proposed.live,
       locked: row.proposed.locked,
+      // Where a pickup choice and a notice agreement are given (PK-03, OR-07).
+      fillLink: ['/g', this.id(), 'checkout'],
       // Down to 0 with nothing else on it, the order goes (OR-13).
       lastOnOrder: order.items.every(
         (i) => i.specId === row.specId && i.status !== OrderItemStatus.FAILED,

@@ -110,6 +110,8 @@ export interface ItemRow {
   proposed?: {
     /** 代購費 NT$82 × 2 under per-item pricing; empty without a fee of its own. */
     feeLine: string;
+    /** Pieces that have not failed: all there is to take off. */
+    live: number;
     /** Pieces past 未下單: the member cannot go below them (OR-06). */
     locked: number;
   };
@@ -158,6 +160,7 @@ export function itemRows(items: readonly OrderItem[]): ItemRow[] {
         ? {
             proposed: {
               feeLine: feeLine(live),
+              live: quantity,
               locked: live
                 .filter((i) => i.status !== OrderItemStatus.UNORDERED)
                 .reduce((n, i) => n + i.quantity, 0),

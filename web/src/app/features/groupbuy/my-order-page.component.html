@@ -105,7 +105,7 @@
                     <span class="muted small">{{ row.proposed?.feeLine }}</span>
                   }
                   @if (
-                    row.proposed && order()?.canEditItems && row.quantity > row.proposed.locked
+                    row.proposed && order()?.canEditItems && row.proposed.live > row.proposed.locked
                   ) {
                     <button
                       uiButton="secondary"
