@@ -1,0 +1,161 @@
+<section class="bundles" aria-labelledby="bundles-title" data-testid="bundle-section">
+  <h2 id="bundles-title">套組</h2>
+  @if (loadFailed()) {
+    <ui-load-error [reason]="loadFailed()" (retry)="load()" />
+  } @else if (!data()) {
+    <ui-skeleton [rows]="3" />
+  } @else {
+    @for (block of blocks(); track block.product.id) {
+      <ui-sheet padded>
+        <div class="head">
+          <h3>{{ block.product.name }}</h3>
+          <span class="muted">{{ block.count }}</span>
+          @if (!archived()) {
+            <span class="actions">
+              @if (block.movable.length > 1) {
+                <button
+                  uiButton="secondary"
+                  size="small"
+                  type="button"
+                  [attr.aria-label]="'整套推進：' + block.product.name"
+                  (click)="advance(block.movable, false)"
+                >
+                  整套推進
+                </button>
+              }
+              @if (block.canOpen) {
+                <button
+                  uiButton="secondary"
+                  size="small"
+                  type="button"
+                  [attr.aria-label]="'開新的一套：' + block.product.name"
+                  (click)="appoint(block.product)"
+                >
+                  開新的一套
+                </button>
+              }
+            </span>
+          }
+        </div>
+        @for (card of block.cards; track card.bundle.id) {
+          <article class="card" [attr.data-bundle]="card.bundle.id" data-testid="bundle-card">
+            <h4>
+              {{ card.title }}
+              <span class="summary">{{ card.summary }}</span>
+              <ui-tag [tone]="tone(card.state)">{{ label(card.state) }}</ui-tag>
+            </h4>
+            <ui-stations [cells]="card.stations" />
+            <div class="actions">
+              <button
+                uiButton="text"
+                size="small"
+                type="button"
+                [attr.aria-expanded]="expanded().has(card.bundle.id)"
+                [attr.aria-label]="card.title + '的子項目'"
+                (click)="toggle(card.bundle.id)"
+              >
+                {{ expanded().has(card.bundle.id) ? '收起子項目' : '看子項目' }}
+              </button>
+              @if (!archived()) {
+                @if (card.canChange) {
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'換主人：' + card.title"
+                    (click)="changeOwner(card.bundle)"
+                  >
+                    換主人
+                  </button>
+                }
+                @if (card.canOrder) {
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="
+                      (card.state === 'open' ? '提前下單：' : '整套下單：') + card.title
+                    "
+                    (click)="advance([card.bundle.id], true)"
+                  >
+                    {{ card.state === 'open' ? '提前下單' : '整套下單' }}
+                  </button>
+                }
+                @if (card.canAdvance) {
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'推進：' + card.title"
+                    (click)="advance([card.bundle.id], false)"
+                  >
+                    推進
+                  </button>
+                }
+                @if (card.canFail) {
+                  <button
+                    uiButton="text-danger"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'整套標成失敗：' + card.title"
+                    (click)="fail(card.bundle)"
+                  >
+                    整套標成失敗
+                  </button>
+                }
+              }
+            </div>
+            @if (expanded().has(card.bundle.id)) {
+              <table class="ui-table pieces" [attr.aria-label]="card.title + '的子項目'">
+                <thead>
+                  <tr>
+                    <th scope="col">子項目</th>
+                    <th scope="col" class="count">金額</th>
+                    <th scope="col">誰</th>
+                    <th scope="col">狀態</th>
+                    <th scope="col"><span class="sr-only">操作</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of card.rows; track r.key) {
+                    <tr data-testid="bundle-line">
+                      <th scope="row">{{ r.piece }} ×{{ r.quantity }}</th>
+                      <td class="count">{{ r.amount }}</td>
+                      <td>
+                        {{ r.who }}
+                        @if (r.fallen) {
+                          <ui-tag tone="warn">歸主人</ui-tag>
+                        }
+                      </td>
+                      <td>{{ r.status }}</td>
+                      <td>
+                        @if (r.move && !archived()) {
+                          <button
+                            uiButton="text"
+                            size="small"
+                            type="button"
+                            [attr.aria-label]="
+                              '移給別人：' + r.who + '的' + r.piece + (r.fallen ? '（歸主人）' : '')
+                            "
+                            (click)="move(card.bundle, r.move)"
+                          >
+                            移給別人
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              @if (card.total) {
+                <p class="owner-total" data-testid="owner-total">{{ card.total }}</p>
+              }
+            }
+          </article>
+        } @empty {
+          <ui-empty message="還沒有人開套" />
+        }
+      </ui-sheet>
+    }
+  }
+</section>

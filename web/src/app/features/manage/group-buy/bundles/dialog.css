@@ -1,0 +1,45 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+p {
+  margin: 0;
+}
+
+.notice {
+  padding: 8px 12px;
+  border-left: 3px solid var(--danger);
+  font-weight: 700;
+}
+
+.notice:empty {
+  display: none;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.find ui-field {
+  flex: 1 1 220px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pieces {
+  padding-left: 44px;
+}

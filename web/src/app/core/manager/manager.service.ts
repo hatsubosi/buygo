@@ -8,13 +8,19 @@ import {
   type AddOrderAdjustmentRequestSchema,
   type AddOrderPaymentRequestSchema,
   type AddTrackingNumberRequestSchema,
+  type AdvanceBundlesRequestSchema,
   type AdjustOrderRequestSchema,
   type AdvanceStatusRequestSchema,
+  type ChangeBundleOwnerRequestSchema,
   type Cost,
   type CostInputSchema,
   type FailSpecItemsRequestSchema,
   type GroupBuy,
+  type FailBundleRequestSchema,
   type ListGroupBuyOrdersRequestSchema,
+  type MoveBundleItemRequestSchema,
+  type OpenBundleRequestSchema,
+  type PreviewBundleChangeRequestSchema,
   type PreviewAdvanceRequestSchema,
   type SetOrderPickupRequestSchema,
 } from '../api/gen/buygo/v1/groupbuy_pb';
@@ -142,6 +148,32 @@ export class ManagerService {
 
   failSpecItems(req: Init<typeof FailSpecItemsRequestSchema>) {
     return this.client.failSpecItems(req);
+  }
+
+  // --- Bundles, managed as a whole (A-23). ---
+
+  openBundle(req: Init<typeof OpenBundleRequestSchema>) {
+    return this.client.openBundle(req);
+  }
+
+  changeBundleOwner(req: Init<typeof ChangeBundleOwnerRequestSchema>) {
+    return this.client.changeBundleOwner(req);
+  }
+
+  previewBundleChange(req: Init<typeof PreviewBundleChangeRequestSchema>) {
+    return this.client.previewBundleChange(req);
+  }
+
+  moveBundleItem(req: Init<typeof MoveBundleItemRequestSchema>) {
+    return this.client.moveBundleItem(req);
+  }
+
+  advanceBundles(req: Init<typeof AdvanceBundlesRequestSchema>) {
+    return this.client.advanceBundles(req);
+  }
+
+  failBundle(req: Init<typeof FailBundleRequestSchema>) {
+    return this.client.failBundle(req);
   }
 
   // --- Orders: A-8, A-8b. ---

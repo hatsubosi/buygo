@@ -13,7 +13,9 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { Busy } from '../../../../core/layout/busy';
 import { Viewport } from '../../../../core/layout/viewport';
+import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { FavoritesService } from '../../../../core/user/favorites.service';
 import { groupRows, ProgressPageComponent } from './progress-page.component';
 
 function row(
@@ -66,6 +68,14 @@ async function setup(
       provideRouter([]),
       { provide: Viewport, useValue: { wide: signal(wide), calm: signal(false) } },
       { provide: ManagerService, useValue: manager },
+      {
+        provide: GroupBuyService,
+        useValue: {
+          getGroupBuy: vi.fn(async () => ({ products: [] })),
+          listBundles: vi.fn(async () => []),
+        },
+      },
+      { provide: FavoritesService, useValue: {} },
       ...(routeId
         ? [
             {
@@ -492,5 +502,19 @@ describe('a bundle on 到貨進度', () => {
     const { el } = await setup(pieces);
     expect(el.querySelector('[data-testid="batch-link"]')).toBeNull();
     expect(el.textContent).toContain('目前沒有可以推進的商品');
+  });
+
+  it('keeps the hints about pressing a number or a row only where something can be pressed', async () => {
+    const mixed = await setup([...ROWS, ...pieces]);
+    expect(mixed.el.textContent).toContain('點一列，推進這個規格的狀態。');
+    expect(mixed.el.textContent).toContain('點一個數字，推進那個規格');
+    TestBed.resetTestingModule();
+    const boxes = await setup(pieces);
+    expect(boxes.el.textContent).not.toContain('點一列');
+    expect(boxes.el.textContent).not.toContain('點一個數字');
+    expect(boxes.el.querySelector('[data-testid="bundle-section"]')).not.toBeNull();
+    TestBed.resetTestingModule();
+    const plain = await setup(ROWS);
+    expect(plain.el.querySelector('[data-testid="bundle-section"]')).toBeNull();
   });
 });

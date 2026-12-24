@@ -47,6 +47,11 @@ const OUTCOME_UNKNOWN: readonly Code[] = [
   Code.DataLoss,
 ];
 
+/** Whether a failed write may have been made: a lost answer, a timeout, a broken server. */
+export function outcomeUnknown(err: unknown): boolean {
+  return !isRefusal(err);
+}
+
 /** Whether the server itself turned the request down, so that nothing was written. */
 function isRefusal(err: unknown): boolean {
   return err instanceof ConnectError && !OUTCOME_UNKNOWN.includes(err.code);

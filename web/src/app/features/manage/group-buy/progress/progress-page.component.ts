@@ -37,6 +37,7 @@ import { STATUS_TONES, UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from './group-buy-id';
+import { BundleSectionComponent } from '../bundles/bundle-section';
 import { fullName } from './progress-actions';
 import {
   ALL_STATUSES,
@@ -128,6 +129,7 @@ function isPhoneWidth(): boolean {
   selector: 'app-progress-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BundleSectionComponent,
     NgTemplateOutlet,
     RouterLink,
     SpecPanelComponent,
@@ -184,6 +186,9 @@ export class ProgressPageComponent implements OnInit {
   protected readonly stationNames = STOP_NAMES;
 
   protected readonly groups = computed(() => groupRows(this.rows()));
+  /** Somebody can press a row: a bundle's piece cannot be (BD-37). */
+  protected readonly hasSpec = computed(() => this.rows().some((r) => !r.bundle));
+  protected readonly hasBundle = computed(() => this.rows().some((r) => r.bundle));
   /** Phones list only the specs somebody ordered, until the rest is asked for. */
   protected readonly showAll = signal(false);
   protected readonly nobodyOrdered = computed(
@@ -196,6 +201,7 @@ export class ProgressPageComponent implements OnInit {
           .map((g) => ({ ...g, rows: g.rows.filter((r) => r.total > 0) }))
           .filter((g) => g.rows.length > 0),
   );
+  protected readonly phoneRowsPressable = computed(() => this.phoneGroups().some((g) => !g.bundle));
   protected readonly cards = computed(() => overviewCards(this.rows(), this.buyerCount()));
   protected readonly totals = computed(() =>
     this.statuses.map((s) => this.rows().reduce((t, r) => t + quantityIn(r, s.status), 0)),

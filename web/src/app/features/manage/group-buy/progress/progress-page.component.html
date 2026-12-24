@@ -128,8 +128,10 @@
               (moved)="afterMove()"
               (stale)="load()"
             />
-          } @else {
+          } @else if (hasSpec()) {
             <p class="hint">點一個數字，推進那個規格在那個狀態的貨。</p>
+          } @else {
+            <p class="hint">套組要整套處理，請在下面的套組區推進。</p>
           }
         </ui-sheet>
         @if (wide()) {
@@ -196,8 +198,14 @@
           </button>
         }
       </ui-sheet>
-      <p class="hint">點一列，推進這個規格的狀態。</p>
+      @if (phoneRowsPressable()) {
+        <p class="hint">點一列，推進這個規格的狀態。</p>
+      }
     </div>
+
+    @if (hasBundle()) {
+      <app-bundle-section [groupBuyId]="id" [archived]="archived()" (changed)="load()" />
+    }
 
     <ng-template #phoneRow let-r="r">
       <span class="spec-top">

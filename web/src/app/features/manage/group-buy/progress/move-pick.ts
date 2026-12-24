@@ -85,6 +85,8 @@ export class MovePickComponent {
   readonly disabled = input(false);
   /** Said in place of the sentence (目前沒有可以推進的商品). */
   readonly note = input('');
+  /** Leaves 失敗 out: a bundle fails as a whole, from its own card. */
+  readonly noFail = input(false);
   readonly fromPicked = output<S>();
   readonly toPicked = output<S>();
 
@@ -95,7 +97,9 @@ export class MovePickComponent {
   protected readonly fromLabel = computed(() => STATUS_LABELS[this.from()]);
   protected readonly toLabel = computed(() => STATUS_LABELS[this.to()]);
   protected readonly tos = computed(() =>
-    this.from() === S.UNSPECIFIED ? [] : toOptions(this.from()),
+    this.from() === S.UNSPECIFIED
+      ? []
+      : toOptions(this.from()).filter((o) => !this.noFail() || o.status !== S.FAILED),
   );
   /** A whole move is on screen: the sentence is the heavy one. */
   protected readonly moving = computed(

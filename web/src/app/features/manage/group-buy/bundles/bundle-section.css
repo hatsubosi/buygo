@@ -1,0 +1,101 @@
+.bundles {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.summary {
+  font-weight: 400;
+}
+
+.head,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.head .actions {
+  margin-left: auto;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+
+.pieces th[scope='row'] {
+  text-align: left;
+}
+
+.owner-total {
+  font-weight: 700;
+}
+
+/* A phone: each line of the table is a block, the column names hidden (9.5). */
+@media (max-width: 599px) {
+  .pieces thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .pieces,
+  .pieces tbody,
+  .pieces tr,
+  .pieces th,
+  .pieces td {
+    display: block;
+    width: auto;
+    text-align: left;
+  }
+
+  .pieces tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .pieces th,
+  .pieces td {
+    padding: 2px 0;
+    border: 0;
+  }
+}
