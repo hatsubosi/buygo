@@ -21,6 +21,9 @@ import type { SummaryLine } from './shop';
         <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="digits(line.amount)" />
       }
       <ui-summary-line sum label="商品小計（估計）" [value]="amount()" />
+      @if (withProposed()) {
+        <span uiSummaryFoot class="hint">含你提出的商品</span>
+      }
       @if (!closed()) {
         <span uiSummaryFoot class="hint">運費在下一步選取貨方式後加上。</span>
       }
@@ -58,6 +61,8 @@ export class CartSummaryComponent {
   readonly estimate = input.required<bigint>();
   readonly actionLabel = input.required<string>();
   readonly actionDisabled = input(false);
+  /** Some of the lines are products the member proposed. */
+  readonly withProposed = input(false);
   /** The group buy no longer takes changes: no word about the next step. */
   readonly closed = input(false);
   readonly action = output<void>();

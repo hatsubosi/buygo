@@ -17,6 +17,7 @@ import {
   desiredChanges,
   estimatedGoods,
   lockedFromOrder,
+  proposedLines,
   MAX_ITEM_QUANTITY,
   quantitiesFromOrder,
   specBounds,
@@ -71,6 +72,77 @@ describe('quantities from the order', () => {
       ['cap', 1],
     ]);
     expect(quantitiesFromOrder(undefined).size).toBe(0);
+  });
+});
+
+describe('products the member proposed (design 9.2)', () => {
+  const mine = (quantity: number, status = OrderItemStatus.UNORDERED, unitPrice?: bigint) =>
+    create(OrderItemSchema, {
+      specId: 'x',
+      productName: '限定玩偶',
+      specName: '紅',
+      quantity,
+      status,
+      unitPrice,
+      memberProposed: true,
+    });
+  const proposed = [create(ProductSchema, { id: 'px', specs: [spec('x', { priceFinal: 50n })] })];
+  const withMine = (...more: ReturnType<typeof item>[]) =>
+    create(OrderSchema, {
+      items: [item('s', 2), ...more],
+      goodsAmount: 50n + 180n,
+    });
+
+  it('keeps them out of the choice and of what is saved', () => {
+    const o = withMine(mine(2, OrderItemStatus.UNORDERED, 90n), mine(1, OrderItemStatus.ORDERED));
+    expect([...quantitiesFromOrder(o)]).toEqual([['s', 2]]);
+    expect([...lockedFromOrder(o)]).toEqual([]);
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', products, o, false, proposed);
+    expect(c.quantities().has('x')).toBe(false);
+    expect(c.set('s', 0)).toBeUndefined();
+    expect(c.desired()).toEqual([{ specId: 's', quantity: 0 }]);
+  });
+
+  it('shows each as one read-only row at its own prices and counts them', () => {
+    const o = withMine(
+      mine(2, OrderItemStatus.UNORDERED, 90n),
+      mine(1, OrderItemStatus.ORDERED, 80n),
+      mine(5, OrderItemStatus.FAILED, 90n),
+    );
+    expect(proposedLines(o, proposed)).toEqual([
+      { specId: 'x', name: '限定玩偶・紅', quantity: 3, amount: 260n },
+    ]);
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', products, o, false, proposed);
+    expect(c.count()).toBe(5);
+    expect(c.set('s', 3)).toBeUndefined();
+    expect(c.estimate()).toBe(75n + 260n);
+    // Unchanged, the amount is the server's.
+    expect(c.set('s', 2)).toBeUndefined();
+    expect(c.estimate()).toBe(230n);
+  });
+
+  it('prices a whole-order line, which has no price, from the proposed product', () => {
+    const o = withMine(mine(2));
+    expect(proposedLines(o, proposed)[0].amount).toBe(100n);
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', products, o);
+    c.updateProducts(products, false, proposed);
+    c.set('s', 3);
+    expect(c.estimate()).toBe(75n + 100n);
+  });
+
+  it('does not put them back after signing in again', () => {
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', products, withMine(mine(2, OrderItemStatus.UNORDERED, 90n)), false, proposed);
+    c.set('s', 3);
+    c.stash('u1');
+    expect(sessionStorage.getItem(CART_STASH_KEY)).not.toContain('"x"');
+    // The manager took the proposed line down to one meanwhile.
+    c.start('gb', products, withMine(mine(1, OrderItemStatus.UNORDERED, 90n)), false, proposed);
+    expect(c.restore('u1')).toBe(true);
+    expect(c.desired()).toEqual([{ specId: 's', quantity: 3 }]);
   });
 });
 

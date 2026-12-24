@@ -40,11 +40,15 @@ export interface SpecBounds {
   maxReason?: 'PER_PERSON_LIMIT' | 'QUANTITY_EXCEEDED' | 'LINE_LIMIT';
 }
 
-/** The member's non-failed quantity per spec on their order (OR-03). */
+/**
+ * The member's non-failed quantity per spec on their order (OR-03). Lines of
+ * products they proposed are left out: those are not chosen here and are never
+ * sent with a save (see proposedLines).
+ */
 export function quantitiesFromOrder(order: Order | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const it of order?.items ?? []) {
-    if (it.status === ITEM_FAILED) continue;
+    if (it.status === ITEM_FAILED || it.memberProposed) continue;
     out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
   }
   return out;
@@ -54,7 +58,7 @@ export function quantitiesFromOrder(order: Order | undefined): Map<string, numbe
 export function lockedFromOrder(order: Order | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const it of order?.items ?? []) {
-    if (it.status === ITEM_FAILED || it.status === ITEM_UNORDERED) continue;
+    if (it.status === ITEM_FAILED || it.status === ITEM_UNORDERED || it.memberProposed) continue;
     out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
   }
   return out;
@@ -156,6 +160,43 @@ export function specGoods(
   return sum;
 }
 
+/** A read-only row of the summary: a product the member proposed, on their order. */
+export interface ProposedLine {
+  specId: string;
+  name: string;
+  quantity: number;
+  amount: bigint;
+}
+
+/**
+ * The non-failed lines of products the member proposed, one row per spec. They
+ * are no part of the choice, only of what the order will cost: a line counts
+ * at its own unit price, and under whole-order pricing, where it has none, at
+ * what `proposed` (GetGroupBuy's proposed_products) says today.
+ */
+export function proposedLines(
+  order: Order | undefined,
+  proposed: readonly Product[] = [],
+  vip = false,
+): ProposedLine[] {
+  const out = new Map<string, ProposedLine>();
+  for (const it of order?.items ?? []) {
+    if (!it.memberProposed || it.status === ITEM_FAILED) continue;
+    const spec = proposed.flatMap((p) => p.specs).find((s) => s.id === it.specId);
+    const price = it.unitPrice ?? (spec ? memberPrice(spec, vip) : 0n);
+    const line = out.get(it.specId) ?? {
+      specId: it.specId,
+      name: it.specName ? `${it.productName}・${it.specName}` : it.productName,
+      quantity: 0,
+      amount: 0n,
+    };
+    line.quantity += it.quantity;
+    line.amount += price * BigInt(it.quantity);
+    out.set(it.specId, line);
+  }
+  return [...out.values()];
+}
+
 /** By the time a line was ordered, then by ID. */
 function compareOrdered(a: OrderItem, b: OrderItem): number {
   const seconds = (a.orderedAt?.seconds ?? 0n) - (b.orderedAt?.seconds ?? 0n);
@@ -166,7 +207,8 @@ function compareOrdered(a: OrderItem, b: OrderItem): number {
 }
 
 /**
- * An estimate of the goods amount in TWD (specGoods over the chosen specs).
+ * An estimate of the goods amount in TWD (specGoods over the chosen specs,
+ * and proposedLines).
  * While nothing differs from `order` it is the server's own amount. Shown as
  * 估計 before saving; after saving the order's amounts are what counts.
  */
@@ -175,11 +217,13 @@ export function estimatedGoods(
   products: readonly Product[],
   vip = false,
   order?: Order,
+  proposed: readonly Product[] = [],
 ): bigint {
   if (order && desiredChanges(quantitiesFromOrder(order), quantities).length === 0) {
     return order.goodsAmount;
   }
   let sum = 0n;
+  for (const l of proposedLines(order, proposed, vip)) sum += l.amount;
   for (const p of products) {
     for (const s of p.specs) sum += specGoods(s, quantities.get(s.id) ?? 0, order, vip);
   }
@@ -214,6 +258,7 @@ export class GroupBuyCart {
   private readonly state = signal<{
     groupBuyId: string;
     products: readonly Product[];
+    proposed: readonly Product[];
     vip: boolean;
     order: Order | undefined;
     initial: Quantities;
@@ -222,6 +267,7 @@ export class GroupBuyCart {
   }>({
     groupBuyId: '',
     products: [],
+    proposed: [],
     vip: false,
     order: undefined,
     initial: new Map(),
@@ -239,7 +285,16 @@ export class GroupBuyCart {
   readonly quantities = computed(() => this.state().quantities);
   /** What the order held when it was read: what the member has ordered, whatever is chosen now. */
   readonly ordered = computed(() => this.state().initial);
-  readonly count = computed(() => totalCount(this.state().quantities));
+  /** The member's proposed products on their order: shown, not chosen. */
+  readonly proposedLines = computed(() =>
+    proposedLines(this.state().order, this.state().proposed, this.state().vip),
+  );
+  /** Units in the summary: the choice and the proposed lines. */
+  readonly count = computed(
+    () =>
+      totalCount(this.state().quantities) +
+      this.proposedLines().reduce((n, l) => n + l.quantity, 0),
+  );
   /** Estimated goods in TWD; label it 估計 (see estimatedGoods). */
   readonly estimate = computed(() =>
     estimatedGoods(
@@ -247,6 +302,7 @@ export class GroupBuyCart {
       this.state().products,
       this.state().vip,
       this.state().order,
+      this.state().proposed,
     ),
   );
   /** Whether anything differs from the order as read. */
@@ -260,11 +316,13 @@ export class GroupBuyCart {
     products: readonly Product[],
     order: Order | undefined,
     vip = false,
+    proposed: readonly Product[] = [],
   ): void {
     const initial = quantitiesFromOrder(order);
     this.state.set({
       groupBuyId,
       products,
+      proposed,
       vip,
       order,
       initial,
@@ -278,6 +336,7 @@ export class GroupBuyCart {
     this.state.set({
       groupBuyId: '',
       products: [],
+      proposed: [],
       vip: false,
       order: undefined,
       initial: new Map(),
@@ -290,8 +349,12 @@ export class GroupBuyCart {
    * Takes a newer read of the products (coming back from the detail page)
    * without touching the selection; updateOrder takes the order's.
    */
-  updateProducts(products: readonly Product[], vip = false): void {
-    this.state.update((s) => ({ ...s, products, vip }));
+  updateProducts(
+    products: readonly Product[],
+    vip = false,
+    proposed: readonly Product[] = [],
+  ): void {
+    this.state.update((s) => ({ ...s, products, proposed, vip }));
   }
 
   /**

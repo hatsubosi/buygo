@@ -121,10 +121,12 @@ export class ProductPageComponent {
       this.shop.products(),
       this.cart.vip(),
       this.cart.order(),
+      this.shop.proposedProducts(),
     );
     // An unchanged order's total is the server's, not an estimate.
     const estimated = this.wholeOrder() && !this.closed() && this.cart.changed();
-    return `共 ${totalCount(this.picked())} 件 ${formatTwd(goods)}${estimated ? '（估計）' : ''}`;
+    const proposed = this.cart.proposedLines().reduce((n, l) => n + l.quantity, 0);
+    return `共 ${totalCount(this.picked()) + proposed} 件 ${formatTwd(goods)}${estimated ? '（估計）' : ''}`;
   });
 
   constructor() {

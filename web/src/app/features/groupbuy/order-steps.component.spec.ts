@@ -65,6 +65,34 @@ const PRODUCTS = [
   }),
 ];
 
+/** One listed snack and two of a product the member proposed. */
+function withProposedLine() {
+  return create(OrderSchema, {
+    id: 'o1',
+    groupBuyId: 'g1',
+    goodsAmount: 680n,
+    items: [
+      {
+        id: 'i1',
+        specId: 's1',
+        quantity: 1,
+        status: OrderItemStatus.UNORDERED,
+        unitPrice: 320n,
+      },
+      {
+        id: 'i2',
+        specId: 'px-s',
+        productName: '限定玩偶',
+        specName: '紅',
+        quantity: 2,
+        status: OrderItemStatus.UNORDERED,
+        unitPrice: 180n,
+        memberProposed: true,
+      },
+    ],
+  });
+}
+
 async function setup<T>(component: new () => T, gb = groupBuy()) {
   const groupBuys = {
     getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: PRODUCTS }),
@@ -153,6 +181,17 @@ describe('NoticePageComponent', () => {
 });
 
 describe('CheckoutPageComponent', () => {
+  it('lists a proposed product beside the choice', async () => {
+    const t = await setup(CheckoutPageComponent);
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(withProposedLine());
+    filled(t);
+    const r = await render(t);
+    const side = must(r.el.querySelector('ui-summary'));
+    expect(side.textContent).toContain('你選了 3 件');
+    expect(side.textContent).toContain('限定玩偶・紅 ×2');
+    expect(side.textContent).toContain('含你提出的商品');
+  });
+
   it('sends a member who has not agreed back to the notice', async () => {
     const t = await setup(CheckoutPageComponent);
     await render(t);
@@ -284,6 +323,47 @@ describe('ConfirmPageComponent', () => {
     expect(failure?.querySelector('a')?.textContent).toContain('回去調整');
     expect(t.navigate).not.toHaveBeenCalledWith(['/g', 'g1', 'order']);
     expect(t.draft.filled()).toBe(true);
+  });
+
+  describe('an order with a proposed product', () => {
+    async function proposing() {
+      const t = await setup(ConfirmPageComponent);
+      t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(withProposedLine());
+      filled(t);
+      const r = await render(t);
+      return { ...t, ...r };
+    }
+
+    it('lists it, adds it to the subtotal and never sends it', async () => {
+      const t = await proposing();
+      t.cart.set('s1', 2);
+      await t.settle();
+      expect(t.el.textContent).toContain('訂購內容 · 4 件');
+      expect(t.el.textContent).toContain('限定玩偶・紅 ×2');
+      expect(t.el.textContent).toContain('含你提出的商品');
+      // 2 × 320 and 2 × 180, the store's 60 on top.
+      expect(t.el.textContent).toContain('1,000');
+      expect(t.el.textContent).toContain('NT$1,060');
+      must(t.button('送出訂單')).click();
+      await t.settle();
+      expect(t.groupBuys.saveMyOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ items: [{ specId: 's1', quantity: 2 }] }),
+      );
+    });
+
+    it('is not cancelled by taking every listed product off', async () => {
+      const t = await proposing();
+      t.cart.set('s1', 0);
+      await t.settle();
+      expect(t.button('取消訂單')).toBeUndefined();
+      expect(t.el.textContent).toContain('金額（估計）');
+      must(t.button('送出訂單')).click();
+      await t.settle();
+      expect(t.groupBuys.cancelOrder).not.toHaveBeenCalled();
+      expect(t.groupBuys.saveMyOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ items: [{ specId: 's1', quantity: 0 }] }),
+      );
+    });
   });
 
   describe('changing an order', () => {

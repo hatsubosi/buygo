@@ -108,9 +108,15 @@ export class ShopPageComponent {
     const contacts = this.groupBuy()?.settings?.organizerContacts;
     return isPublic(contacts) ? contacts : undefined;
   });
-  protected readonly lines = computed(() =>
-    summaryLines(this.shop.products(), this.cart.quantities(), this.cart.vip(), this.cart.order()),
-  );
+  protected readonly lines = computed(() => [
+    ...summaryLines(
+      this.shop.products(),
+      this.cart.quantities(),
+      this.cart.vip(),
+      this.cart.order(),
+    ),
+    ...this.cart.proposedLines(),
+  ]);
   /** The summary shows while one can order, or to reach an existing order. */
   protected readonly showSummary = computed(() => this.open() || !!this.shop.order());
   protected readonly actionLabel = computed(() => {

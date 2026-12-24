@@ -73,6 +73,17 @@ const PRODUCTS = [
   }),
 ];
 
+/** What 小明 (u1) and 阿華 (u2) proposed. */
+const PROPOSED = ['u1', 'u2'].map((owner) =>
+  create(ProductSchema, {
+    id: `by-${owner}`,
+    name: `限定玩偶 ${owner}`,
+    proposer: create(UserRefSchema, { id: owner }),
+    memberProposed: true,
+    specs: [create(ProductSpecSchema, { id: `spec-${owner}`, isDefault: true, priceFinal: 180n })],
+  }),
+);
+
 const item = (id: string, specId: string, quantity: number, status: S) =>
   create(OrderItemSchema, {
     id,
@@ -167,7 +178,7 @@ async function setup(o: Setup = {}) {
     listGroupBuyOrders: vi.fn().mockResolvedValue({ orders: [], pageInfo: { total: 0 } }),
   };
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products }),
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products, proposedProducts: PROPOSED }),
     listVips: vi.fn().mockResolvedValue((vips ?? []).map((id) => ({ id }))),
   };
   if (readError) groupBuys.getGroupBuy.mockRejectedValue(readError);
@@ -787,5 +798,31 @@ describe('the prices on the adjust screen', () => {
       ?.click();
     await t.settle();
     expect(row(t)).toBe('NT$320');
+  });
+});
+
+describe('AdjustOrderPageComponent and proposed products', () => {
+  async function offered(t: Awaited<ReturnType<typeof setup>>): Promise<string[]> {
+    const open = vi
+      .spyOn(TestBed.inject(UiDialog), 'open')
+      .mockReturnValue({ closed: of(undefined) } as never);
+    button(t.el, '加入其他商品').click();
+    return (open.mock.calls[0][1]?.data as AddProductsData).products.map((p) => p.id);
+  }
+
+  it("offers the order owner's own, so that one taken off can be added back", async () => {
+    const t = await setup();
+    expect(await offered(t)).toEqual(['p1', 'p2', 'by-u1']);
+  });
+
+  it('offers them on a new order once the person is looked up', async () => {
+    const t = await setup({ orderId: null });
+    t.favorites.lookupUser.mockResolvedValue(
+      create(UserRefSchema, { id: 'u2', displayName: '阿華' }),
+    );
+    type(t.el, '[data-testid="lookup-id"]', 'u2');
+    button(t.el, '查詢').click();
+    await t.settle();
+    expect(await offered(t)).toEqual(['p1', 'p2', 'by-u2']);
   });
 });

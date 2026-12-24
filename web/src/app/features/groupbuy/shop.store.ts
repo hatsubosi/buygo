@@ -26,6 +26,7 @@ export class GroupBuyShop {
   private readonly _loadedFor = signal('');
   private readonly _groupBuy = signal<GroupBuy | null>(null);
   private readonly _products = signal<readonly Product[]>([]);
+  private readonly _proposedProducts = signal<readonly Product[]>([]);
   private readonly _order = signal<Order | undefined>(undefined);
   private readonly _loading = signal(false);
   private readonly _notFound = signal(false);
@@ -33,6 +34,8 @@ export class GroupBuyShop {
 
   readonly groupBuy = this._groupBuy.asReadonly();
   readonly products = this._products.asReadonly();
+  /** The proposed products the server lets this viewer read (PX-18). */
+  readonly proposedProducts = this._proposedProducts.asReadonly();
   /** The member's order here; undefined for a guest or without one. */
   readonly order = this._order.asReadonly();
   /** True only while nothing of this group buy is on screen yet. */
@@ -62,6 +65,7 @@ export class GroupBuyShop {
       this._loadedFor.set(key);
       this._groupBuy.set(null);
       this._products.set([]);
+      this._proposedProducts.set([]);
       this._order.set(undefined);
       this._loading.set(true);
     }
@@ -76,12 +80,14 @@ export class GroupBuyShop {
       if (!res.groupBuy) throw new ConnectError('', Code.NotFound);
       this._groupBuy.set(res.groupBuy);
       this._products.set(res.products);
+      const proposed = res.proposedProducts ?? [];
+      this._proposedProducts.set(proposed);
       this._order.set(order);
       if (!fresh && this.cart.groupBuyId() === id) {
-        this.cart.updateProducts(res.products, res.groupBuy.viewerIsVip);
+        this.cart.updateProducts(res.products, res.groupBuy.viewerIsVip, proposed);
         this.cart.updateOrder(order, isOpen(res.groupBuy, new Date()));
       } else {
-        this.cart.start(id, res.products, order, res.groupBuy.viewerIsVip);
+        this.cart.start(id, res.products, order, res.groupBuy.viewerIsVip, proposed);
         // As with a newer order: once nothing can be changed, a kept choice is dropped.
         if (isOpen(res.groupBuy, new Date())) this.cart.restore(this.auth.user()?.id ?? '');
         else this.cart.discardStash();

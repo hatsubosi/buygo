@@ -88,13 +88,16 @@ interface Options {
   signedIn?: boolean;
   productId?: string;
   products?: Product[];
+  proposedProducts?: Product[];
 }
 
 async function setup<T>(component: new () => T, o: Options = {}) {
   const groupBuys = {
-    getGroupBuy: vi
-      .fn()
-      .mockResolvedValue({ groupBuy: o.gb ?? groupBuy(), products: o.products ?? PRODUCTS }),
+    getGroupBuy: vi.fn().mockResolvedValue({
+      groupBuy: o.gb ?? groupBuy(),
+      products: o.products ?? PRODUCTS,
+      proposedProducts: o.proposedProducts ?? [],
+    }),
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(o.order),
   };
   const signedIn = signal(o.signedIn ?? false);
@@ -983,5 +986,76 @@ describe('held pieces at another price than today', () => {
       expect(t.el.textContent).not.toContain('照下單時的單價');
       TestBed.resetTestingModule();
     }
+  });
+});
+
+describe('ShopPageComponent with a product the member proposed', () => {
+  const order = () =>
+    create(OrderSchema, {
+      id: 'o1',
+      groupBuyId: 'g1',
+      goodsAmount: 680n,
+      items: [
+        create(OrderItemSchema, {
+          id: 'i1',
+          specId: 's-default',
+          quantity: 1,
+          unitPrice: 320n,
+          status: OrderItemStatus.UNORDERED,
+        }),
+        create(OrderItemSchema, {
+          id: 'i2',
+          specId: 'px-s',
+          productName: '限定玩偶',
+          specName: '紅',
+          quantity: 2,
+          unitPrice: 180n,
+          status: OrderItemStatus.UNORDERED,
+          memberProposed: true,
+        }),
+      ],
+    });
+
+  it('shows it as a row of the summary, not among the products, and keeps the way on', async () => {
+    const t = await setup(ShopPageComponent, { signedIn: true, order: order() });
+    const side = t.el.querySelector('ui-summary');
+    expect(side?.querySelector('h2')?.textContent).toBe('你選了 3 件');
+    expect(side?.textContent).toContain('限定玩偶・紅 ×2');
+    expect(side?.textContent).toContain('含你提出的商品');
+    expect(t.el.querySelectorAll('app-product-card')).toHaveLength(3);
+    await t.click('減少 白色戀人');
+    expect(side?.querySelector('h2')?.textContent).toBe('你選了 2 件');
+    expect(side?.textContent).toContain('NT$360');
+    expect(side?.querySelector<HTMLButtonElement>('button')?.disabled).toBe(false);
+    expect(TestBed.inject(GroupBuyCart).desired()).toEqual([{ specId: 's-default', quantity: 0 }]);
+  });
+
+  it('prices a whole-order line from the proposed products, on every read', async () => {
+    const wholeOrder = order();
+    wholeOrder.items[1].unitPrice = undefined;
+    const proposed = (priceFinal: bigint) =>
+      create(ProductSchema, { id: 'px', specs: [{ id: 'px-s', priceFinal }] });
+    const t = await setup(ShopPageComponent, {
+      signedIn: true,
+      order: wholeOrder,
+      proposedProducts: [proposed(150n)],
+    });
+    const side = t.el.querySelector('ui-summary');
+    await t.click('增加 黑 M');
+    // 320 + 280 listed, 2 × 150 proposed.
+    expect(side?.textContent).toContain('NT$900');
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: groupBuy(),
+      products: PRODUCTS,
+      proposedProducts: [proposed(200n)],
+    });
+    await TestBed.inject(GroupBuyShop).load('g1');
+    await t.settle();
+    expect(side?.textContent).toContain('NT$1,000');
+  });
+
+  it('says nothing about proposed products without one', async () => {
+    const t = await setup(ShopPageComponent);
+    expect(t.el.textContent).not.toContain('含你提出的商品');
   });
 });

@@ -50,6 +50,9 @@
             [value]="digits(line.amount)"
           />
         }
+        @if (cart.proposedLines().length > 0) {
+          <span class="hint">含你提出的商品</span>
+        }
         <ui-summary-line [label]="shippingLabel()" [value]="shippingText()" />
         <ui-summary-line sum [label]="sumLabel()" [value]="total()" />
         <button uiSummaryFoot uiButton="primary" type="button" (click)="next()">

@@ -154,7 +154,8 @@ export class AdjustOrderPageComponent implements OnInit {
   /** No such group buy: the head's 「我經營的」 is the only way back. */
   protected readonly groupMissing = computed(() => this.manager.frameFailure() === 'missing');
   protected readonly groupBuy = signal<GroupBuy | null>(null);
-  protected readonly products = signal<readonly Product[]>([]);
+  private readonly listed = signal<readonly Product[]>([]);
+  private readonly proposed = signal<readonly Product[]>([]);
   /** The group buy's VIPs, read only while it has a VIP rate (VP-07). */
   private readonly vipIds = signal<ReadonlySet<string>>(new Set());
   /** The order's member is one: the prices on screen are theirs, not mine. */
@@ -162,6 +163,14 @@ export class AdjustOrderPageComponent implements OnInit {
   protected readonly order = signal<Order | null>(null);
   /** The member: the order's user, or the one looked up on /new. */
   protected readonly user = signal<UserRef | null>(null);
+  /**
+   * What can be on this order: the listed products and the member's own
+   * proposed ones, so that one taken off can be put back.
+   */
+  protected readonly products = computed<readonly Product[]>(() => [
+    ...this.listed(),
+    ...this.proposed().filter((p) => p.proposer?.id === this.user()?.id),
+  ]);
 
   // --- /new: looking someone up. ---
   protected readonly userIdControl = new FormControl('', { nonNullable: true });
@@ -331,7 +340,8 @@ export class AdjustOrderPageComponent implements OnInit {
       const vips = gb.groupBuy?.vipExchangeRate ? await this.groupBuys.listVips(this.id) : [];
       this.vipIds.set(new Set(vips.map((u) => u.id)));
       this.groupBuy.set(gb.groupBuy ?? null);
-      this.products.set(gb.products);
+      this.listed.set(gb.products);
+      this.proposed.set(gb.proposedProducts ?? []);
       if (order) this.take(order.order ?? null, true);
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);

@@ -97,6 +97,9 @@
 
 <ng-template #amounts>
   <ui-summary-line label="商品小計" [value]="goods()" />
+  @if (cart.proposedLines().length > 0) {
+    <p class="muted small after">含你提出的商品</p>
+  }
   @if (atOrder()) {
     <ui-summary-line [label]="shippingLabel()" [value]="digits(shipping())" />
   } @else {

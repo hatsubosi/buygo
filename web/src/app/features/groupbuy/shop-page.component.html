@@ -60,6 +60,7 @@
         <app-cart-summary
           uiSide
           [lines]="lines()"
+          [withProposed]="cart.proposedLines().length > 0"
           [count]="cart.count()"
           [estimate]="cart.estimate()"
           [actionLabel]="actionLabel()"
