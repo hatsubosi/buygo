@@ -317,6 +317,21 @@ describe('ProgressPageComponent', () => {
   });
 });
 
+describe('a product a member proposed', () => {
+  const rows = [...ROWS, row('p3', '限定玩偶', 'x', '預設', { [S.ORDERED]: 2 }, true)];
+  rows[3].memberProposed = true;
+
+  it.each([true, false])('is tagged 代購 and comes last (wide: %s)', async (wide) => {
+    const { el } = await setup(rows, LifecycleStatus.CLOSED, [], '', wide);
+    const box = el.querySelector(
+      wide ? '[data-testid="progress-table"]' : '[data-testid="progress-cards"]',
+    );
+    const heads = [...(box?.querySelectorAll(wide ? 'th[scope="colgroup"]' : 'h3') ?? [])];
+    expect(heads.map((h) => !!h.querySelector('ui-tag'))).toEqual([false, false, true]);
+    expect(heads[2].querySelector('ui-tag')?.textContent?.trim()).toBe('代購');
+  });
+});
+
 describe('ProgressPageComponent tracking numbers', () => {
   const block = (el: HTMLElement) =>
     el.querySelector('[data-testid="tracking-numbers"]') as HTMLElement;

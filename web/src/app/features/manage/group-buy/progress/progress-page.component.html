@@ -55,7 +55,11 @@
             <tbody>
               <tr>
                 <th scope="colgroup" [attr.colspan]="statuses.length + 2">
-                  {{ g.product }}<span class="group-total">共 {{ g.total }} 件</span>
+                  {{ g.product }}
+                  @if (g.proposed) {
+                    <ui-tag tone="neutral">代購</ui-tag>
+                  }
+                  <span class="group-total">共 {{ g.total }} 件</span>
                 </th>
               </tr>
               @for (r of g.rows; track r.row.specId) {
@@ -147,7 +151,13 @@
         @for (g of phoneGroups(); track g.productId) {
           <section>
             <h3>
-              <span>{{ g.product }}</span><span class="muted">共 {{ g.total }} 件</span>
+              <span>
+                {{ g.product }}
+                @if (g.proposed) {
+                  <ui-tag tone="neutral">代購</ui-tag>
+                }
+              </span>
+              <span class="muted">共 {{ g.total }} 件</span>
             </h3>
             @for (r of g.rows; track r.row.specId) {
               <button type="button" class="spec" (click)="open(r.row)">

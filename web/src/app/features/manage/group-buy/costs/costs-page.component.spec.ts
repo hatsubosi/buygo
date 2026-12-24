@@ -561,6 +561,25 @@ describe('CostsPageComponent', () => {
     expect(manager.repriceOrders).toHaveBeenLastCalledWith('g1', false);
   });
 
+  it('shows the proxy fee totals of a re-price and names the change column for what it is', async () => {
+    const { el, manager, settle } = await setup();
+    manager.repriceOrders.mockResolvedValue({
+      rows: [create(RepriceRowSchema, { orderId: 'o1', payableChange: 112n })],
+      oldGoodsTotal: 5566n,
+      newGoodsTotal: 5566n,
+      oldProxyFeeTotal: 164n,
+      newProxyFeeTotal: 276n,
+    });
+    button(el, '以目前匯率重新計價所有訂單').click();
+    await settle();
+    expect(text(overlay().querySelector('[data-testid="reprice-fees"]'))).toBe('164 → 276');
+    expect(overlay().querySelector('.stats')?.textContent).toContain('代購費合計');
+    const heads = [...overlay().querySelectorAll('thead th')].map((h) => text(h));
+    expect(heads).toContain('應付變動');
+    expect(heads).not.toContain('商品金額變動');
+    expect(text(overlay().querySelector('td[data-label="應付變動"]'))).toBe('+112');
+  });
+
   it('does not re-price with a rate that is typed but not saved', async () => {
     // With orders the pricing mode is locked: a disabled field is not a change.
     const { el, manager, settle } = await setup(groupBuy({ orderCount: 3 }));

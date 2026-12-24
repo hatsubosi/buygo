@@ -256,8 +256,7 @@ export function todoRows(
         text = `${t.count} 筆付款待確認`;
         break;
       case TodoKind.REVIEW_PROPOSALS:
-        // The group buy's management pages: the review page comes later.
-        link = `/manage/g/${t.groupBuyId}`;
+        link = `/manage/g/${t.groupBuyId}/products/proposals`;
         text = `${t.count} 筆提出的商品要審核`;
         break;
       case TodoKind.CHOOSE_PICKUP:

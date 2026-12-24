@@ -268,3 +268,31 @@ describe('costs view', () => {
     expect(loss.revenue.map((l) => l.label)).toContain('加減項');
   });
 });
+
+describe('the proxy fee beside the goods', () => {
+  const totals = { rows: [], oldGoodsTotal: 5566n, newGoodsTotal: 5566n };
+
+  it('shows the fee totals of a re-price when there is a fee, old and new', () => {
+    const changed = repriceSummary({ ...totals, oldProxyFeeTotal: 164n, newProxyFeeTotal: 276n });
+    expect(changed.fee).toEqual({ before: '164', after: '276' });
+    expect(repriceSummary({ ...totals, oldProxyFeeTotal: 0n, newProxyFeeTotal: 0n }).fee).toBe(
+      undefined,
+    );
+  });
+
+  it('gives the fee its own row after 商品 in the profit view, when there is one', () => {
+    const view = profitView(
+      create(GetProfitSummaryResponseSchema, {
+        goodsRevenue: 5440n,
+        proxyFeeRevenue: 164n,
+        revenue: 5604n,
+      }),
+    );
+    expect(view.revenue.slice(0, 2)).toEqual([
+      { label: '商品', value: '5,440' },
+      { label: '代購費', value: '164' },
+    ]);
+    const without = profitView(create(GetProfitSummaryResponseSchema, { goodsRevenue: 5440n }));
+    expect(without.revenue.map((l) => l.label)).not.toContain('代購費');
+  });
+});

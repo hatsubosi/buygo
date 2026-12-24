@@ -56,6 +56,8 @@ import { TrackingNumbersComponent, type TrackingTarget } from '../tracking/track
 export interface ProductGroup {
   productId: string;
   product: string;
+  /** A member proposed it and it is not listed (they come last, PX-33). */
+  proposed: boolean;
   total: number;
   rows: {
     row: SpecSummaryRow;
@@ -76,7 +78,13 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
   for (const row of rows) {
     let group = groups.at(-1);
     if (group?.productId !== row.productId) {
-      group = { productId: row.productId, product: row.productName, total: 0, rows: [] };
+      group = {
+        productId: row.productId,
+        product: row.productName,
+        proposed: row.memberProposed,
+        total: 0,
+        rows: [],
+      };
       groups.push(group);
     }
     const total = totalOf(row);

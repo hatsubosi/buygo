@@ -54,6 +54,12 @@ export interface RepriceDialogData {
             <span>商品金額合計</span>
             <strong data-testid="reprice-totals">{{ s.oldTotal }} → {{ s.newTotal }}</strong>
           </div>
+          @if (s.fee; as fee) {
+            <div class="stat">
+              <span>代購費合計</span>
+              <strong data-testid="reprice-fees">{{ fee.before }} → {{ fee.after }}</strong>
+            </div>
+          }
           <div class="stat">
             <span>會變成應退</span><strong>{{ s.refunds }} 人</strong>
           </div>
@@ -69,7 +75,7 @@ export interface RepriceDialogData {
                 <tr>
                   <th scope="col">成員</th>
                   <th scope="col" class="num">原應付</th>
-                  <th scope="col" class="num">商品金額變動</th>
+                  <th scope="col" class="num">應付變動</th>
                   <th scope="col" class="num">新應付</th>
                   <th scope="col" class="num">已確認的付款</th>
                   <th scope="col" class="num">新的差額</th>
@@ -80,7 +86,7 @@ export interface RepriceDialogData {
                   <tr>
                     <th scope="row">{{ l.name }}</th>
                     <td class="num muted" data-label="原應付">{{ l.oldPayable }}</td>
-                    <td class="num" data-label="商品金額變動">{{ l.change }}</td>
+                    <td class="num" data-label="應付變動">{{ l.change }}</td>
                     <td class="num strong" data-label="新應付">{{ l.newPayable }}</td>
                     <td class="num" data-label="已確認的付款">
                       {{ l.confirmed }}

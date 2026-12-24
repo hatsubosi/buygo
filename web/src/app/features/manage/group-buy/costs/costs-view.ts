@@ -190,19 +190,26 @@ export interface RepriceSummary {
   refunds: number;
   /** New difference above 0: they still owe. */
   due: number;
+  /** 代購費合計 before and after; undefined when there is none either way. */
+  fee?: { before: string; after: string };
 }
 
 export function repriceSummary(res: {
   rows: readonly RepriceRow[];
   oldGoodsTotal: bigint;
   newGoodsTotal: bigint;
+  oldProxyFeeTotal?: bigint;
+  newProxyFeeTotal?: bigint;
 }): RepriceSummary {
+  const before = res.oldProxyFeeTotal ?? 0n;
+  const after = res.newProxyFeeTotal ?? 0n;
   return {
     people: res.rows.length,
     oldTotal: plain(res.oldGoodsTotal),
     newTotal: plain(res.newGoodsTotal),
     refunds: res.rows.filter((r) => r.newDifference < 0n).length,
     due: res.rows.filter((r) => r.newDifference > 0n).length,
+    fee: before || after ? { before: plain(before), after: plain(after) } : undefined,
   };
 }
 
@@ -254,10 +261,11 @@ export interface ProfitView {
 
 /** The profit estimate as GetProfitSummary gives it (CO-08); no original-currency totals. */
 export function profitView(p: GetProfitSummaryResponse): ProfitView {
-  const revenue: ProfitLine[] = [
-    { label: '商品', value: plain(p.goodsRevenue) },
-    { label: '已確定的分攤', value: plain(p.shareRevenue) },
-  ];
+  const revenue: ProfitLine[] = [{ label: '商品', value: plain(p.goodsRevenue) }];
+  if (p.proxyFeeRevenue !== 0n) {
+    revenue.push({ label: '代購費', value: plain(p.proxyFeeRevenue) });
+  }
+  revenue.push({ label: '已確定的分攤', value: plain(p.shareRevenue) });
   if (p.adjustments !== 0n) revenue.push({ label: '加減項', value: plain(p.adjustments) });
   revenue.push(
     { label: '收入合計', value: plain(p.revenue), strong: true },

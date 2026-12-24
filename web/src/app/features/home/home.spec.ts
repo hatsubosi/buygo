@@ -248,7 +248,9 @@ describe('todoRows and emptyText', () => {
       [create(TodoSchema, { kind: TodoKind.REVIEW_PROPOSALS, groupBuyId: 'g1', count: 3 })],
       [],
     );
-    expect(rows.map((r) => [r.text, r.link])).toEqual([['3 筆提出的商品要審核', '/manage/g/g1']]);
+    expect(rows.map((r) => [r.text, r.link])).toEqual([
+      ['3 筆提出的商品要審核', '/manage/g/g1/products/proposals'],
+    ]);
   });
 
   it('asks for the rest of a partial report', () => {
