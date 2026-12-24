@@ -93,6 +93,9 @@ func getGroupBuy(db *gorm.DB, id string) (*groupbuy.GroupBuy, error) {
 	if err := fillOrderedQuantities(db, gb); err != nil {
 		return nil, err
 	}
+	if err := fillBundles(db, gb); err != nil {
+		return nil, err
+	}
 	return gb, nil
 }
 
@@ -114,6 +117,9 @@ func getGroupBuys(db *gorm.DB, ids []string) (map[string]*groupbuy.GroupBuy, err
 		gbs = append(gbs, gb)
 	}
 	if err := fillOrderedQuantities(db, gbs...); err != nil {
+		return nil, err
+	}
+	if err := fillBundles(db, gbs...); err != nil {
 		return nil, err
 	}
 	return out, nil

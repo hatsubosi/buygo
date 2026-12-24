@@ -5,7 +5,10 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
 
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
@@ -74,4 +77,131 @@ func (r *GroupBuyRepository) ListPastBundles(ctx context.Context, userID, name, 
 		b.Pieces = append(b.Pieces, groupbuy.PastPiece{Name: pc.Name, BundleQuantity: pc.BundleQuantity, PriceOriginal: pc.PriceOriginal})
 	}
 	return out, int(total), nil
+}
+
+// fillBundles sets the opened bundles of every bundle product of the group
+// buys, with what is held in each, in two queries for all of them; none when
+// there is no bundle product.
+func fillBundles(db *gorm.DB, gbs ...*groupbuy.GroupBuy) error {
+	products := map[string]*groupbuy.Product{}
+	var ids []string
+	for _, gb := range gbs {
+		for _, p := range gb.Products {
+			if p.IsBundle() {
+				p.Bundles = nil
+				products[p.ID] = p
+				ids = append(ids, p.ID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var models []*model.Bundle
+	if err := db.Where("product_id IN ?", ids).Order("number").Find(&models).Error; err != nil {
+		return err
+	}
+	if len(models) == 0 {
+		return nil
+	}
+	byID := make(map[string]*groupbuy.Bundle, len(models))
+	bundleIDs := make([]string, 0, len(models))
+	for _, m := range models {
+		b := m.ToDomain()
+		byID[b.ID] = b
+		bundleIDs = append(bundleIDs, b.ID)
+		products[b.ProductID].Bundles = append(products[b.ProductID].Bundles, b)
+	}
+	var held []struct {
+		BundleID string
+		SpecID   string
+		Total    int
+	}
+	if err := db.Raw(`SELECT bundle_id, spec_id, sum(quantity) AS total FROM order_items
+		WHERE bundle_id IN ? AND status <> 'failed' GROUP BY bundle_id, spec_id`, bundleIDs).Scan(&held).Error; err != nil {
+		return err
+	}
+	for _, h := range held {
+		byID[h.BundleID].Claimed[h.SpecID] = h.Total
+	}
+	return nil
+}
+
+// withBundles sets, in one query for all the orders, the bundles their members
+// own and, on each line of a bundle, the bundle's number and whether it is
+// settled.
+func withBundles(db *gorm.DB, orderIDs []string, byID map[string]*groupbuy.Order) error {
+	var rows []struct {
+		model.Bundle `gorm:"embedded"`
+		OrderID      string
+		Owned        bool
+	}
+	if err := db.Raw(`SELECT b.*, o.id AS order_id, b.owner_id = o.user_id AS owned
+		FROM orders o JOIN products p ON p.group_buy_id = o.group_buy_id JOIN bundles b ON b.product_id = p.id
+		WHERE o.id IN ? AND (b.owner_id = o.user_id
+			OR EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.id AND oi.bundle_id = b.id))
+		ORDER BY p.sort_order, p.id, b.number`, orderIDs).Scan(&rows).Error; err != nil {
+		return err
+	}
+	for _, row := range rows {
+		o := byID[row.OrderID]
+		for _, it := range o.Items {
+			if it.BundleID == row.ID {
+				it.BundleNumber, it.BundleSettled = row.Number, row.SettledAt != nil
+			}
+		}
+		if row.Owned && row.FailedAt == nil {
+			o.OwnedBundles = append(o.OwnedBundles, row.Bundle.ToDomain())
+		}
+	}
+	return nil
+}
+
+// specsOfProductsSQL lists the specs of the listed products among the IDs
+// that belong to the group buy.
+const specsOfProductsSQL = `SELECT s.id, s.product_id FROM product_specs s JOIN products p ON p.id = s.product_id
+	WHERE p.id IN ? AND p.group_buy_id = ? AND p.proposed_by IS NULL`
+
+type productSpecID struct{ ID, ProductID string }
+
+// bundleSpecIDs are all the specs of the products a bundle is written for, to
+// be locked before it is; domainerr.ErrNotFound for a product with none.
+func bundleSpecIDs(tx *gorm.DB, groupBuyID string, productIDs []string) ([]string, error) {
+	if len(productIDs) == 0 {
+		return nil, nil
+	}
+	var rows []productSpecID
+	if err := tx.Raw(specsOfProductsSQL, productIDs, groupBuyID).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	found := map[string]bool{}
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		found[r.ProductID] = true
+		out = append(out, r.ID)
+	}
+	for _, id := range productIDs {
+		if !found[id] {
+			return nil, domainerr.ErrNotFound
+		}
+	}
+	return out, nil
+}
+
+// checkWholeProducts, after the locks, is a conflict when a product gained a
+// spec that was not locked while this waited.
+func checkWholeProducts(tx *gorm.DB, groupBuyID string, productIDs []string, locked map[string]*groupbuy.LockedSpec) error {
+	if len(productIDs) == 0 {
+		return nil
+	}
+	var rows []productSpecID
+	if err := tx.Raw(specsOfProductsSQL, productIDs, groupBuyID).Scan(&rows).Error; err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if locked[r.ID] == nil {
+			return conflict()
+		}
+	}
+	return nil
 }

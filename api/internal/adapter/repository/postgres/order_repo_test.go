@@ -141,7 +141,7 @@ func TestGroupBuyRepository_SaveOrderChangeOnLockedItemConflicts(t *testing.T) {
 		orderrow.Line{ProductID: testid.ID("gb1-prod"), SpecID: spec, Quantity: 2, Status: groupbuy.OrderItemStatusOrdered})
 
 	for _, qty := range []int{0, 1} {
-		_, _, err := repo.SaveOrder(ctx, gbID, testid.ID("u1"), []string{spec},
+		_, _, err := repo.SaveOrder(ctx, gbID, testid.ID("u1"), []string{spec}, nil,
 			func(groupbuy.OrderTx, *groupbuy.GroupBuy) (*groupbuy.Order, error) {
 				// CHECK constraints apply before ON CONFLICT DO NOTHING does.
 				return &groupbuy.Order{ID: testid.ID("o-new"), GroupBuyID: gbID, UserID: testid.ID("u1"),

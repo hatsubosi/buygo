@@ -302,6 +302,9 @@ type Product struct {
 	// for an ordinary one. BundleMax is how many at most (BD-01).
 	BundleOpening BundleOpening
 	BundleMax     int
+	// Bundles are the opened bundles of a bundle product, by number, the
+	// failed ones included.
+	Bundles []*Bundle
 }
 
 // Overrides reports whether the product has its own rate or rounding.
@@ -434,11 +437,14 @@ type Order struct {
 	PickupCode string
 	// VIP says whether the member is on the group buy's VIP list, as read with
 	// the order; it is never written with the order.
-	VIP             bool
-	Items           []*OrderItem
-	Payments        []*payment.Record // loaded only where the amounts are needed
-	Adjustments     []*Adjustment     // loaded with Payments
-	CostShares      []*OrderCostShare // the confirmed ones, loaded with Payments
+	VIP         bool
+	Items       []*OrderItem
+	Payments    []*payment.Record // loaded only where the amounts are needed
+	Adjustments []*Adjustment     // loaded with Payments
+	CostShares  []*OrderCostShare // the confirmed ones, loaded with Payments
+	// OwnedBundles are the bundles of the group buy the member owns that
+	// have not failed, loaded with Payments and never written with the order.
+	OwnedBundles    []*Bundle
 	TrackingNumbers []*TrackingNumber // the domestic ones (TN-01), loaded with Payments
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -653,7 +659,9 @@ type Repository interface {
 	// algorithms.md: the group buy row FOR SHARE (loaded and passed to
 	// prepare, which checks it and returns the order row to create if userID
 	// has none, or nil to create none); then the specs in specIDs FOR UPDATE
-	// by ID, each of which must belong to the group buy and be a listed
+	// by ID, together with every spec of each product in bundleProducts (a
+	// bundle is written only with all of them locked; a spec gained meanwhile
+	// is a conflict), each of which must belong to the group buy and be a listed
 	// product's or userID's own proposed one (else domainerr.ErrNotFound, PX-20); then INSERT ... ON CONFLICT DO NOTHING of that
 	// order row and userID's order row FOR UPDATE, loaded with its items,
 	// payments and adjustments. change gets all of it, whether the order was
@@ -661,7 +669,7 @@ type Repository interface {
 	// order and prepare asked for none. It returns the order as stored (nil when deleted) and the group
 	// buy; on any error nothing is written. A conditional write that hits no
 	// row, a deadlock or a serialization failure is domainerr.ErrAborted.
-	SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs []string,
+	SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs, bundleProducts []string,
 		prepare func(tx OrderTx, gb *GroupBuy) (*Order, error),
 		change func(tx OrderTx, gb *GroupBuy, specs map[string]*LockedSpec, o *Order, isNew bool) (*OrderWrite, error),
 	) (*Order, *GroupBuy, error)
@@ -923,6 +931,10 @@ type OrderTx interface {
 	// UsedQuantity sums the non-failed quantity of the spec over every
 	// order (A-4).
 	UsedQuantity(specID string) (int, error)
+	// Bundle is the opened bundle with the ID, nil when there is none.
+	Bundle(id string) (*Bundle, error)
+	// InsertBundle stores a new bundle; false when the ID is taken.
+	InsertBundle(b *Bundle) (bool, error)
 	// User loads a user by ID; nil when there is none.
 	User(id string) (*user.User, error)
 }

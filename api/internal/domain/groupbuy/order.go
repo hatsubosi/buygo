@@ -186,6 +186,21 @@ func (g *GroupBuy) CancelBlocker(o *Order, now time.Time) error {
 	if g.EffectiveStatus(now) != GroupBuyStatusActive {
 		return domainerr.WithReason(domainerr.ErrFailedPrecondition, domainerr.ReasonNotOpen, "團購已經不是開放中，不能取消")
 	}
+	// BD-22: a bundle's owner answers for it; BD-18: nor does a settled
+	// bundle's piece go back.
+	if len(o.OwnedBundles) > 0 {
+		b := o.OwnedBundles[0]
+		return domainerr.WithDetail(domainerr.ErrFailedPrecondition,
+			domainerr.Detail{Reason: domainerr.ReasonBundleOwner, BundleID: b.ID},
+			fmt.Sprintf("你是第 %d 套的主人，請先取消那一套，或請主辦人換主人", b.Number))
+	}
+	for _, it := range o.Items {
+		if it.Status != OrderItemStatusFailed && it.BundleSettled {
+			return domainerr.WithDetail(domainerr.ErrFailedPrecondition,
+				domainerr.Detail{Reason: domainerr.ReasonBundleSettled, BundleID: it.BundleID},
+				"套組已經結算，不能取消，請聯絡主辦人")
+		}
+	}
 	for _, it := range o.Items {
 		if it.Status != OrderItemStatusFailed && it.Status != OrderItemStatusUnordered {
 			return fmt.Errorf("%w: 已有商品下單完成，不能取消，請聯絡主辦人", domainerr.ErrFailedPrecondition)

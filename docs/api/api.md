@@ -217,10 +217,12 @@
     - [ManagerGroupBuy](#buygo-v1-ManagerGroupBuy)
     - [MarkOrderDeliveredRequest](#buygo-v1-MarkOrderDeliveredRequest)
     - [MarkOrderDeliveredResponse](#buygo-v1-MarkOrderDeliveredResponse)
+    - [NewBundle](#buygo-v1-NewBundle)
     - [Order](#buygo-v1-Order)
     - [OrderAdjustment](#buygo-v1-OrderAdjustment)
     - [OrderCostShare](#buygo-v1-OrderCostShare)
     - [OrderItem](#buygo-v1-OrderItem)
+    - [OwnedBundle](#buygo-v1-OwnedBundle)
     - [PastBundle](#buygo-v1-PastBundle)
     - [PastPiece](#buygo-v1-PastPiece)
     - [Pickup](#buygo-v1-Pickup)
@@ -435,10 +437,11 @@ Attached to Connect errors as an error detail so clients can react without parsi
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| reason | [string](#string) |  | Stable machine-readable reason. The full list: QUANTITY_EXCEEDED not enough left of a spec or event item, or not enough in the source status when advancing (spec_id / event_item_id, remaining) PER_PERSON_LIMIT over the per-person limit of a spec (spec_id) BELOW_LOCKED wanted quantity is below what is already ordered (spec_id) NOT_OPEN the group buy or event is not open NOT_MODIFIABLE the event does not allow registrants to modify HAS_CONFIRMED_PAYMENT cannot cancel or remove: a confirmed payment exists BELOW_ATTENDED cannot reduce, drop, cancel or remove: seats already checked in HAS_CONFIRMED_SHARE cannot cancel or edit: a confirmed cost share exists NOTICE_REQUIRED the notice must be agreed to PICKUP_REQUIRED a pickup choice is required INVITE_UNUSABLE the invite is expired, revoked or already used DELETION_BLOCKED the caller cannot delete themselves yet; see GetMyDeletionBlockers SUSPENDED the caller is suspended CONFLICT the data changed underneath the request; safe to retry once |
+| reason | [string](#string) |  | Stable machine-readable reason. The full list: QUANTITY_EXCEEDED not enough left of a spec or event item, or not enough in the source status when advancing (spec_id / event_item_id, remaining) PER_PERSON_LIMIT over the per-person limit of a spec (spec_id) BELOW_LOCKED wanted quantity is below what is already ordered (spec_id) NOT_OPEN the group buy or event is not open NOT_MODIFIABLE the event does not allow registrants to modify HAS_CONFIRMED_PAYMENT cannot cancel or remove: a confirmed payment exists BELOW_ATTENDED cannot reduce, drop, cancel or remove: seats already checked in HAS_CONFIRMED_SHARE cannot cancel or edit: a confirmed cost share exists NOTICE_REQUIRED the notice must be agreed to PICKUP_REQUIRED a pickup choice is required INVITE_UNUSABLE the invite is expired, revoked or already used DELETION_BLOCKED the caller cannot delete themselves yet; see GetMyDeletionBlockers SUSPENDED the caller is suspended CONFLICT the data changed underneath the request; safe to retry once BUNDLE_SETTLED the bundle is settled: its claims no longer change (bundle_id) BUNDLE_LIMIT the product has as many bundles as it may BUNDLE_OWNER the owner of a bundle cannot do this (bundle_id) |
 | spec_id | [string](#string) |  | Set when the error is about one spec or one event item. |
 | event_item_id | [string](#string) |  |  |
 | remaining | [int32](#int32) |  | For QUANTITY_EXCEEDED: how many are still available. |
+| bundle_id | [string](#string) |  | Set when the error is about one opened bundle. |
 
 
 
@@ -3059,6 +3062,7 @@ One order item&#39;s part of an allocation.
 | ----- | ---- | ----- | ----------- |
 | spec_id | [string](#string) |  |  |
 | quantity | [int32](#int32) |  | Total non-failed quantity the member wants for this spec, including items already ordered. |
+| bundle_id | [string](#string) |  | Set for a piece of a bundle product, and only then: the opened bundle it is claimed in. quantity is then the member&#39;s claim in that bundle. |
 
 
 
@@ -3852,6 +3856,23 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+<a name="buygo-v1-NewBundle"></a>
+
+### NewBundle
+A bundle a member opens and becomes the owner of.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  | A new UUID chosen by the client: the same request sent twice opens one bundle. |
+| product_id | [string](#string) |  |  |
+| pieces | [DesiredQuantity](#buygo-v1-DesiredQuantity) | repeated | The pieces claimed in it; their bundle_id is left empty. |
+
+
+
+
+
+
 <a name="buygo-v1-Order"></a>
 
 ### Order
@@ -3889,6 +3910,8 @@ Settings a creator or manager can edit. Used by create and update.
 | tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | Tracking numbers of the parcels sent domestically for this order, oldest first (TN-05: the order&#39;s owner and the people who run the group buy read them). Removed with the recipient data 90 days after the group buy was archived (TN-07). |
 | pickup_code | [string](#string) |  | The code behind the order&#39;s pickup QR. Only to the order&#39;s owner, in the responses of the RPCs only they can call; empty in every manager response (QR-03). |
 | proxy_fee | [int64](#int64) |  | The fee on proposed products over non-failed items (PX-28). Not part of goods_amount. |
+| bundles | [OwnedBundle](#buygo-v1-OwnedBundle) | repeated | The bundles this member owns in the group buy, failed ones left out, by product then number. |
+| bundles_fall_total | [int64](#int64) |  | What the unclaimed pieces of the unsettled bundles would add to the goods if nobody else claimed one, as claims stand now. |
 
 
 
@@ -3949,6 +3972,36 @@ Settings a creator or manager can edit. Used by create and update.
 | ordered_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | member_proposed | [bool](#bool) |  | The line is of a proposed product: its member cannot raise it (PX-16). |
 | unit_proxy_fee | [int64](#int64) | optional | Pinned fee of one unit (PX-25); 0 on a line without a fee. Unset under whole-order pricing, like unit_price. |
+| bundle_id | [string](#string) |  | A piece of a bundle product: the opened bundle it is in, and that bundle&#39;s number. Empty and 0 on an ordinary line. |
+| bundle_number | [int32](#int32) |  |  |
+| bundle_fallback | [bool](#bool) |  | Nobody claimed it and it fell to the bundle&#39;s owner. |
+
+
+
+
+
+
+<a name="buygo-v1-OwnedBundle"></a>
+
+### OwnedBundle
+A bundle the order&#39;s member owns, and what it comes to (amounts in TWD).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle_id | [string](#string) |  |  |
+| product_id | [string](#string) |  |  |
+| product_name | [string](#string) |  |  |
+| number | [int32](#int32) |  |  |
+| self_opened | [bool](#bool) |  | The owner opened it and keeps at least one piece. |
+| settled | [bool](#bool) |  |  |
+| ordered | [bool](#bool) |  |  |
+| unclaimed | [int32](#int32) |  | Pieces nobody holds; 0 once settled. |
+| fall_amount | [int64](#int64) |  | What falls to the owner, or fell once settled. |
+| can_cancel | [bool](#bool) |  | CancelMyBundle would go through. |
+| others_claimed | [bool](#bool) |  |  |
+| claimed_amount | [int64](#int64) |  | What the owner&#39;s own claims in it come to. |
+| owner_total | [int64](#int64) |  | Always claimed_amount &#43; fall_amount. |
 
 
 
@@ -4584,6 +4637,7 @@ Whether members may propose things to be bought (PX-01).
 | contact | [Contact](#buygo-v1-Contact) |  |  |
 | pickup | [Pickup](#buygo-v1-Pickup) |  | Required while the order has no pickup yet and the group buy&#39;s pickup timing is AT_ORDER. |
 | notice_agreed | [bool](#bool) |  | Required while the group buy has a notice and this order has no agreement time yet (the first save, or the first save by the member after a manager created the order). |
+| open_bundles | [NewBundle](#buygo-v1-NewBundle) | repeated | Bundles to open with this save, at most 10, each with at least one piece. |
 
 
 

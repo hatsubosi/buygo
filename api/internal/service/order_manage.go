@@ -68,7 +68,11 @@ func (s *GroupBuyService) ListGroupBuyOrders(ctx context.Context, in ListOrdersI
 		if !gb.MatchesOrderFilter(in.Filter, o, amounts) || !matchesQuery(o, query) {
 			continue
 		}
-		matched = append(matched, s.orderViewWith(gb, o, amounts))
+		v, err := s.orderViewWith(gb, o, amounts)
+		if err != nil {
+			return nil, err
+		}
+		matched = append(matched, v)
 	}
 	out.Total = len(matched)
 	start := min(offset, len(matched))

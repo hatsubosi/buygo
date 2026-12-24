@@ -2,9 +2,11 @@ package handler
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -127,4 +129,65 @@ func TestRule_BD08_HandlerCarriesPastBundles(t *testing.T) {
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 	_, err = list(context.Background(), "")
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+// Opening and claiming cross the API: the request's bundle IDs, the lines'
+// bundle and the owner's amounts.
+func TestRule_BD09_HandlerOpensAndClaims(t *testing.T) {
+	db, h, creator := newGBHandler(t)
+	gbID := createGBProto(t, h, creator, settingsProto()).Id
+	added, err := h.AddProduct(creator, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gbID,
+		Product: &v1.ProductInput{Name: "盒玩", PriceOriginal: "2500",
+			Bundle: &v1.BundleInput{Opening: v1.BundleOpening_BUNDLE_OPENING_MEMBERS, MaxBundles: 4},
+			Specs: []*v1.SpecInput{
+				{Name: "A", PriceOriginal: "1000", BundleQuantity: proto.Int32(2)},
+				{Name: "B", PriceOriginal: "500", BundleQuantity: proto.Int32(1)},
+			}}}))
+	require.NoError(t, err)
+	p := added.Msg.Product
+	a, b := p.Specs[0].Id, p.Specs[1].Id
+	setGBStatus(t, db, gbID, "open")
+	owner := fixtures.AuthContext(fixtures.User(t, db, "owner", user.RoleUser))
+	friendUser := fixtures.User(t, db, "friend", user.RoleUser)
+	friend := fixtures.AuthContext(friendUser)
+	bundle := uuid.NewString()
+	contact := &v1.Contact{Platform: v1.ContactPlatform_CONTACT_PLATFORM_LINE, Handle: "@o"}
+	res, err := h.SaveMyOrder(owner, connect.NewRequest(&v1.SaveMyOrderRequest{GroupBuyId: gbID, Contact: contact, NoticeAgreed: true,
+		OpenBundles: []*v1.NewBundle{{Id: strings.ToUpper(bundle), ProductId: p.Id,
+			Pieces: []*v1.DesiredQuantity{{SpecId: a, Quantity: 1}}}}}))
+	require.NoError(t, err)
+	o := res.Msg.Order
+	require.Len(t, o.Items, 1)
+	assert.Equal(t, []any{bundle, int32(1), false}, []any{o.Items[0].BundleId, o.Items[0].BundleNumber, o.Items[0].BundleFallback})
+	// At 0.23 down to tens: A is 230, B 110. One A and the B would fall.
+	want := &v1.OwnedBundle{BundleId: bundle, ProductId: p.Id, ProductName: "盒玩", Number: 1, SelfOpened: true,
+		Unclaimed: 2, FallAmount: 340, CanCancel: true, ClaimedAmount: 230, OwnerTotal: 570}
+	require.Len(t, o.Bundles, 1)
+	assert.True(t, proto.Equal(want, o.Bundles[0]), "got %v", o.Bundles[0])
+	assert.EqualValues(t, 340, o.BundlesFallTotal)
+
+	_, err = h.SaveMyOrder(friend, connect.NewRequest(&v1.SaveMyOrderRequest{GroupBuyId: gbID, Contact: contact, NoticeAgreed: true,
+		Items: []*v1.DesiredQuantity{{SpecId: b, Quantity: 2, BundleId: bundle}}}))
+	require.Equal(t, connect.CodeResourceExhausted, connect.CodeOf(err))
+	var cerr *connect.Error
+	require.ErrorAs(t, err, &cerr)
+	detail := errorDetail(t, cerr)
+	assert.Equal(t, []any{"QUANTITY_EXCEEDED", b, bundle, int32(1)}, []any{detail.Reason, detail.SpecId, detail.BundleId, detail.Remaining})
+
+	adjusted, err := h.AdjustOrder(creator, connect.NewRequest(&v1.AdjustOrderRequest{GroupBuyId: gbID, UserId: friendUser.ID,
+		Contact: contact, Items: []*v1.DesiredQuantity{{SpecId: b, Quantity: 1, BundleId: strings.ToUpper(bundle)}}}))
+	require.NoError(t, err)
+	require.Len(t, adjusted.Msg.Order.Items, 1)
+	assert.Equal(t, bundle, adjusted.Msg.Order.Items[0].BundleId)
+
+	for name, req := range map[string]*v1.SaveMyOrderRequest{
+		"a bundle ID":  {Items: []*v1.DesiredQuantity{{SpecId: a, Quantity: 1, BundleId: "no"}}},
+		"a new ID":     {OpenBundles: []*v1.NewBundle{{Id: "no", ProductId: p.Id}}},
+		"a product ID": {OpenBundles: []*v1.NewBundle{{Id: uuid.NewString(), ProductId: "no"}}},
+		"a piece's ID": {OpenBundles: []*v1.NewBundle{{Id: uuid.NewString(), ProductId: p.Id, Pieces: []*v1.DesiredQuantity{{SpecId: "no"}}}}},
+	} {
+		req.GroupBuyId, req.Contact = gbID, contact
+		_, err := h.SaveMyOrder(owner, connect.NewRequest(req))
+		assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), name)
+	}
 }

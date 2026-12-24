@@ -242,10 +242,15 @@ message ErrorDetail {
   //   DELETION_BLOCKED      the caller cannot delete themselves yet; see GetMyDeletionBlockers
   //   SUSPENDED             the caller is suspended
   //   CONFLICT              the data changed underneath the request; safe to retry once
+  //   BUNDLE_SETTLED        the bundle is settled: its claims no longer change (bundle_id)
+  //   BUNDLE_LIMIT          the product has as many bundles as it may
+  //   BUNDLE_OWNER          the owner of a bundle cannot do this (bundle_id)
   string reason = 1;
   // Set when the error is about one spec or one event item.
   string spec_id = 2;
   string event_item_id = 3;
   // For QUANTITY_EXCEEDED: how many are still available.
   int32 remaining = 4;
+  // Set when the error is about one opened bundle.
+  string bundle_id = 5;
 }

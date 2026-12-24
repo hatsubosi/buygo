@@ -20,6 +20,9 @@ const (
 	ReasonInviteUnusable      = "INVITE_UNUSABLE"       // ErrFailedPrecondition
 	ReasonDeletionBlocked     = "DELETION_BLOCKED"      // ErrFailedPrecondition
 	ReasonConflict            = "CONFLICT"              // ErrAborted
+	ReasonBundleSettled       = "BUNDLE_SETTLED"        // ErrFailedPrecondition
+	ReasonBundleLimit         = "BUNDLE_LIMIT"          // ErrResourceExhausted
+	ReasonBundleOwner         = "BUNDLE_OWNER"          // ErrFailedPrecondition
 )
 
 // Detail is what an error tells clients besides its message: common.proto's
@@ -32,6 +35,8 @@ type Detail struct {
 	EventItemID string
 	// Remaining is how many are still available, for QUANTITY_EXCEEDED.
 	Remaining int
+	// BundleID is set when the error is about one opened bundle.
+	BundleID string
 }
 
 // reasonError is a sentinel error with a message and a detail.

@@ -20,6 +20,16 @@ import (
 type DesiredQuantity struct {
 	SpecID   string
 	Quantity int
+	// BundleID is the opened bundle a piece is claimed in; empty for an
+	// ordinary spec.
+	BundleID string
+}
+
+// NewBundle is a bundle the member opens with the save.
+type NewBundle struct {
+	ID        string
+	ProductID string
+	Pieces    []DesiredQuantity // their BundleID empty
 }
 
 // ContactInput is how the organizer reaches the member (common Contact);
@@ -40,6 +50,7 @@ type SaveMyOrderInput struct {
 	Contact      ContactInput
 	Pickup       *PickupInput
 	NoticeAgreed bool
+	OpenBundles  []NewBundle
 }
 
 // OrderView is an order as its owner sees it: the order with items,
@@ -61,6 +72,20 @@ type OrderView struct {
 	PickupNote string
 	// PickupExternalURL is the store link that applies (A-18).
 	PickupExternalURL string
+	// Bundles are the ones the member owns, and BundlesFallTotal what their
+	// unclaimed pieces would add to the goods as claims stand.
+	Bundles          []*OwnedBundle
+	BundlesFallTotal int64
+}
+
+// OwnedBundle is one bundle of the member's with what it comes to.
+type OwnedBundle struct {
+	ID, ProductID, ProductName            string
+	Number                                int
+	SelfOpened, Settled, Ordered          bool
+	Unclaimed                             int
+	FallAmount, ClaimedAmount, OwnerTotal int64
+	CanCancel, OthersClaimed              bool
 }
 
 // ItemNames returns the product and spec names of an item of the order;
@@ -92,12 +117,12 @@ func (s *GroupBuyService) orderView(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*
 	if err != nil {
 		return nil, err
 	}
-	return s.orderViewWith(gb, o, gb.Pricing().Amounts(totals)), nil
+	return s.orderViewWith(gb, o, gb.Pricing().Amounts(totals))
 }
 
 // orderViewWith is orderView with the amounts already computed (the list
 // takes them from one aggregate query).
-func (s *GroupBuyService) orderViewWith(gb *groupbuy.GroupBuy, o *groupbuy.Order, amounts groupbuy.OrderAmounts) *OrderView {
+func (s *GroupBuyService) orderViewWith(gb *groupbuy.GroupBuy, o *groupbuy.Order, amounts groupbuy.OrderAmounts) (*OrderView, error) {
 	now := s.now()
 	status := gb.EffectiveStatus(now)
 	v := &OrderView{
@@ -114,7 +139,10 @@ func (s *GroupBuyService) orderViewWith(gb *groupbuy.GroupBuy, o *groupbuy.Order
 	if opt := gb.PickupOption(o.PickupType); opt != nil {
 		v.PickupNote = opt.Note
 	}
-	return v
+	if err := s.fillOwnedBundles(v, now); err != nil {
+		return nil, err
+	}
+	return v, nil
 }
 
 // checkContact validates and trims a contact (OR-11, OR-18).
@@ -141,11 +169,19 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 		return nil, false, ErrUnauthorized
 	}
 	contact, contactErr := checkContact(in.Contact)
-	specIDs, wants, inputErr := checkWants(in.Items)
+	openings, items, openErr := checkOpenings(in.OpenBundles, in.Items)
+	specIDs, wants, inputErr := checkWants(items)
+	if inputErr == nil {
+		inputErr = openErr
+	}
+	var bundleProducts []string
+	for _, nb := range openings {
+		bundleProducts = append(bundleProducts, nb.ProductID)
+	}
 
 	now := s.now()
 	var cancelled bool
-	stored, gb, err := s.repo.SaveOrder(ctx, in.GroupBuyID, c.id, specIDs,
+	stored, gb, err := s.repo.SaveOrder(ctx, in.GroupBuyID, c.id, specIDs, bundleProducts,
 		func(_ groupbuy.OrderTx, gb *groupbuy.GroupBuy) (*groupbuy.Order, error) {
 			if !c.visible(gb) {
 				return nil, ErrNotFound
@@ -190,6 +226,9 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 				return nil, domainerr.WithReason(ErrInvalidArgument, domainerr.ReasonPickupRequired, "請選擇取貨方式")
 			}
 
+			if err := openBundles(tx, gb, specs, o, openings, now); err != nil {
+				return nil, err
+			}
 			w, remaining, _, err := applyWants(tx, gb, specs, o, wants, now, true)
 			if err != nil {
 				return nil, err
@@ -206,7 +245,8 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 			}
 			o.UpdatedAt = now
 
-			if len(wants) > 0 && remaining == 0 {
+			// BD-22: an owner's order stays, empty or not.
+			if len(wants) > 0 && remaining == 0 && len(o.OwnedBundles) == 0 {
 				if err := gb.CancelBlocker(o, now); err != nil {
 					return nil, err
 				}
@@ -225,31 +265,44 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 	return v, false, err
 }
 
-// checkWants validates a request's wants (A-3: no spec twice, no negative
-// quantity, none above the line limit, OR-20) and returns their spec IDs and
-// the wants, both by spec ID; the error, if any, is reported after the group
-// buy checks.
+// checkWants validates a request's wants (A-3: no spec twice in one bundle,
+// no negative quantity, none above the line limit, OR-20) and returns their
+// spec IDs, each once, and the wants, both by spec ID; the error, if any, is
+// reported after the group buy checks.
 func checkWants(items []DesiredQuantity) (specIDs []string, wants []DesiredQuantity, err error) {
 	specIDs = make([]string, 0, len(items))
-	seen := make(map[string]bool, len(items))
-	for _, w := range items {
-		if seen[w.SpecID] {
-			err = fmt.Errorf("%w: 同一個規格出現兩次", ErrInvalidArgument)
+	wants = slices.Clone(items)
+	seen := make(map[[2]string]bool, len(items))
+	for i := range wants {
+		w := &wants[i]
+		w.BundleID = strings.ToLower(w.BundleID)
+		key := [2]string{w.SpecID, w.BundleID}
+		if seen[key] {
+			what := "同一個規格出現兩次"
+			if w.BundleID != "" {
+				what = "同一套的同一個子項目出現兩次"
+			}
+			err = fmt.Errorf("%w: %s", ErrInvalidArgument, what)
 			break
 		}
-		seen[w.SpecID] = true
+		seen[key] = true
 		if w.Quantity < 0 {
 			err = fmt.Errorf("%w: 數量不能小於 0", ErrInvalidArgument)
 			break
 		}
 		if err = groupbuy.CheckLineQuantity(w.Quantity); err != nil {
+			if w.BundleID != "" {
+				err = fmt.Errorf("%w: 一個子項目最多 100,000 個", ErrInvalidArgument)
+			}
 			break
 		}
 		specIDs = append(specIDs, w.SpecID)
 	}
 	slices.Sort(specIDs)
-	wants = slices.Clone(items)
-	slices.SortFunc(wants, func(a, b DesiredQuantity) int { return cmp.Compare(a.SpecID, b.SpecID) })
+	specIDs = slices.Compact(specIDs)
+	slices.SortFunc(wants, func(a, b DesiredQuantity) int {
+		return cmp.Or(cmp.Compare(a.SpecID, b.SpecID), cmp.Compare(a.BundleID, b.BundleID))
+	})
 	return specIDs, wants, err
 }
 
@@ -275,15 +328,30 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 	w := &groupbuy.OrderWrite{Order: o}
 	remaining := len(o.Items)
 	var overLimit []string
+	perPerson := claimedAfter(o, wants)
+	changed := map[string]bool{} // the bundles whose claims of o's change
 	for _, want := range wants {
 		spec := specs[want.SpecID]
-		// BD-15: a piece is claimed in one opened bundle, and a request
-		// cannot name one yet.
-		if spec.BundleQuantity != nil {
-			return nil, 0, nil, domainerr.WithDetail(ErrInvalidArgument,
-				domainerr.Detail{SpecID: spec.ID}, "套組的子項目要指明哪一套才能認領，目前還不能下單")
+		// BD-15: a piece is claimed in one opened bundle, and only a piece.
+		if isPiece := spec.BundleQuantity != nil; isPiece != (want.BundleID != "") {
+			msg := "這個規格不是套組的子項目，不能指定哪一套"
+			if isPiece {
+				msg = "套組的子項目要指明哪一套才能認領"
+			}
+			return nil, 0, nil, domainerr.WithDetail(ErrInvalidArgument, domainerr.Detail{SpecID: spec.ID}, msg)
 		}
-		mine := o.LiveItems(spec.ID)
+		var bundle *groupbuy.Bundle
+		if want.BundleID != "" {
+			// Only the bundles of the spec's own product: another's looks
+			// like one that does not exist (BD-46).
+			if p := gb.ProductByID(spec.ProductID); p != nil {
+				bundle = p.Bundle(want.BundleID)
+			}
+			if bundle == nil {
+				return nil, 0, nil, ErrNotFound
+			}
+		}
+		mine := claimLines(o, spec.ID, want.BundleID)
 		cur, locked := 0, 0
 		for _, it := range mine {
 			cur += it.Quantity
@@ -291,13 +359,26 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 				locked += it.Quantity
 			}
 		}
+		if bundle != nil {
+			if want.Quantity == cur {
+				continue // nothing changes, whatever state the bundle is in
+			}
+			if err := checkClaimChange(gb, bundle, now, enforcePerPerson); err != nil {
+				return nil, 0, nil, err
+			}
+			changed[bundle.ID] = true
+		}
 		if want.Quantity < locked {
 			return nil, 0, nil, domainerr.WithDetail(ErrFailedPrecondition,
 				domainerr.Detail{Reason: domainerr.ReasonBelowLocked, SpecID: spec.ID},
 				fmt.Sprintf("已經下單完成 %d 個，數量不能少於 %d", locked, locked))
 		}
-		overPerPerson := spec.PerPersonLimit != nil && want.Quantity > *spec.PerPersonLimit
-		if overPerPerson {
+		total := want.Quantity
+		if bundle != nil {
+			total = perPerson[spec.ID] // BD-17: across the bundles
+		}
+		overPerPerson := spec.PerPersonLimit != nil && total > *spec.PerPersonLimit
+		if overPerPerson && !slices.Contains(overLimit, spec.ID) {
 			overLimit = append(overLimit, spec.ID)
 		}
 		switch delta := want.Quantity - cur; {
@@ -312,6 +393,13 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 				return nil, 0, nil, domainerr.WithDetail(ErrResourceExhausted,
 					domainerr.Detail{Reason: domainerr.ReasonPerPersonLimit, SpecID: spec.ID},
 					fmt.Sprintf("每人最多 %d 個", *spec.PerPersonLimit))
+			}
+			if bundle != nil {
+				if left := max(*spec.BundleQuantity-bundle.Claimed[spec.ID], 0); delta > left {
+					return nil, 0, nil, domainerr.WithDetail(ErrResourceExhausted,
+						domainerr.Detail{Reason: domainerr.ReasonQuantityExceeded, SpecID: spec.ID, BundleID: bundle.ID, Remaining: left},
+						fmt.Sprintf("這一套數量不足，只剩 %d 個", left))
+				}
 			}
 			if spec.MaxQuantity != nil {
 				used, err := tx.UsedQuantity(spec.ID)
@@ -328,6 +416,7 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 			item := &groupbuy.OrderItem{
 				ID: uuid.NewString(), OrderID: o.ID, ProductID: spec.ProductID, SpecID: spec.ID,
 				Quantity: delta, Status: groupbuy.OrderItemStatusUnordered, OrderedAt: now,
+				BundleID: want.BundleID,
 			}
 			if gb.PricingMode != groupbuy.PricingModeWholeOrder {
 				// The locked row, not gb.Products, which may be stale.
@@ -352,10 +441,88 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 			}
 		}
 	}
+	if err := checkOwnersKeepAPiece(o, wants, changed); err != nil {
+		return nil, 0, nil, err
+	}
 	if err := gb.CheckOrderGoods(o, w); err != nil {
 		return nil, 0, nil, err
 	}
 	return w, remaining, overLimit, nil
+}
+
+// claimLines are o's live lines of the spec that a want speaks of: in the
+// bundle, without what fell to its owner, or all of an ordinary spec's.
+func claimLines(o *groupbuy.Order, specID, bundleID string) []*groupbuy.OrderItem {
+	lines := o.LiveItems(specID)
+	if bundleID == "" {
+		return lines
+	}
+	return slices.DeleteFunc(lines, func(it *groupbuy.OrderItem) bool {
+		return it.BundleID != bundleID || it.BundleFallback
+	})
+}
+
+// claimedAfter is how many of each piece o will have claimed, over every
+// bundle, when the wants are applied (BD-17).
+func claimedAfter(o *groupbuy.Order, wants []DesiredQuantity) map[string]int {
+	out := map[string]int{}
+	named := map[[2]string]bool{}
+	for _, w := range wants {
+		if w.BundleID != "" {
+			named[[2]string{w.SpecID, w.BundleID}] = true
+			out[w.SpecID] += w.Quantity
+		}
+	}
+	for _, it := range o.Items {
+		if it.BundleID != "" && !it.BundleFallback && it.Status != groupbuy.OrderItemStatusFailed &&
+			!named[[2]string{it.SpecID, it.BundleID}] {
+			out[it.SpecID] += it.Quantity
+		}
+	}
+	return out
+}
+
+// checkClaimChange says whether claims in the bundle may still change (BD-18,
+// BD-40). A member's own save has already checked that the group buy is open.
+func checkClaimChange(gb *groupbuy.GroupBuy, b *groupbuy.Bundle, now time.Time, member bool) error {
+	switch {
+	case b.FailedAt != nil:
+		return domainerr.WithDetail(ErrFailedPrecondition, domainerr.Detail{BundleID: b.ID}, "這一套已經失敗")
+	case b.SettledAt != nil:
+		return domainerr.WithDetail(ErrFailedPrecondition,
+			domainerr.Detail{Reason: domainerr.ReasonBundleSettled, BundleID: b.ID}, "這一套已經結算，認領不能再改")
+	case !member && gb.EffectiveStatus(now) != groupbuy.GroupBuyStatusActive:
+		return domainerr.WithReason(ErrFailedPrecondition, domainerr.ReasonNotOpen, "團購沒有開放，套組的認領不能改")
+	}
+	return nil
+}
+
+// checkOwnersKeepAPiece refuses leaving a bundle that o's member opened
+// themselves without any claim of theirs (BD-20).
+func checkOwnersKeepAPiece(o *groupbuy.Order, wants []DesiredQuantity, changed map[string]bool) error {
+	for _, b := range o.OwnedBundles {
+		if !b.SelfOpened || !changed[b.ID] {
+			continue
+		}
+		kept, named := 0, map[string]bool{}
+		for _, w := range wants {
+			if w.BundleID == b.ID {
+				kept += w.Quantity
+				named[w.SpecID] = true
+			}
+		}
+		for _, it := range o.Items {
+			if it.BundleID == b.ID && !it.BundleFallback && it.Status != groupbuy.OrderItemStatusFailed && !named[it.SpecID] {
+				kept += it.Quantity
+			}
+		}
+		if kept == 0 {
+			return domainerr.WithDetail(ErrFailedPrecondition,
+				domainerr.Detail{Reason: domainerr.ReasonBundleOwner, BundleID: b.ID},
+				fmt.Sprintf("第 %d 套是你開的，至少要認領 1 個；不想開了請取消那一套", b.Number))
+		}
+	}
+	return nil
 }
 
 // UpdateMyPickupInput is an UpdateMyPickup request. Pickup nil leaves the

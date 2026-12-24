@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/shopspring/decimal"
@@ -93,16 +94,23 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 		byID[m.ID] = o
 		out = append(out, o)
 	}
-	// Which of them belong to a VIP of their group buy (VP-03), one query for
-	// all.
-	var vips []string
-	if err := db.Raw(`SELECT o.id FROM orders o
-		JOIN group_buy_vips v ON v.group_buy_id = o.group_buy_id AND v.user_id = o.user_id
-		WHERE o.id IN ?`, ids).Scan(&vips).Error; err != nil {
+	// Which of them belong to a VIP of their group buy (VP-03), and whether
+	// any of their group buys has an opened bundle, one query for all.
+	var flags []struct {
+		ID      string
+		VIP     bool `gorm:"column:vip"`
+		Bundled bool
+	}
+	if err := db.Raw(`SELECT o.id, v.user_id IS NOT NULL AS vip,
+			EXISTS (SELECT 1 FROM products p JOIN bundles b ON b.product_id = p.id WHERE p.group_buy_id = o.group_buy_id) AS bundled
+		FROM orders o LEFT JOIN group_buy_vips v ON v.group_buy_id = o.group_buy_id AND v.user_id = o.user_id
+		WHERE o.id IN ?`, ids).Scan(&flags).Error; err != nil {
 		return nil, err
 	}
-	for _, id := range vips {
-		byID[id].VIP = true
+	bundled := false
+	for _, f := range flags {
+		byID[f.ID].VIP = f.VIP
+		bundled = bundled || f.Bundled
 	}
 	var payments []*model.Payment
 	if err := db.Where("order_id IN ?", ids).Order("created_at, id").Find(&payments).Error; err != nil {
@@ -143,6 +151,11 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 	for _, s := range shares {
 		o := byID[s.OrderID]
 		o.CostShares = append(o.CostShares, &groupbuy.OrderCostShare{CostID: s.CostID, CostName: s.CostName, Amount: s.Amount})
+	}
+	if bundled {
+		if err := withBundles(db, ids, byID); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -422,7 +435,7 @@ type lockedSpecRow struct {
 }
 
 // SaveOrder runs a member's order save; see groupbuy.Repository.
-func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs []string,
+func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs, bundleProducts []string,
 	prepare func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy) (*groupbuy.Order, error),
 	change func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error),
 ) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
@@ -445,6 +458,14 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 			return err
 		}
 
+		// A bundle is written only with every spec of its product locked, in
+		// one statement with the rest so that all go by ID.
+		whole, err := bundleSpecIDs(tx, groupBuyID, bundleProducts)
+		if err != nil {
+			return err
+		}
+		specIDs := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(specIDs), whole...))))
+
 		specs := make(map[string]*groupbuy.LockedSpec, len(specIDs))
 		if len(specIDs) > 0 {
 			var rows []*lockedSpecRow
@@ -459,6 +480,9 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 				if specs[id] == nil {
 					return domainerr.ErrNotFound
 				}
+			}
+			if err := checkWholeProducts(tx, groupBuyID, bundleProducts, specs); err != nil {
+				return err
 			}
 		}
 
@@ -512,6 +536,10 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 			return err
 		}
 		if stored, err = getOrder(tx, o.ID); err != nil {
+			return err
+		}
+		// gb was read before the write: what is held in each bundle has changed.
+		if err := fillBundles(tx, gb); err != nil {
 			return err
 		}
 		return writeOrderNotices(tx, w.Notices, gb, stored)
@@ -658,4 +686,24 @@ func txError(err error) error {
 		}
 	}
 	return err
+}
+
+// Bundle reads one opened bundle; nil when there is none.
+func (o orderTx) Bundle(id string) (*groupbuy.Bundle, error) {
+	var models []*model.Bundle
+	if err := o.tx.Where("id = ?", id).Limit(1).Find(&models).Error; err != nil {
+		return nil, err
+	}
+	if len(models) == 0 {
+		return nil, nil
+	}
+	return models[0].ToDomain(), nil
+}
+
+// InsertBundle waits for a transaction inserting the same ID, and then stores
+// nothing.
+func (o orderTx) InsertBundle(b *groupbuy.Bundle) (bool, error) {
+	res := o.tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoNothing: true}).
+		Create(model.FromDomainBundle(b))
+	return res.RowsAffected == 1, res.Error
 }

@@ -28,6 +28,8 @@
 
 不需要某一層就跳過，但不可以倒著拿。
 
+`bundles` 的列本身不是一層：只在握著團購列、而且**這項商品的每一個規格列**都 `FOR UPDATE` 時寫入（和別的規格一起依 ID 鎖；鎖住之後多出沒鎖到的規格就回 `CONFLICT`），指定主人時另外握著主人的訂單列。所以開一套與改這項商品、開滿套數的另一個人都排隊；認領只鎖自己要的規格，和同一個子項目的其他認領排隊。`bundles` 指向商品而不是團購，寫它的交易握著訂單鎖也不會回頭拿團購列。
+
 `tracking_numbers` 的列本身不上鎖，只在握著擁有者那一列的鎖時寫入：國內的號碼先拿訂單列 `FOR UPDATE`（第 4 層），海外的號碼先拿團購列 `FOR UPDATE`（第 1 層）；上限也在這把鎖底下數（A-19）。
 
 `group_buy_vips` 與 `favorite_vips` 相同：VIP 名單只在握著團購列 `FOR UPDATE`（第 1 層）時寫入，人數在這把鎖底下數（VP-10）；加入時先團購列、再 `users` 列、再常用 VIP 的列。唯一的例外是刪除自己（A-13c）：剛好同時把他加進別的團購時，它會刪掉沒鎖住的那個團購的名單列；刪的只是沒有訂單的列，不影響金額。下單、重新計價握團購列 `FOR SHARE`，所以整筆交易裡名單與 VIP 匯率不變（VP-11）。常用 VIP 比照常用管理員：先鎖擁有者的 `users` 列再數。
@@ -52,6 +54,7 @@
 **三條一定要遵守的規則**（設計複查時發現少了它們會出錯）：
 
 1. **任何會新增、修改、刪除 `order_items` 的交易，都要先用 `FOR UPDATE` 鎖住它會碰到的規格列**（依規格 ID 由小到大）。
+   開一套（`SaveMyOrder` 的 `open_bundles`）與取消一套另外鎖那項商品的全部規格。
    這包含：SaveMyOrder、AdjustOrder、AdvanceStatus、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
    改規格的數量上限（UpdateProduct）也要先鎖那一列。這樣同一個規格上的所有寫入都是排隊的，不會互相看到過期的資料，也不會死結。
    活動相同：任何會動 `registration_items` 的**名額數或列的增減**的交易先鎖它碰到的 `event_items` 列；改項目的上限也是。
@@ -301,8 +304,9 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
   呼叫者看不到它（草稿、已封存而不是經營者）→ NotFound；effective_status 不是 open → 拒絕（NOT_OPEN。管理員走 AdjustOrder，不走這裡）
   聯絡方式每次都必填（整份取代原本的）；沒帶 → 拒絕
   請求裡同一個 spec_id 出現兩次 → 拒絕；want.quantity < 0 → 拒絕
-  請求裡有套組的子項目 → InvalidArgument（BD-15；AdjustOrder 相同）
-  依 spec_id 由小到大 SELECT ... FOR UPDATE 鎖住請求裡的規格（順便驗證它們屬於這個團購，而且是上架商品的，
+  open_bundles：最多 10 套、ID 不重複、每套至少認領 1 個、裡面的子項目不帶 bundle_id；子項目併進 items（bundle_id = 新那一套的 ID）
+  套組的子項目以（spec_id, bundle_id）算重複，不只 spec_id
+  依 spec_id 由小到大 SELECT ... FOR UPDATE 鎖住請求裡的規格，加上每個 open_bundles 商品的全部規格（一次鎖完）（順便驗證它們屬於這個團購，而且是上架商品的，
      或訂單主人自己的代購商品的；別人的代購規格由 WHERE 濾掉，不鎖，回的和不存在的 ID 一樣是 NotFound，PX-20）
   INSERT INTO orders ... ON CONFLICT (group_buy_id, user_id) DO NOTHING      # 帶聯絡方式；已存在就不做事
   order = SELECT ... FROM orders WHERE group_buy_id = ? AND user_id = ? FOR UPDATE
@@ -311,7 +315,17 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
   gb.notice_text 非空、order.notice_agreed_at 為空（第一次，或這張是管理員代建的）：
      請求沒帶同意 → 拒絕（NOTICE_REQUIRED）；有帶就記 notice_agreed_at = now
   gb.pickup_timing == at_order、order.pickup_type 為空而請求沒帶取貨方式 → 拒絕（PICKUP_REQUIRED）
+  對每一套要開的（依 ID 由小到大，兩個請求帶同樣的 ID 才不會互等）：
+     商品不是套組 → InvalidArgument；ID 已存在：是本人的、同一項商品 → 是重送，不再開；否則 CONFLICT（BD-10）
+     只有經營者能開 → FailedPrecondition；沒失敗的套數 >= 最多幾套 → BUNDLE_LIMIT（BD-11）
+     INSERT bundles（number = 這項商品最大的 + 1、self_opened）ON CONFLICT (id) DO NOTHING，沒插入 → CONFLICT
   對每個 want（spec = want.spec_id 那個規格）：
+     spec 是套組子項目而沒帶 bundle_id，或一般規格帶了 → InvalidArgument（BD-15）
+     帶 bundle_id：只在這個規格的商品裡找，找不到 → NotFound；
+        mine = 這張訂單在（spec, 那一套）的非失敗、非歸來明細；want.quantity == Σ mine → 跳過
+        那一套失敗 → 拒絕；已結算 → BUNDLE_SETTLED；AdjustOrder 而團購沒有開放 → NOT_OPEN
+        每人限購用這個規格在所有套裡認領的合計（BD-17）
+        delta > 每套幾個 − 那一套已經有人拿的 → QUANTITY_EXCEEDED（remaining、bundle_id）；新明細帶 bundle_id
      mine   = 這張訂單在這個規格的非失敗明細（規格列已鎖住之後才讀）
      locked = Σ mine 中狀態不是 unordered 的數量
      cur    = Σ mine 的數量
@@ -328,8 +342,10 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
         依 ordered_at 由晚到早、id 由大到小走過 mine 中 unordered 的明細：
            明細數量 <= need → 刪掉它（WHERE id = ? AND status = 'unordered'，檢查影響列數），need -= 數量
            否則 → 明細數量 -= need（同樣帶狀態條件），need = 0
+  自己開、沒結算而且認領有變動的那一套，套用後本人至少留 1 個，否則 BUNDLE_OWNER（BD-20）
+  有新明細時檢查金額上限（OR-21；主人的訂單用最壞情況，BD-14）
   更新聯絡方式與備註；有帶取貨方式就套用（A-3b）。團購的取貨時機是「貨到國內後」而請求帶了取貨方式 → 拒絕（InvalidArgument；到貨後用 UpdateMyPickup）
-  若這次請求有列出規格、而套用後訂單**完全沒有任何明細**（連失敗的也沒有）：
+  若這次請求有列出規格、而套用後訂單**完全沒有任何明細**（連失敗的也沒有），而且本人不是任何一套的主人（BD-22）：
      套用取消訂單的條件（A-3c）；通過 → 刪除訂單，回傳「已取消」；不通過 → 整筆交易回滾並說明原因
      （例如「已有確認的付款，請聯絡主辦人」）
   只改聯絡方式或備註、沒有列出任何規格的請求，不會觸發取消。
@@ -379,6 +395,8 @@ type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改
   重新讀明細（鎖住之後）
   條件，任何一條不符就拒絕並說明是哪一條（依這個順序檢查，回第一個不符的）：
      團購實際開放中                                  # 不符 → FailedPrecondition，reason = NOT_OPEN
+     本人不是任何一套（沒失敗）的主人                  # 不符 → FailedPrecondition，reason = BUNDLE_OWNER（BD-22）
+     沒有已結算那一套的非失敗子項目                    # 不符 → FailedPrecondition，reason = BUNDLE_SETTLED（BD-18）
      所有非失敗明細都是 unordered                     # 不符 → FailedPrecondition，沒有 reason，訊息寫「已有商品下單完成，不能取消，請聯絡主辦人」
      沒有任何 status = 'confirmed' 的付款紀錄          # 不符 → FailedPrecondition，reason = HAS_CONFIRMED_PAYMENT
      沒有任何已確定的分攤金額（cost_shares）          # 不符 → FailedPrecondition，reason = HAS_CONFIRMED_SHARE
@@ -1142,14 +1160,14 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
   沒有權限做 `PermissionDenied`；未登入 `Unauthenticated`；併發衝突（影響列數為 0，或資料庫回報死結、序列化失敗）`Aborted`；數量或名額不足 `ResourceExhausted`。
 - 錯誤另外帶一個細節訊息 `ErrorDetail`（定義在 `common.proto`）：`reason`（給程式判斷的固定字串，例如 `QUANTITY_EXCEEDED`、
   `PER_PERSON_LIMIT`、`BELOW_LOCKED`、`NOT_OPEN`、`NOT_MODIFIABLE`、`HAS_CONFIRMED_PAYMENT`、`HAS_CONFIRMED_SHARE`、`NOTICE_REQUIRED`、
-  `PICKUP_REQUIRED`、`INVITE_UNUSABLE`、`BELOW_ATTENDED`、`DELETION_BLOCKED`、`SUSPENDED`、`CONFLICT`；完整清單在 `common.proto` 的 `ErrorDetail` 註解，要新增時兩邊一起加）、
-  `spec_id` 或 `event_item_id`（相關時）、`remaining`（數量不足時還剩多少）。
+  `PICKUP_REQUIRED`、`INVITE_UNUSABLE`、`BELOW_ATTENDED`、`DELETION_BLOCKED`、`SUSPENDED`、`CONFLICT`、`BUNDLE_SETTLED`、`BUNDLE_LIMIT`、`BUNDLE_OWNER`；完整清單在 `common.proto` 的 `ErrorDetail` 註解，要新增時兩邊一起加）、
+  `spec_id` 或 `event_item_id`（相關時）、`bundle_id`（跟某一套有關時）、`remaining`（數量不足時還剩多少）。
 - 每個 `reason` 固定配一個錯誤碼，測試要同時斷言兩者：
 
 | `reason` | Connect 錯誤碼 |
 |---|---|
-| `QUANTITY_EXCEEDED`、`PER_PERSON_LIMIT` | `ResourceExhausted` |
-| `NOT_OPEN`、`NOT_MODIFIABLE`、`HAS_CONFIRMED_PAYMENT`、`HAS_CONFIRMED_SHARE`、`BELOW_LOCKED`、`BELOW_ATTENDED`、`INVITE_UNUSABLE`、`DELETION_BLOCKED` | `FailedPrecondition` |
+| `QUANTITY_EXCEEDED`、`PER_PERSON_LIMIT`、`BUNDLE_LIMIT` | `ResourceExhausted` |
+| `NOT_OPEN`、`NOT_MODIFIABLE`、`HAS_CONFIRMED_PAYMENT`、`HAS_CONFIRMED_SHARE`、`BELOW_LOCKED`、`BELOW_ATTENDED`、`INVITE_UNUSABLE`、`DELETION_BLOCKED`、`BUNDLE_SETTLED`、`BUNDLE_OWNER` | `FailedPrecondition` |
 | `NOTICE_REQUIRED`、`PICKUP_REQUIRED` | `InvalidArgument` |
 | `SUSPENDED` | `PermissionDenied` |
 | `CONFLICT` | `Aborted` |

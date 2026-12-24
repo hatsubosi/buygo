@@ -30,6 +30,7 @@ func mapError(err error) error {
 			SpecId:      detail.SpecID,
 			EventItemId: detail.EventItemID,
 			Remaining:   safeIntToInt32(detail.Remaining),
+			BundleId:    detail.BundleID,
 		}); derr == nil {
 			cerr.AddDetail(d)
 		}

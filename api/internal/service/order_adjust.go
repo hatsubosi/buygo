@@ -50,7 +50,7 @@ func (s *GroupBuyService) AdjustOrder(ctx context.Context, in AdjustOrderInput) 
 	now := s.now()
 	var overLimit []string
 	var suspended bool
-	stored, gb, err := s.repo.SaveOrder(ctx, in.GroupBuyID, in.UserID, specIDs,
+	stored, gb, err := s.repo.SaveOrder(ctx, in.GroupBuyID, in.UserID, specIDs, nil,
 		func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy) (*groupbuy.Order, error) {
 			if err := checkItemsWrite(c, gb, "團購已封存，不能調整訂單"); err != nil {
 				return nil, err

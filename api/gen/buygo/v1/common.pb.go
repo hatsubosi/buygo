@@ -1293,12 +1293,17 @@ type ErrorDetail struct {
 	//   DELETION_BLOCKED      the caller cannot delete themselves yet; see GetMyDeletionBlockers
 	//   SUSPENDED             the caller is suspended
 	//   CONFLICT              the data changed underneath the request; safe to retry once
+	//   BUNDLE_SETTLED        the bundle is settled: its claims no longer change (bundle_id)
+	//   BUNDLE_LIMIT          the product has as many bundles as it may
+	//   BUNDLE_OWNER          the owner of a bundle cannot do this (bundle_id)
 	Reason string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Set when the error is about one spec or one event item.
 	SpecId      string `protobuf:"bytes,2,opt,name=spec_id,json=specId,proto3" json:"spec_id,omitempty"`
 	EventItemId string `protobuf:"bytes,3,opt,name=event_item_id,json=eventItemId,proto3" json:"event_item_id,omitempty"`
 	// For QUANTITY_EXCEEDED: how many are still available.
-	Remaining     int32 `protobuf:"varint,4,opt,name=remaining,proto3" json:"remaining,omitempty"`
+	Remaining int32 `protobuf:"varint,4,opt,name=remaining,proto3" json:"remaining,omitempty"`
+	// Set when the error is about one opened bundle.
+	BundleId      string `protobuf:"bytes,5,opt,name=bundle_id,json=bundleId,proto3" json:"bundle_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1359,6 +1364,13 @@ func (x *ErrorDetail) GetRemaining() int32 {
 		return x.Remaining
 	}
 	return 0
+}
+
+func (x *ErrorDetail) GetBundleId() string {
+	if x != nil {
+		return x.BundleId
+	}
+	return ""
 }
 
 var File_buygo_v1_common_proto protoreflect.FileDescriptor
@@ -1436,12 +1448,13 @@ const file_buygo_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x123\n" +
 	"\aused_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\x12*\n" +
-	"\aused_by\x18\x06 \x01(\v2\x11.buygo.v1.UserRefR\x06usedBy\"\x80\x01\n" +
+	"\aused_by\x18\x06 \x01(\v2\x11.buygo.v1.UserRefR\x06usedBy\"\x9d\x01\n" +
 	"\vErrorDetail\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x17\n" +
 	"\aspec_id\x18\x02 \x01(\tR\x06specId\x12\"\n" +
 	"\revent_item_id\x18\x03 \x01(\tR\veventItemId\x12\x1c\n" +
-	"\tremaining\x18\x04 \x01(\x05R\tremaining*\xa4\x01\n" +
+	"\tremaining\x18\x04 \x01(\x05R\tremaining\x12\x1b\n" +
+	"\tbundle_id\x18\x05 \x01(\tR\bbundleId*\xa4\x01\n" +
 	"\x0fContactPlatform\x12 \n" +
 	"\x1cCONTACT_PLATFORM_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CONTACT_PLATFORM_LINE\x10\x01\x12\x1c\n" +

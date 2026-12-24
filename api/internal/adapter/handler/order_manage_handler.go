@@ -20,11 +20,9 @@ func (h *GroupBuyHandler) AdjustOrder(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	in := service.AdjustOrderInput{GroupBuyID: strings.ToLower(m.GroupBuyId), UserID: strings.ToLower(m.UserId)}
-	for _, it := range m.Items {
-		if err := checkID(it.SpecId); err != nil {
-			return nil, err
-		}
-		in.Items = append(in.Items, service.DesiredQuantity{SpecID: strings.ToLower(it.SpecId), Quantity: int(it.Quantity)})
+	var err error
+	if in.Items, err = fromProtoWants(m.Items); err != nil {
+		return nil, err
 	}
 	if c := m.Contact; c != nil {
 		platform, _ := fromProtoContactPlatform(c.Platform)

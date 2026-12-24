@@ -1026,6 +1026,12 @@ message OrderItem {
   // Pinned fee of one unit (PX-25); 0 on a line without a fee. Unset under whole-order
   // pricing, like unit_price.
   optional int64 unit_proxy_fee = 10;
+  // A piece of a bundle product: the opened bundle it is in, and that bundle's number.
+  // Empty and 0 on an ordinary line.
+  string bundle_id = 12;
+  int32 bundle_number = 13;
+  // Nobody claimed it and it fell to the bundle's owner.
+  bool bundle_fallback = 14;
 }
 
 // In store pickup with EXTERNAL_LINK mode the four recipient fields are not collected: values
@@ -1119,12 +1125,52 @@ message Order {
   string pickup_code = 28;
   // The fee on proposed products over non-failed items (PX-28). Not part of goods_amount.
   int64 proxy_fee = 29;
+  // The bundles this member owns in the group buy, failed ones left out, by product then number.
+  repeated OwnedBundle bundles = 30;
+  // What the unclaimed pieces of the unsettled bundles would add to the goods if nobody else
+  // claimed one, as claims stand now.
+  int64 bundles_fall_total = 31;
 }
 
 message DesiredQuantity {
   string spec_id = 1;
   // Total non-failed quantity the member wants for this spec, including items already ordered.
   int32 quantity = 2;
+  // Set for a piece of a bundle product, and only then: the opened bundle it is claimed in.
+  // quantity is then the member's claim in that bundle.
+  string bundle_id = 3;
+}
+
+// A bundle a member opens and becomes the owner of.
+message NewBundle {
+  // A new UUID chosen by the client: the same request sent twice opens one bundle.
+  string id = 1;
+  string product_id = 2;
+  // The pieces claimed in it; their bundle_id is left empty.
+  repeated DesiredQuantity pieces = 3;
+}
+
+// A bundle the order's member owns, and what it comes to (amounts in TWD).
+message OwnedBundle {
+  string bundle_id = 1;
+  string product_id = 2;
+  string product_name = 3;
+  int32 number = 4;
+  // The owner opened it and keeps at least one piece.
+  bool self_opened = 5;
+  bool settled = 6;
+  bool ordered = 7;
+  // Pieces nobody holds; 0 once settled.
+  int32 unclaimed = 8;
+  // What falls to the owner, or fell once settled.
+  int64 fall_amount = 9;
+  // CancelMyBundle would go through.
+  bool can_cancel = 10;
+  bool others_claimed = 11;
+  // What the owner's own claims in it come to.
+  int64 claimed_amount = 12;
+  // Always claimed_amount + fall_amount.
+  int64 owner_total = 13;
 }
 
 message SaveMyOrderRequest {
@@ -1137,6 +1183,8 @@ message SaveMyOrderRequest {
   // Required while the group buy has a notice and this order has no agreement time yet
   // (the first save, or the first save by the member after a manager created the order).
   bool notice_agreed = 5;
+  // Bundles to open with this save, at most 10, each with at least one piece.
+  repeated NewBundle open_bundles = 6;
 }
 
 message SaveMyOrderResponse {

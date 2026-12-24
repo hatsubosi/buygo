@@ -28,6 +28,14 @@ func (g *GroupBuy) CheckOrderGoods(o *Order, w *OrderWrite) error {
 	if len(w.Insert) == 0 {
 		return nil
 	}
+	return g.CheckWorstCaseGoods(o, w)
+}
+
+// CheckWorstCaseGoods is CheckOrderGoods whether or not w adds a line, for
+// becoming a bundle's owner. An owner's order is checked at its worst (BD-14):
+// with every piece they do not hold, of every bundle of theirs that is alive
+// and not yet ordered, settled or not.
+func (g *GroupBuy) CheckWorstCaseGoods(o *Order, w *OrderWrite) error {
 	changed := make(map[string]int, len(w.Changes))
 	for _, ch := range w.Changes {
 		changed[ch.ID] = ch.Quantity
@@ -45,6 +53,21 @@ func (g *GroupBuy) CheckOrderGoods(o *Order, w *OrderWrite) error {
 		after.Items = append(after.Items, it)
 	}
 	after.Items = append(after.Items, w.Insert...)
+	var worst []*OrderItem
+	for _, owned := range o.OwnedBundles {
+		p := g.ProductByID(owned.ProductID)
+		if p == nil || owned.OrderedAt != nil || owned.FailedAt != nil {
+			continue
+		}
+		held := map[string]int{}
+		for _, it := range after.Items {
+			if it.BundleID == owned.ID && it.Status != OrderItemStatusFailed {
+				held[it.SpecID] += it.Quantity
+			}
+		}
+		worst = append(worst, g.unclaimedLines(o, p, held)...)
+	}
+	after.Items = append(after.Items, worst...)
 	t, err := g.OrderTotals(after)
 	if err != nil {
 		return err

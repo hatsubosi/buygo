@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -19,11 +20,19 @@ func (h *GroupBuyHandler) SaveMyOrder(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	in := service.SaveMyOrderInput{GroupBuyID: m.GroupBuyId, NoticeAgreed: m.NoticeAgreed}
-	for _, it := range m.Items {
-		if err := checkID(it.SpecId); err != nil {
+	var err error
+	if in.Items, err = fromProtoWants(m.Items); err != nil {
+		return nil, err
+	}
+	for _, nb := range m.OpenBundles {
+		if err := checkIDs([]string{nb.Id, nb.ProductId}); err != nil {
 			return nil, err
 		}
-		in.Items = append(in.Items, service.DesiredQuantity{SpecID: it.SpecId, Quantity: int(it.Quantity)})
+		pieces, err := fromProtoWants(nb.Pieces)
+		if err != nil {
+			return nil, err
+		}
+		in.OpenBundles = append(in.OpenBundles, service.NewBundle{ID: nb.Id, ProductID: nb.ProductId, Pieces: pieces})
 	}
 	if c := m.Contact; c != nil {
 		platform, _ := fromProtoContactPlatform(c.Platform)
@@ -97,6 +106,23 @@ const (
 	forOrderManager
 )
 
+// fromProtoWants maps the wanted quantities of a save or an adjustment.
+func fromProtoWants(items []*v1.DesiredQuantity) ([]service.DesiredQuantity, error) {
+	var out []service.DesiredQuantity
+	for _, it := range items {
+		if err := checkID(it.SpecId); err != nil {
+			return nil, err
+		}
+		if it.BundleId != "" {
+			if err := checkID(it.BundleId); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, service.DesiredQuantity{SpecID: strings.ToLower(it.SpecId), Quantity: int(it.Quantity), BundleID: it.BundleId})
+	}
+	return out, nil
+}
+
 // toProtoOrder maps an order view; nil stays nil.
 func toProtoOrder(img image.PublicBase, v *service.OrderView, to orderAudience) *v1.Order {
 	if v == nil {
@@ -151,6 +177,7 @@ func toProtoOrder(img image.PublicBase, v *service.OrderView, to orderAudience) 
 			Quantity: safeIntToInt32(it.Quantity), UnitPrice: it.UnitPrice,
 			Status: toProtoOrderItemStatus(it.Status), OrderedAt: timestamppb.New(it.OrderedAt),
 			MemberProposed: v.MemberProposed(it),
+			BundleId:       it.BundleID, BundleNumber: safeIntToInt32(it.BundleNumber), BundleFallback: it.BundleFallback,
 		}
 		// A line has a pinned fee where it has a pinned price (PX-25).
 		if it.UnitPrice != nil {
@@ -163,6 +190,15 @@ func toProtoOrder(img image.PublicBase, v *service.OrderView, to orderAudience) 
 			Id: a.ID, Label: a.Label, Amount: a.Amount, CreatedAt: timestamppb.New(a.CreatedAt),
 		})
 	}
+	for _, b := range v.Bundles {
+		out.Bundles = append(out.Bundles, &v1.OwnedBundle{
+			BundleId: b.ID, ProductId: b.ProductID, ProductName: b.ProductName, Number: safeIntToInt32(b.Number),
+			SelfOpened: b.SelfOpened, Settled: b.Settled, Ordered: b.Ordered, Unclaimed: safeIntToInt32(b.Unclaimed),
+			FallAmount: b.FallAmount, CanCancel: b.CanCancel, OthersClaimed: b.OthersClaimed,
+			ClaimedAmount: b.ClaimedAmount, OwnerTotal: b.OwnerTotal,
+		})
+	}
+	out.BundlesFallTotal = v.BundlesFallTotal
 	out.TrackingNumbers = toProtoTrackingNumbers(o.TrackingNumbers)
 	for _, s := range o.CostShares {
 		out.CostShares = append(out.CostShares, &v1.OrderCostShare{CostId: s.CostID, CostName: s.CostName, Amount: s.Amount})
