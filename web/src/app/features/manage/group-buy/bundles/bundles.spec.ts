@@ -1,3 +1,5 @@
+import { NEVER } from 'rxjs';
+import { UiDialog, UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { create, toJson, type MessageInitShape } from '@bufbuild/protobuf';
 import {
   BundleSchema,
@@ -34,7 +36,6 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { AdvanceDialogComponent, type AdvanceDialogData } from './advance-dialog';
 import { FailDialogComponent, type FailDialogData } from './fail-dialog';
 import { MoveDialogComponent, type MoveDialogData } from './move-dialog';
@@ -750,7 +751,12 @@ async function setup(bundles: Bundle[] | Error, archived = false) {
   TestBed.configureTestingModule({
     providers: [
       { provide: GroupBuyService, useValue: groupBuys },
-      { provide: ManagerService, useValue: {} },
+      {
+        provide: ManagerService,
+        useValue: {
+          listCosts: vi.fn(async () => ({ costs: [{ shareConfirmedAt: { seconds: 1n } }] })),
+        },
+      },
       { provide: FavoritesService, useValue: {} },
     ],
   });
@@ -780,7 +786,7 @@ async function setup(bundles: Bundle[] | Error, archived = false) {
         .map((c) => c.textContent?.replace(/\s+/g, ' ').trim())
         .join('|'),
     );
-  return { el, buttons, open, lines };
+  return { el, buttons, open, lines, groupBuys, settle };
 }
 
 describe('the bundles on 到貨進度', () => {
@@ -798,6 +804,7 @@ describe('the bundles on 到貨進度', () => {
   });
 
   it('draws two fallen lines of one piece as two rows', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const two = settledOne({
       pieces: [
         {
@@ -816,6 +823,9 @@ describe('the bundles on 到貨進度', () => {
       'A 款 ×1|NT$220|小美 歸主人|未下單',
       'A 款 ×1|NT$220|小美 歸主人|未下單',
     ]);
+    // NG0955 is Angular's warning for two rows under one key.
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('NG0955');
+    warn.mockRestore();
   });
 
   it('says 整單結算 for a line without an amount', async () => {
@@ -854,6 +864,19 @@ describe('the bundles on 到貨進度', () => {
     TestBed.resetTestingModule();
     const archived = await setup([openOne()], true);
     expect(archived.buttons()).toEqual(['看子項目：公仔盒 第 1 套']);
+  });
+
+  it('gives the fail dialog a read of its own, asked for when it opens', async () => {
+    const t = await setup([openOne()]);
+    const dialog = TestBed.inject(UiDialog);
+    const open = vi.spyOn(dialog, 'open').mockReturnValue({ closed: NEVER } as never);
+    t.el.querySelector<HTMLButtonElement>('[aria-label="整套標成失敗：公仔盒 第 1 套"]')!.click();
+    const data = open.mock.calls[0][1]?.data as FailDialogData;
+    t.groupBuys.listBundles.mockResolvedValueOnce([settledOne()]);
+    const read = await data.read();
+    expect(t.groupBuys.listBundles).toHaveBeenCalledTimes(2);
+    expect(read.bundles[0].settledAt).toBeDefined();
+    expect(read.confirmedShare).toBe(true);
   });
 
   it('says when no bundle was opened, and when they could not be read', async () => {
