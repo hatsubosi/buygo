@@ -505,7 +505,16 @@ describe('a bundle on 到貨進度', () => {
   it('offers no 整批推進 when only bundle pieces could move', async () => {
     const { el } = await setup(pieces);
     expect(el.querySelector('[data-testid="batch-link"]')).toBeNull();
-    expect(el.textContent).toContain('目前沒有可以推進的商品');
+    expect(el.textContent).not.toContain('目前沒有可以推進的商品');
+  });
+
+  it('says nothing can move only when no bundle can either', async () => {
+    const done = row('p1', 'HEATTECH', 's', '黑 M', { [S.DELIVERED]: 1 });
+    const waiting = await setup([done, ...pieces]);
+    expect(waiting.el.textContent).not.toContain('目前沒有可以推進的商品');
+    TestBed.resetTestingModule();
+    const arrived = await setup([done, piece('a', 'A 款', { [S.ARRIVED_DOMESTIC]: 2 })]);
+    expect(arrived.el.textContent).toContain('目前沒有可以推進的商品');
   });
 
   it('keeps the hints about pressing a number or a row only where something can be pressed', async () => {

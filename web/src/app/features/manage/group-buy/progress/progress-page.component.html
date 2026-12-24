@@ -35,7 +35,7 @@
 
     @if (archived()) {
       <p class="note" role="status">團購已封存，不能再推進。</p>
-    } @else if (!canMove()) {
+    } @else if (nothingToMove()) {
       <p class="note" role="status">目前沒有可以推進的商品</p>
     }
 

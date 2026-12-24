@@ -74,6 +74,8 @@ export interface ProductGroup {
   }[];
 }
 
+const BEFORE_DOMESTIC = [S.UNORDERED, S.ORDERED, S.ARRIVED_OVERSEAS, S.SHIPPED_OVERSEAS];
+
 /** Consecutive rows of one product, in the response's order. */
 export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
   const groups: ProductGroup[] = [];
@@ -205,6 +207,18 @@ export class ProgressPageComponent implements OnInit {
     this.statuses.map((s) => this.rows().reduce((t, r) => t + quantityIn(r, s.status), 0)),
   );
   protected readonly canMove = computed(() => defaultFromTo(this.rows()) !== null);
+  /**
+   * 「目前沒有可以推進的商品」: the table has rows, none of them can move, and no
+   * bundle has goods short of 國內抵達 (those move in the section below).
+   */
+  protected readonly nothingToMove = computed(
+    () =>
+      !this.canMove() &&
+      this.hasSpec() &&
+      !this.rows().some(
+        (r) => r.bundle && BEFORE_DOMESTIC.some((status) => quantityIn(r, status) > 0),
+      ),
+  );
   protected readonly selected = computed(() =>
     this.rows().find((r) => r.specId === this.selectedId()),
   );
