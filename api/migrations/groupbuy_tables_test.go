@@ -37,6 +37,9 @@ func TestMigrations_GroupBuyTables(t *testing.T) {
 			"image_key", "external_image_url", "source_url", "sort_order",
 			"price_original", "price_final", // the last two from 00005 (PR-13)
 			"vip_price_final"},
+		"proposers": {"group_buy_id", "user_id", "contact_platform", "contact_handle", "notice_agreed_at", "created_at", "updated_at"},
+		"proposals": {"id", "group_buy_id", "user_id", "url", "name", "spec_name", "price_original", "source_currency",
+			"quantity", "note", "status", "version", "reject_reason", "product_id", "decided_by", "decided_at", "created_at", "updated_at"},
 		"manager_invites": {"id", "token_hash", "group_buy_id", "event_id", "created_by", "expires_at",
 			"revoked_at", "used_at", "used_by", "created_at"},
 	}
