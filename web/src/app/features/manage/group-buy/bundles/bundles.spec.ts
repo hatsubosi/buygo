@@ -1017,6 +1017,17 @@ describe('the bundles on 到貨進度', () => {
     ]);
   });
 
+  it('offers no write on the rows of an archived group buy', async () => {
+    const t = await setup([settledOne()], true);
+    await t.open();
+    expect(t.lines().length).toBeGreaterThan(0);
+    expect(t.buttons()).toEqual(['收起子項目：公仔盒 第 1 套']);
+    TestBed.resetTestingModule();
+    const live = await setup([settledOne()]);
+    await live.open();
+    expect(live.buttons().some((b) => b?.startsWith('移給別人'))).toBe(true);
+  });
+
   it('offers what the state allows', async () => {
     const t = await setup([openOne()]);
     expect(t.buttons()).toEqual([
