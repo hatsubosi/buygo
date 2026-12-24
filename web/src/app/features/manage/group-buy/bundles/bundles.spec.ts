@@ -452,11 +452,23 @@ describe('the move dialog', () => {
     expect(t.ref.close).toHaveBeenCalledWith(true);
   });
 
-  it('keeps the typed user ID in its field after 查詢', async () => {
-    const t = await render(MoveDialogComponent, moveData());
+  it('keeps the typed user ID in its field while and after 查詢 re-reads', async () => {
+    const data: BundleData = { open: true, products: [BOX], bundles: [settledOne()] };
+    let answer: () => void = () => undefined;
+    const read = vi
+      .fn<() => Promise<BundleData>>()
+      .mockResolvedValueOnce(data)
+      .mockImplementation(() => new Promise((done) => (answer = () => done(data))));
+    const t = await render(MoveDialogComponent, moveData({ read }));
+    const field = () => t.el.querySelector<HTMLInputElement>('[data-testid="user-id"]')?.value;
     await t.find('u-zhe');
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(t.text('change-text')).toBe('');
+    expect(field()).toBe('u-zhe');
+    answer();
+    await t.settle();
     expect(t.text('change-text')).toContain('移給「阿哲」');
-    expect(t.el.querySelector<HTMLInputElement>('[data-testid="user-id"]')?.value).toBe('u-zhe');
+    expect(field()).toBe('u-zhe');
   });
 
   it('handles NotFound as a change: says so, reads again and sends nothing more', async () => {
