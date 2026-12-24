@@ -134,12 +134,13 @@ export class ProgressBatchComponent implements OnInit {
   protected readonly chosen = computed(() => this.started() && this.to() !== S.UNSPECIFIED);
   protected readonly fromLabel = computed(() => STATUS_LABELS[this.from()]);
   protected readonly failing = computed(() => this.to() === S.FAILED);
-  protected readonly rows = computed(() => rowsIn(this.summary(), this.from()));
+  /** A bundle's pieces are not listed here: they move with their bundle (BD-37). */
+  protected readonly rows = computed(() => rowsIn(perSpec(this.summary()), this.from()));
   protected readonly changed = computed(() => changedSpecs(this.selection()));
   protected readonly lines = computed(() => linesToSend(this.rows(), this.selection()));
   protected readonly totals = computed(() => summarise(this.rows(), this.selection()));
   protected readonly allChecked = computed(() => {
-    const rows = perSpec(this.rows());
+    const rows = this.rows();
     return rows.length > 0 && rows.every((r) => this.selection().get(r.specId)?.checked);
   });
   protected readonly someChecked = computed(
@@ -248,11 +249,7 @@ export class ProgressBatchComponent implements OnInit {
 
   protected toggleAll(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
-    const movable = new Set(perSpec(this.rows()).map((r) => r.specId));
-    this.selection.update(
-      (sel) =>
-        new Map([...sel].map(([id, s]) => [id, { ...s, checked: checked && movable.has(id) }])),
-    );
+    this.selection.update((sel) => new Map([...sel].map(([id, s]) => [id, { ...s, checked }])));
     this.schedule();
   }
 

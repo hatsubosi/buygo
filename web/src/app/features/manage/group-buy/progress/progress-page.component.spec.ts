@@ -479,23 +479,27 @@ describe('a bundle on 到貨進度', () => {
   };
   const pieces = [piece('a', 'A 款', { [S.ORDERED]: 2 }), piece('b', 'B 款', { [S.UNORDERED]: 1 })];
 
-  it('lists its pieces with nothing to press, and says why', async () => {
+  const listed = (el: HTMLElement) =>
+    [el.querySelector('[data-testid="progress-table"] '), el.querySelector('.phone')]
+      .map((part) => part?.textContent ?? '')
+      .join(' ');
+
+  it('leaves its pieces out of the table and the phone list, not out of the figures', async () => {
     const { el } = await setup([...ROWS, ...pieces]);
-    for (const name of ['A 款', 'B 款']) {
-      const tr = [...el.querySelectorAll('tbody tr')].find((t) => t.textContent?.includes(name));
-      expect(tr?.querySelector('button')).toBeNull();
-      expect(tr?.textContent).toContain('套組要整套處理');
-      const card = [...el.querySelectorAll('.phone .spec')].find((c) =>
-        c.textContent?.includes(name),
-      );
-      expect(card?.tagName).toBe('DIV');
-      expect(card?.textContent).toContain('套組要整套處理');
-    }
-    // The ordinary specs still open the panel.
+    for (const name of ['公仔盒', 'A 款', 'B 款']) expect(listed(el)).not.toContain(name);
     expect(el.querySelector('tbody th[scope="row"] button')).not.toBeNull();
     expect(el.querySelector('.phone button.spec')).not.toBeNull();
-    const group = [...el.querySelectorAll('tbody th[scope="colgroup"]')].at(-1);
-    expect(group?.querySelector('ui-tag')?.textContent?.trim()).toBe('套組');
+    const figure = (from: HTMLElement, i: number) =>
+      from.querySelectorAll('.tally dd')[i]?.textContent?.trim();
+    const footer = (from: HTMLElement) => from.querySelector('tfoot td')?.textContent?.trim() ?? '';
+    const withBoxes = [figure(el, 1), figure(el, 2), footer(el)];
+    TestBed.resetTestingModule();
+    const plain = await setup(ROWS);
+    expect(withBoxes).toEqual([
+      `${Number.parseInt(figure(plain.el, 1) ?? '', 10) + 3}件`,
+      `${Number.parseInt(figure(plain.el, 2) ?? '', 10) + 1}件`,
+      `${Number(footer(plain.el)) + 3}`,
+    ]);
   });
 
   it('offers no 整批推進 when only bundle pieces could move', async () => {
@@ -512,6 +516,10 @@ describe('a bundle on 到貨進度', () => {
     const boxes = await setup(pieces);
     expect(boxes.el.textContent).not.toContain('點一列');
     expect(boxes.el.textContent).not.toContain('點一個數字');
+    expect(boxes.el.querySelector('[data-testid="progress-table"]')).toBeNull();
+    expect(boxes.el.querySelector('[data-testid="progress-cards"]')).toBeNull();
+    expect(boxes.el.textContent).not.toContain('還沒有商品');
+    expect(boxes.el.querySelector('app-tracking-numbers')).not.toBeNull();
     expect(boxes.el.querySelector('[data-testid="bundle-section"]')).not.toBeNull();
     TestBed.resetTestingModule();
     const plain = await setup(ROWS);

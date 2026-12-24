@@ -39,39 +39,33 @@
       <p class="note" role="status">目前沒有可以推進的商品</p>
     }
 
-    <ui-columns sticky class="desk">
-      <ui-sheet uiReread>
-        <table class="ui-table" data-testid="progress-table">
-          <thead>
-            <tr>
-              <th scope="col">商品與規格</th>
-              <th scope="col" class="count">訂購</th>
-              @for (s of statuses; track s.status) {
-                <th scope="col" class="count">{{ s.label }}</th>
-              }
-            </tr>
-          </thead>
-          @for (g of groups(); track g.productId) {
-            <tbody>
+    @if (hasSpec()) {
+      <ui-columns sticky class="desk">
+        <ui-sheet uiReread>
+          <table class="ui-table" data-testid="progress-table">
+            <thead>
               <tr>
-                <th scope="colgroup" [attr.colspan]="statuses.length + 2">
-                  {{ g.product }}
-                  @if (g.proposed) {
-                    <ui-tag tone="neutral">代購</ui-tag>
-                  }
-                  @if (g.bundle) {
-                    <ui-tag tone="neutral">套組</ui-tag>
-                  }
-                  <span class="group-total">共 {{ g.total }} 件</span>
-                </th>
+                <th scope="col">商品與規格</th>
+                <th scope="col" class="count">訂購</th>
+                @for (s of statuses; track s.status) {
+                  <th scope="col" class="count">{{ s.label }}</th>
+                }
               </tr>
-              @for (r of g.rows; track r.row.specId) {
-                <tr [class.is-selected]="r.row.specId === selectedId()">
-                  <th scope="row" class="name">
-                    @if (r.row.bundle) {
-                      {{ r.spec }}
-                      <span class="whole">套組要整套處理</span>
-                    } @else {
+            </thead>
+            @for (g of groups(); track g.productId) {
+              <tbody>
+                <tr>
+                  <th scope="colgroup" [attr.colspan]="statuses.length + 2">
+                    {{ g.product }}
+                    @if (g.proposed) {
+                      <ui-tag tone="neutral">代購</ui-tag>
+                    }
+                    <span class="group-total">共 {{ g.total }} 件</span>
+                  </th>
+                </tr>
+                @for (r of g.rows; track r.row.specId) {
+                  <tr [class.is-selected]="r.row.specId === selectedId()">
+                    <th scope="row" class="name">
                       <button
                         type="button"
                         [attr.aria-pressed]="r.row.specId === selectedId()"
@@ -79,66 +73,66 @@
                       >
                         {{ r.spec }}
                       </button>
-                    }
-                  </th>
-                  <td class="count total" [class.zero]="r.total === 0">{{ r.total }}</td>
-                  @for (c of r.cells; track c.status) {
-                    <td class="count" [class.zero]="c.quantity === 0">
-                      @if (c.quantity > 0 && c.movable) {
-                        <button
-                          type="button"
-                          class="num"
-                          [attr.aria-label]="c.name"
-                          [attr.data-status]="c.status"
-                          (click)="open(r.row, c.status)"
-                        >
+                    </th>
+                    <td class="count total" [class.zero]="r.total === 0">{{ r.total }}</td>
+                    @for (c of r.cells; track c.status) {
+                      <td class="count" [class.zero]="c.quantity === 0">
+                        @if (c.quantity > 0 && c.movable) {
+                          <button
+                            type="button"
+                            class="num"
+                            [attr.aria-label]="c.name"
+                            [attr.data-status]="c.status"
+                            (click)="open(r.row, c.status)"
+                          >
+                            <ui-tag [tone]="tone(c.status)">{{ c.quantity }}</ui-tag>
+                          </button>
+                        } @else if (c.quantity > 0) {
                           <ui-tag [tone]="tone(c.status)">{{ c.quantity }}</ui-tag>
-                        </button>
-                      } @else if (c.quantity > 0) {
-                        <ui-tag [tone]="tone(c.status)">{{ c.quantity }}</ui-tag>
-                      } @else {
-                        0
-                      }
-                    </td>
-                  }
-                </tr>
-              }
-            </tbody>
-          }
-          <tfoot>
-            <tr>
-              <th scope="row">合計</th>
-              <td class="count">{{ cards().ordered }}</td>
-              @for (t of totals(); track $index) {
-                <td class="count">{{ t }}</td>
-              }
-            </tr>
-          </tfoot>
-        </table>
-      </ui-sheet>
-
-      <aside uiSide class="stack" aria-label="推進單一規格">
-        <ui-sheet padded>
-          @if (selected(); as row) {
-            <app-spec-panel
-              [groupBuyId]="id"
-              [row]="row"
-              [start]="selectedStart()"
-              [disabled]="archived()"
-              (moved)="afterMove()"
-              (stale)="load()"
-            />
-          } @else if (hasSpec()) {
-            <p class="hint">點一個數字，推進那個規格在那個狀態的貨。</p>
-          } @else {
-            <p class="hint">套組要整套處理，請在下面的套組區推進。</p>
-          }
+                        } @else {
+                          0
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            }
+            <tfoot>
+              <tr>
+                <th scope="row">合計</th>
+                <td class="count">{{ cards().ordered }}</td>
+                @for (t of totals(); track $index) {
+                  <td class="count">{{ t }}</td>
+                }
+              </tr>
+            </tfoot>
+          </table>
         </ui-sheet>
-        @if (wide()) {
-          <ng-container [ngTemplateOutlet]="tracking" />
-        }
-      </aside>
-    </ui-columns>
+
+        <aside uiSide class="stack" aria-label="推進單一規格">
+          <ui-sheet padded>
+            @if (selected(); as row) {
+              <app-spec-panel
+                [groupBuyId]="id"
+                [row]="row"
+                [start]="selectedStart()"
+                [disabled]="archived()"
+                (moved)="afterMove()"
+                (stale)="load()"
+              />
+            } @else {
+              <p class="hint">點一個數字，推進那個規格在那個狀態的貨。</p>
+            }
+          </ui-sheet>
+          @if (wide()) {
+            <ng-container [ngTemplateOutlet]="tracking" />
+          }
+        </aside>
+      </ui-columns>
+    } @else if (wide()) {
+      <ng-container [ngTemplateOutlet]="tracking" />
+    }
 
     @if (!wide()) {
       <section class="tracking-phone" aria-label="海外寄出的追蹤號碼" data-testid="tracking-phone">
@@ -155,53 +149,45 @@
       </section>
     }
 
-    <div class="phone" data-testid="progress-cards">
-      <ui-sheet uiReread>
-        <ui-station-names class="names" [names]="stationNames" />
-        @for (g of phoneGroups(); track g.productId) {
-          <section>
-            <h3>
-              <span>
-                {{ g.product }}
-                @if (g.proposed) {
-                  <ui-tag tone="neutral">代購</ui-tag>
-                }
-                @if (g.bundle) {
-                  <ui-tag tone="neutral">套組</ui-tag>
-                }
-              </span>
-              <span class="muted">共 {{ g.total }} 件</span>
-            </h3>
-            @for (r of g.rows; track r.row.specId) {
-              @if (r.row.bundle) {
-                <div class="spec spec--whole">
-                  <ng-container [ngTemplateOutlet]="phoneRow" [ngTemplateOutletContext]="{ r }" />
-                  <span class="whole">套組要整套處理</span>
-                </div>
-              } @else {
+    @if (hasSpec()) {
+      <div class="phone" data-testid="progress-cards">
+        <ui-sheet uiReread>
+          <ui-station-names class="names" [names]="stationNames" />
+          @for (g of phoneGroups(); track g.productId) {
+            <section>
+              <h3>
+                <span>
+                  {{ g.product }}
+                  @if (g.proposed) {
+                    <ui-tag tone="neutral">代購</ui-tag>
+                  }
+                </span>
+                <span class="muted">共 {{ g.total }} 件</span>
+              </h3>
+              @for (r of g.rows; track r.row.specId) {
                 <button type="button" class="spec" (click)="open(r.row)">
                   <ng-container [ngTemplateOutlet]="phoneRow" [ngTemplateOutletContext]="{ r }" />
                 </button>
               }
-            }
-          </section>
+            </section>
+          }
+          @if (nobodyOrdered() > 0) {
+            <button
+              type="button"
+              class="show-all"
+              [attr.aria-expanded]="showAll()"
+              (click)="toggleAll()"
+            >
+              <span>另有 {{ nobodyOrdered() }} 個規格還沒有人訂</span>
+              <b>{{ showAll() ? '收起' : '顯示' }}</b>
+            </button>
+          }
+        </ui-sheet>
+        @if (phoneGroups().length > 0) {
+          <p class="hint">點一列，推進這個規格的狀態。</p>
         }
-        @if (nobodyOrdered() > 0) {
-          <button
-            type="button"
-            class="show-all"
-            [attr.aria-expanded]="showAll()"
-            (click)="toggleAll()"
-          >
-            <span>另有 {{ nobodyOrdered() }} 個規格還沒有人訂</span>
-            <b>{{ showAll() ? '收起' : '顯示' }}</b>
-          </button>
-        }
-      </ui-sheet>
-      @if (phoneRowsPressable()) {
-        <p class="hint">點一列，推進這個規格的狀態。</p>
-      }
-    </div>
+      </div>
+    }
 
     @if (hasBundle()) {
       <app-bundle-section [groupBuyId]="id" [archived]="archived()" (changed)="load()" />

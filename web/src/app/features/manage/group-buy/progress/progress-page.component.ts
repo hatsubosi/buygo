@@ -43,6 +43,7 @@ import {
   ALL_STATUSES,
   defaultFromTo,
   overviewCards,
+  perSpec,
   quantityIn,
   rowName,
   stationsOf,
@@ -59,8 +60,6 @@ export interface ProductGroup {
   product: string;
   /** A member proposed it and it is not listed (they come last, PX-33). */
   proposed: boolean;
-  /** A bundle product: its pieces are not moved one spec at a time. */
-  bundle: boolean;
   total: number;
   rows: {
     row: SpecSummaryRow;
@@ -85,7 +84,6 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
         productId: row.productId,
         product: row.productName,
         proposed: row.memberProposed,
-        bundle: row.bundle,
         total: 0,
         rows: [],
       };
@@ -103,7 +101,7 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
           status,
           quantity,
           // Goods that can still be moved or failed: the number opens the panel on them.
-          movable: !row.bundle && status !== S.DELIVERED && status !== S.FAILED,
+          movable: status !== S.DELIVERED && status !== S.FAILED,
           name: `推進 ${fullName(row)} 在${STATUS_LABELS[status]}的 ${quantity} 件`,
         };
       }),
@@ -185,14 +183,15 @@ export class ProgressPageComponent implements OnInit {
 
   protected readonly stationNames = STOP_NAMES;
 
-  protected readonly groups = computed(() => groupRows(this.rows()));
-  /** Somebody can press a row: a bundle's piece cannot be (BD-37). */
-  protected readonly hasSpec = computed(() => this.rows().some((r) => !r.bundle));
+  /** The table and the phone's list: a bundle's pieces are in the section under them. */
+  private readonly listed = computed(() => perSpec(this.rows()));
+  protected readonly hasSpec = computed(() => this.listed().length > 0);
+  protected readonly groups = computed(() => groupRows(this.listed()));
   protected readonly hasBundle = computed(() => this.rows().some((r) => r.bundle));
   /** Phones list only the specs somebody ordered, until the rest is asked for. */
   protected readonly showAll = signal(false);
   protected readonly nobodyOrdered = computed(
-    () => this.rows().filter((r) => totalOf(r) === 0).length,
+    () => this.listed().filter((r) => totalOf(r) === 0).length,
   );
   protected readonly phoneGroups = computed(() =>
     this.showAll()
@@ -201,7 +200,6 @@ export class ProgressPageComponent implements OnInit {
           .map((g) => ({ ...g, rows: g.rows.filter((r) => r.total > 0) }))
           .filter((g) => g.rows.length > 0),
   );
-  protected readonly phoneRowsPressable = computed(() => this.phoneGroups().some((g) => !g.bundle));
   protected readonly cards = computed(() => overviewCards(this.rows(), this.buyerCount()));
   protected readonly totals = computed(() =>
     this.statuses.map((s) => this.rows().reduce((t, r) => t + quantityIn(r, s.status), 0)),

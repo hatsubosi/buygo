@@ -526,26 +526,15 @@ describe('a bundle on 整批推進', () => {
     r.bundle = true;
     return r;
   };
-  const box = (el: HTMLElement) =>
-    must(el.querySelector<HTMLInputElement>('[data-spec="a"] input[type="checkbox"]'));
-
-  it('lists its piece unticked and unable to be ticked, out of the counts', async () => {
+  it('does not list its piece, and leaves it out of the counts', async () => {
     const t = await setup(managerStub([...ROWS, piece()]));
-    expect(box(t.el).checked).toBe(false);
-    expect(box(t.el).disabled).toBe(true);
-    expect(t.el.querySelector('[data-spec="a"]')?.textContent).toContain('套組要整套處理');
-    const controls = t.el.querySelectorAll<HTMLInputElement>('[data-spec="a"] input');
-    expect(controls).toHaveLength(2);
-    for (const control of controls) {
-      expect(control.disabled).toBe(true);
-      const why = control.getAttribute('aria-describedby');
-      expect(t.el.querySelector(`#${why}`)?.textContent?.trim()).toBe('套組要整套處理');
-    }
+    expect(t.el.querySelector('[data-testid="batch-table"]')).not.toBeNull();
+    expect(t.el.querySelector('[data-spec="a"]')).toBeNull();
     expect(stop(t.el, S.SHIPPED_OVERSEAS).querySelector('b')?.dataset['count']).toBe('19');
     expect(t.el.querySelector('[data-testid="sum-moved"]')?.textContent).toBe('19 件');
   });
 
-  it('stays unticked through 全選 and is not sent', async () => {
+  it('is not ticked by 全選 and is not sent', async () => {
     const t = await setup(managerStub([...ROWS, piece()]));
     const all = must(t.el.querySelector<HTMLInputElement>('input[aria-label="全選"]'));
     expect(all.checked).toBe(true);
@@ -554,7 +543,6 @@ describe('a bundle on 整批推進', () => {
       all.dispatchEvent(new Event('change'));
       t.fixture.detectChanges();
     }
-    expect(box(t.el).checked).toBe(false);
     expect(all.checked).toBe(true);
     must(t.el.querySelector<HTMLButtonElement>('[data-testid="batch-confirm"]')).click();
     await t.fixture.whenStable();

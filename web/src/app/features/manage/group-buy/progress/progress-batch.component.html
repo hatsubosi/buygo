@@ -73,8 +73,7 @@
                       <input
                         type="checkbox"
                         [attr.aria-label]="'選取 ' + label(r)"
-                        [disabled]="archived() || r.bundle"
-                        [attr.aria-describedby]="r.bundle ? 'whole-' + r.specId : null"
+                        [disabled]="archived()"
                         [checked]="state(r.specId).checked"
                         (change)="toggle(r.specId, $event)"
                       />
@@ -87,36 +86,22 @@
                       </span>
                     </ui-choice>
                     <div class="amount">
-                      @if (r.bundle) {
-                        <!-- Without uiInput, which would replace aria-describedby. -->
-                        <input
-                          class="ui-input qty"
-                          type="number"
-                          disabled
-                          [value]="state(r.specId).quantity"
-                          [attr.aria-label]="'推進件數 ' + label(r)"
-                          [attr.aria-describedby]="'whole-' + r.specId"
-                        />
-                      } @else {
-                        <input
-                          uiInput
-                          class="qty"
-                          type="number"
-                          inputmode="numeric"
-                          min="0"
-                          [max]="state(r.specId).max"
-                          [value]="blank().has(r.specId) ? '' : state(r.specId).quantity"
-                          [disabled]="!state(r.specId).checked || archived()"
-                          [attr.aria-label]="(failing() ? '標記失敗件數 ' : '推進件數 ') + label(r)"
-                          (focus)="editing = r.specId"
-                          (blur)="leaveQuantity()"
-                          (input)="setQuantity(r.specId, $event)"
-                        />
-                      }
-                      <span class="remark" [id]="'whole-' + r.specId">
-                        @if (r.bundle) {
-                          套組要整套處理
-                        } @else if (!state(r.specId).checked) {
+                      <input
+                        uiInput
+                        class="qty"
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        [max]="state(r.specId).max"
+                        [value]="blank().has(r.specId) ? '' : state(r.specId).quantity"
+                        [disabled]="!state(r.specId).checked || archived()"
+                        [attr.aria-label]="(failing() ? '標記失敗件數 ' : '推進件數 ') + label(r)"
+                        (focus)="editing = r.specId"
+                        (blur)="leaveQuantity()"
+                        (input)="setQuantity(r.specId, $event)"
+                      />
+                      <span class="remark">
+                        @if (!state(r.specId).checked) {
                           不推進
                         } @else if (state(r.specId).quantity === 0) {
                           0 件，不送出

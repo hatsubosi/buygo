@@ -292,15 +292,3 @@ h3 .muted {
     font-weight: 700;
   }
 }
-
-/* A bundle's piece is not moved on its own: its name, and why. */
-.whole {
-  display: block;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.spec--whole {
-  cursor: default;
-}
