@@ -26,11 +26,13 @@ function gb(id: string, title: string) {
 async function setup() {
   const shown = signal<GroupBuy | null>(null);
   const pending = signal<number | null>(null);
+  const proposals = signal<number | null>(null);
   const failure = signal<FrameFailure>('');
   const manager = {
     frameFailure: failure.asReadonly(),
     groupBuy: shown.asReadonly(),
     pendingPaymentCount: pending.asReadonly(),
+    pendingProposalCount: proposals.asReadonly(),
     openGroupBuy: vi.fn().mockResolvedValue(undefined),
     closeGroupBuy: vi.fn(),
   };
@@ -68,6 +70,7 @@ async function setup() {
     manager,
     shown,
     pending,
+    proposals,
     failure,
     go,
   };
@@ -149,5 +152,18 @@ describe('GroupBuyFrameComponent', () => {
     await t.go('/manage/g/g1/settings');
     await t.go('/elsewhere');
     expect(t.manager.closeGroupBuy).toHaveBeenCalled();
+  });
+
+  it('marks the 商品 tab with the proposals waiting for review', async () => {
+    const t = await setup();
+    await t.go('/manage/g/g1/products');
+    t.shown.set(gb('g1', '冬季代購'));
+    const tab = () => t.el.querySelector('a[href="/manage/g/g1/products"]')?.textContent;
+    t.proposals.set(0);
+    t.fixture.detectChanges();
+    expect(tab()).not.toContain('待審核');
+    t.proposals.set(3);
+    t.fixture.detectChanges();
+    expect(tab()).toContain('3 待審核');
   });
 });

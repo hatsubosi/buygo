@@ -1,0 +1,103 @@
+<ui-page sub>
+  <ui-page-header
+    sub
+    backLabel="商品"
+    [backLink]="['/manage/g', id, 'products']"
+    heading="成員提出的商品"
+  />
+
+  @if (loading()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else {
+    <ui-segmented
+      label="看哪些提出"
+      [options]="views"
+      [value]="view()"
+      (valueChange)="pick($event)"
+    />
+
+    @if (conflict()) {
+      <ui-alert class="conflict">{{ conflictText }}</ui-alert>
+    }
+
+    @if (view() === 'decided' && decidedFailed(); as failed) {
+      <ui-load-error [reason]="failed.reason" (retry)="readDecided()" />
+    } @else if (shown() === null) {
+      <ui-skeleton [rows]="3" />
+    } @else if (shown()?.length === 0) {
+      <ui-empty [message]="view() === 'pending' ? '沒有待審核的提出' : '還沒有處理過的提出'" />
+    } @else {
+      @for (row of shown(); track row.proposal.id) {
+        <ui-sheet padded [heading]="row.proposal.name" [attr.data-proposal]="row.proposal.id">
+          <div class="proposal">
+            <div class="who">
+              @if (row.avatar) {
+                <img class="avatar" [src]="row.avatar" alt="" width="32" height="32" />
+              } @else {
+                <span class="avatar initial" aria-hidden="true">{{ row.initial }}</span>
+              }
+              <strong>{{ row.who }}</strong>
+              <span class="muted">{{ row.at }}</span>
+              <ui-tag [tone]="row.tag.tone">{{ row.tag.label }}</ui-tag>
+            </div>
+            @if (row.proposal.specName) {
+              <span>規格：{{ row.proposal.specName }}</span>
+            }
+            <span
+              ><strong>{{ row.price }}</strong
+              >&ngsp;<span class="muted">{{ row.twd }}</span></span
+            >
+            @if (row.link; as l) {
+              <a class="source ui-hit" [href]="l.href" target="_blank" rel="noopener noreferrer">
+                來源連結 · {{ l.domain }}
+                <ui-icon name="external" />
+              </a>
+            }
+            @if (row.proposal.note) {
+              <p class="text muted">備註：{{ row.proposal.note }}</p>
+            }
+            @if (row.proposal.rejectReason) {
+              <p class="text">原因：{{ row.proposal.rejectReason }}</p>
+            }
+            @if (row.proposal.converted) {
+              <p class="text muted">已轉成上架商品</p>
+            }
+            @if (view() === 'pending' && reviewable()) {
+              <div class="actions">
+                <button
+                  uiButton="primary"
+                  size="small"
+                  type="button"
+                  [attr.aria-label]="'接受 ' + row.proposal.name"
+                  (click)="accept(row.proposal)"
+                >
+                  接受
+                </button>
+                <button
+                  uiButton="secondary"
+                  size="small"
+                  type="button"
+                  [attr.aria-label]="'拒絕 ' + row.proposal.name"
+                  (click)="reject(row.proposal)"
+                >
+                  拒絕
+                </button>
+              </div>
+            }
+          </div>
+        </ui-sheet>
+      }
+      <ui-more
+        [count]="count()"
+        [more]="hasMore()"
+        [loading]="loadingMore()"
+        [error]="moreError()"
+        (loadMore)="loadMore()"
+      />
+    }
+  }
+</ui-page>

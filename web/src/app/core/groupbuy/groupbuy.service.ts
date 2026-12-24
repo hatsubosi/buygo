@@ -22,6 +22,8 @@ import {
   type ProductInput,
   type Proposal,
   type ProposalInputSchema,
+  type ProposalStatus,
+  type AcceptProposalRequestSchema,
   type RateRoundingTemplate,
   type RoundingMethod,
   type SpecTemplate,
@@ -345,6 +347,36 @@ export class GroupBuyService {
 
   async withdrawMyProposal(proposalId: string): Promise<void> {
     await this.client.withdrawMyProposal({ proposalId });
+  }
+
+  // --- Reviewing what members proposed (proxy mode). ---
+
+  async listProposals(
+    groupBuyId: string,
+    status: ProposalStatus,
+    offset = 0,
+    limit = MY_PROPOSALS_PAGE_SIZE,
+  ): Promise<{ proposals: Proposal[]; total: number; pendingCount: number }> {
+    const res = await this.client.listProposals({ groupBuyId, status, page: { limit, offset } });
+    return {
+      proposals: res.proposals,
+      total: res.pageInfo?.total ?? res.proposals.length,
+      pendingCount: res.pendingCount,
+    };
+  }
+
+  async acceptProposal(
+    request: MessageInitShape<typeof AcceptProposalRequestSchema>,
+  ): Promise<void> {
+    await this.client.acceptProposal(request);
+  }
+
+  async rejectProposal(proposalId: string, expectedVersion: number, reason: string): Promise<void> {
+    await this.client.rejectProposal({ proposalId, expectedVersion, reason });
+  }
+
+  async convertProposedProduct(productId: string): Promise<void> {
+    await this.client.convertProposedProduct({ productId });
   }
 
   // --- The member's own order. Amounts, payment status, the

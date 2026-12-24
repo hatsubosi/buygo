@@ -77,13 +77,21 @@ export class ManageHeaderComponent {
   readonly base = input.required<string>();
   /** Pending payment records, shown on the 付款 tab when above 0. */
   readonly pendingPayments = input<number | null>(null);
-  /** The tabs as links, with the pending count as the note of 付款. */
+  /** Proposals waiting for review, shown on the 商品 tab when above 0. */
+  readonly pendingProposals = input<number | null>(null);
+  /** The tabs as links, with the waiting counts as the notes of 付款 and 商品. */
   protected readonly links = computed<UiTabLink[]>(() => {
-    const pending = this.pendingPayments() ?? 0;
-    return this.tabs().map((tab) => ({
-      label: tab.label,
-      link: [this.base(), tab.path],
-      ...(tab.path === 'payments' && pending > 0 ? { note: `${pending} 待確認` } : {}),
-    }));
+    const notes: Record<string, number> = {
+      payments: this.pendingPayments() ?? 0,
+      products: this.pendingProposals() ?? 0,
+    };
+    return this.tabs().map((tab) => {
+      const count = notes[tab.path] ?? 0;
+      return {
+        label: tab.label,
+        link: [this.base(), tab.path],
+        ...(count > 0 ? { note: `${count} ${tab.path === 'payments' ? '待確認' : '待審核'}` } : {}),
+      };
+    });
   });
 }

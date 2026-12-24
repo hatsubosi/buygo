@@ -1,0 +1,66 @@
+ui-segmented {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+ui-sheet,
+ui-alert {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.proposal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.initial {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--surface-sunken);
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.text {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.source {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+
+.source:hover {
+  color: var(--accent-hover);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}

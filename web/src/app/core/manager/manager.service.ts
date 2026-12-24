@@ -43,6 +43,10 @@ export class ManagerService {
   /** Pending payment records of that group buy (GetSpecSummary); null when unknown. */
   readonly pendingPaymentCount = this.pending.asReadonly();
 
+  private readonly proposals = signal<number | null>(null);
+  /** Proposals of that group buy waiting for review (GetSpecSummary); null when unknown. */
+  readonly pendingProposalCount = this.proposals.asReadonly();
+
   private readonly unread = signal<FrameFailure>('');
   /** Why the frame has no group buy: 'failed' (read again may help) or 'missing'. */
   readonly frameFailure = this.unread.asReadonly();
@@ -62,6 +66,7 @@ export class ManagerService {
     if (this.shown()?.id !== id) {
       this.shown.set(null);
       this.pending.set(null);
+      this.proposals.set(null);
     }
     this.unread.set('');
     const [gb, summary] = await Promise.allSettled([
@@ -74,6 +79,11 @@ export class ManagerService {
     this.pending.set(
       groupBuy?.canManage && summary.status === 'fulfilled'
         ? summary.value.pendingPaymentCount
+        : null,
+    );
+    this.proposals.set(
+      groupBuy?.canManage && summary.status === 'fulfilled'
+        ? summary.value.pendingProposalCount
         : null,
     );
     if (gb.status === 'rejected' && !isNotFound(gb.reason)) this.unread.set('failed');
@@ -99,11 +109,20 @@ export class ManagerService {
     this.pending.set(res.pendingPaymentCount);
   }
 
+  /** Reads the number waiting for review again, after a proposal was decided. */
+  async refreshPendingProposals(groupBuyId: string): Promise<void> {
+    const generation = this.generation;
+    const res = await this.client.getSpecSummary({ groupBuyId });
+    if (generation !== this.generation || this.shown()?.id !== groupBuyId) return;
+    this.proposals.set(res.pendingProposalCount);
+  }
+
   /** Forgets the frame (leaving management, or sign-out). */
   closeGroupBuy(): void {
     this.generation++;
     this.shown.set(null);
     this.pending.set(null);
+    this.proposals.set(null);
     this.unread.set('');
   }
 

@@ -30,6 +30,7 @@ const TABS: readonly ManageTab[] = [
       [base]="'/manage/g/' + id()"
       [missing]="missing()"
       [pendingPayments]="pendingPayments()"
+      [pendingProposals]="pendingProposals()"
     />
   `,
 })
@@ -40,6 +41,8 @@ export class GroupBuyHeaderComponent {
   readonly missing = input(false);
   /** Pending payment records, shown on the 付款 tab when above 0 (GetSpecSummary). */
   readonly pendingPayments = input<number | null>(null);
+  /** Proposals waiting for review, shown on the 商品 tab when above 0. */
+  readonly pendingProposals = input<number | null>(null);
   protected readonly tabs = TABS;
 
   protected readonly title = computed(() => this.groupBuy()?.settings?.title ?? '');

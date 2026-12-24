@@ -61,6 +61,15 @@ export const MANAGER_ROUTES: Routes = [
           ),
       },
       {
+        path: 'products/proposals',
+        data: { [SUB_PAGE_DATA_KEY]: true },
+        title: '審核提出的商品',
+        loadComponent: () =>
+          import('./group-buy/proposals/proposal-review-page.component').then(
+            (m) => m.ProposalReviewPageComponent,
+          ),
+      },
+      {
         path: 'progress',
         title: '到貨進度',
         loadComponent: () =>

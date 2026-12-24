@@ -30,6 +30,7 @@ import { SUB_PAGE_DATA_KEY } from '../sub-page';
         [groupBuy]="groupBuy()"
         [missing]="missing()"
         [pendingPayments]="pendingPayments()"
+        [pendingProposals]="pendingProposals()"
       />
     </div>
     <router-outlet />
@@ -78,6 +79,7 @@ export class GroupBuyFrameComponent {
     return gb && gb.id === this.id() ? gb : null;
   });
   protected readonly pendingPayments = this.manager.pendingPaymentCount;
+  protected readonly pendingProposals = this.manager.pendingProposalCount;
   /** No such group buy (the tab page says so): only the way back is left. */
   protected readonly missing = computed(() => this.manager.frameFailure() === 'missing');
 
