@@ -20,15 +20,17 @@ import (
 // what the second needs, and then racing for 50 rounds. No round may
 // deadlock or break broken.
 
-// broken is wrongPieces, and no order with two fallen lines of one piece of
-// one bundle.
+// broken is wrongPieces, and no fallen line on an order that is not the
+// bundle's owner's. One piece may have two fallen lines there: moving part of
+// a line to the owner adds one.
 func (sh *shop) broken(t *testing.T) []string {
 	t.Helper()
 	out := sh.wrongPieces(t)
-	var twice []string
-	require.NoError(t, sh.db.Raw(`SELECT concat('two fallen lines of ', spec_id, ' in ', bundle_id) FROM order_items
-		WHERE bundle_fallback AND status <> 'failed' GROUP BY order_id, bundle_id, spec_id HAVING count(*) > 1`).Scan(&twice).Error)
-	return append(out, twice...)
+	var astray []string
+	require.NoError(t, sh.db.Raw(`SELECT concat('fallen line of ', oi.spec_id, ' in ', b.id, ' on the order of ', o.user_id)
+		FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN bundles b ON b.id = oi.bundle_id
+		WHERE oi.bundle_fallback AND oi.status <> 'failed' AND o.user_id <> b.owner_id`).Scan(&astray).Error)
+	return append(out, astray...)
 }
 
 // untouched puts every bundle back to open, unsettled, its claims as they
