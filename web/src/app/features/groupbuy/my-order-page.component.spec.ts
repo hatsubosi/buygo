@@ -870,3 +870,152 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
     expect(document.querySelector('[role="dialog"] a[href]')).toBeNull();
   });
 });
+
+describe('a bundle I own, on my order', () => {
+  const piece = (letter: string, o: { fallback?: boolean; price?: bigint } = {}) => ({
+    id: `i-${letter}${o.fallback ? '-f' : ''}`,
+    specId: letter,
+    productName: '公仔',
+    specName: `${letter} 款`,
+    bundleId: 'b1',
+    bundleNumber: 1,
+    bundleFallback: !!o.fallback,
+    quantity: 1,
+    unitPrice: 'price' in o ? o.price : 220n,
+    status: OrderItemStatus.UNORDERED,
+  });
+  // Amounts that no sum of the pieces would give: they are the server's.
+  const owned = {
+    bundleId: 'b1',
+    productName: '公仔',
+    number: 1,
+    unclaimed: 3,
+    claimedAmount: 441n,
+    fallAmount: 661n,
+    ownerTotal: 1103n,
+  };
+  const mine = (o: Record<string, unknown> = {}, more: ReturnType<typeof piece>[] = []) =>
+    order({
+      items: [piece('A'), piece('B'), ...more],
+      goodsAmount: 440n,
+      bundles: [{ ...owned, ...o }],
+      bundlesFallTotal: 663n,
+      canCancel: false,
+      payments: [],
+    });
+  const flat = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('lists my claims apart from the rest with the server’s three amounts', async () => {
+    const t = await setup(MyOrderPageComponent, { order: mine({ othersClaimed: true }) });
+    const block = must(t.el.querySelector('app-my-bundle'));
+    expect(flat(block.querySelector('h2'))).toBe('公仔・第 1 套');
+    expect(flat(block.querySelector('[data-testid="claimed"] h3'))).toBe('你認領的NT$441');
+    expect(flat(block.querySelector('[data-testid="fallen"] h3'))).toBe('沒人認領、歸你的NT$661');
+    expect(flat(block.querySelector('[data-testid="fallen"] p'))).toBe(
+      '截止時沒人認領的會歸你：3 個，NT$661。',
+    );
+    expect(flat(block.querySelector('[data-testid="total"]'))).toBe('這一套你要付NT$1,103');
+    expect([...block.querySelectorAll('li strong')].map((s) => flat(s))).toEqual([
+      '公仔・A 款・第 1 套 ×1',
+      '公仔・B 款・第 1 套 ×1',
+    ]);
+    expect(t.el.querySelectorAll('.goods li')).toHaveLength(0);
+    expect(t.el.textContent).not.toContain('這張訂單沒有商品');
+    expect(flat(t.el.querySelector('[data-testid="fall-note"]'))).toBe(
+      '照現在的認領，截止時會再加 NT$663',
+    );
+    expect(flat(block.querySelector('[data-testid="cannot-cancel"]'))).toBe(
+      '已經有人認領這一套，你不能退出。要換主人，請聯絡主辦人。',
+    );
+    expect(t.button('取消這一套')).toBeUndefined();
+  });
+
+  it('puts what fell in its own group and says it is settled', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: mine({ unclaimed: 0, settled: true }, [piece('J', { fallback: true })]),
+      status: LifecycleStatus.CLOSED,
+    });
+    const block = must(t.el.querySelector('app-my-bundle'));
+    expect(flat(block.querySelector('[data-testid="state"]'))).toBe('已結算');
+    expect(flat(block.querySelector('[data-testid="fallen"] li strong'))).toBe(
+      '公仔・J 款・第 1 套 ×1',
+    );
+    expect(block.querySelectorAll('[data-testid="claimed"] li')).toHaveLength(2);
+    expect(block.querySelector('[data-testid="fallen"] p')).toBeNull();
+    expect(block.querySelector('[data-testid="cannot-cancel"]')).toBeNull();
+  });
+
+  it('lists a bundle I claim nothing in', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [], bundles: [owned], canCancel: false, payments: [] }),
+    });
+    expect(t.el.querySelector('app-my-bundle')).not.toBeNull();
+    expect(t.el.textContent).not.toContain('這張訂單沒有商品');
+  });
+
+  it('disables 取消訂單 and says what to do first', async () => {
+    const t = await setup(MyOrderPageComponent, { order: mine() });
+    expect(t.button('取消訂單')?.disabled).toBe(true);
+    expect(flat(t.el.querySelector('[data-testid="locked"]'))).toBe(
+      '你是第 1 套的主人。請先取消那一套，或請主辦人換主人。',
+    );
+  });
+
+  it('writes 整單結算 for a claim without a price', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: mine({}, [piece('C', { price: undefined })]),
+    });
+    const rows = [...t.el.querySelectorAll('app-my-bundle li')];
+    expect(flat(rows.find((r) => flat(r).includes('C 款')))).toContain('整單結算');
+  });
+
+  async function confirmCancel(t: Awaited<ReturnType<typeof setup>>) {
+    must(t.button('取消這一套')).click();
+    await t.settle();
+    const confirm = [
+      ...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+    ].find((b) => b.textContent?.trim() === '取消這一套');
+    must(confirm).click();
+    await t.settle();
+    await new Promise((r) => setTimeout(r, 200));
+    await t.settle();
+  }
+
+  it('cancels the bundle and goes back to the list when the order went too', async () => {
+    const t = await setup(MyOrderPageComponent, { order: mine({ canCancel: true }) });
+    const cancel = vi.fn().mockResolvedValue({ order: undefined, cancelled: true });
+    Object.assign(t.groupBuys, { cancelMyBundle: cancel });
+    await confirmCancel(t);
+    expect(cancel.mock.calls).toEqual([['b1']]);
+    expect(t.navigate).toHaveBeenCalledWith(['/g', 'g1']);
+  });
+
+  it('shows the order as it is after cancelling one bundle of it', async () => {
+    const t = await setup(MyOrderPageComponent, { order: mine({ canCancel: true }) });
+    Object.assign(t.groupBuys, {
+      cancelMyBundle: vi.fn().mockResolvedValue({ order: order(), cancelled: false }),
+    });
+    await confirmCancel(t);
+    expect(t.el.querySelector('app-my-bundle')).toBeNull();
+    expect(t.navigate).not.toHaveBeenCalled();
+  });
+
+  it('reads once more a minute after the deadline while unsettled', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const t = await setup(MyOrderPageComponent, {
+        order: mine(),
+        status: LifecycleStatus.CLOSED,
+      });
+      expect(flat(t.el.querySelector('app-my-bundle [data-testid="state"]'))).toBe('正在結算');
+      expect(flat(t.el.querySelector('app-my-bundle [data-testid="fallen"] p'))).toBe(
+        '正在結算，會歸你 3 個，NT$661',
+      );
+      expect(t.groupBuys.getMyGroupBuyOrder).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(t.groupBuys.getMyGroupBuyOrder).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

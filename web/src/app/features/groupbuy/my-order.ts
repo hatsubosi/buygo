@@ -32,6 +32,7 @@ import {
   recipientLine,
 } from './checkout';
 import { paymentProgress } from './payment-progress';
+import { WHOLE_ORDER_AMOUNT } from './shop';
 
 // Everything shown here comes from the server's Order: amounts, the payment
 // status, the difference and what may be changed (A-18). Nothing is added up.
@@ -105,7 +106,10 @@ export interface ItemRow {
   name: string;
   /** Quantity over the non-failed items. */
   quantity: number;
-  /** NT$320 × 2, when every item of the spec has the same pinned price. */
+  /**
+   * NT$320 × 2, when every item of the spec has the same pinned price; 整單結算
+   * for a bundle claim without one.
+   */
   priceLine: string;
   /** One tag per status, with its quantity when there are several. */
   tags: Tag[];
@@ -163,7 +167,12 @@ export function itemRows(items: readonly OrderItem[]): ItemRow[] {
       ...(bundleId ? { bundleId } : {}),
       name: orderLineName(first),
       quantity: shown,
-      priceLine: price !== undefined ? `${formatTwd(price)} × ${quantity}` : '',
+      priceLine:
+        price !== undefined
+          ? `${formatTwd(price)} × ${quantity}`
+          : bundleId && live.length > 0 && prices.size === 1
+            ? WHOLE_ORDER_AMOUNT
+            : '',
       tags,
       ...(first.memberProposed
         ? {
@@ -481,6 +490,11 @@ export function paymentRows(payments: readonly Payment[], now: Date): PaymentRow
 /** The sentence under the actions: why the member cannot cancel, or neither edit nor cancel. */
 export function lockedNote(gb: GroupBuy, order: Order): string {
   if (order.canCancel) return '';
+  // While it can still be done something about, a bundle's owner is told what.
+  const owned = order.bundles[0];
+  if (owned && order.canEditItems) {
+    return `你是第 ${owned.number} 套的主人。請先取消那一套，或請主辦人換主人。`;
+  }
   const who = gb.creator?.displayName ? `（${gb.creator.displayName}）` : '';
   if (order.canEditItems) {
     return `${cancelBlocker(order)}不能自己取消訂單；要取消請聯絡主辦人${who}。`;

@@ -85,7 +85,7 @@
           @if (order()?.canEditItems) {
             <a uiSheetAction class="change ui-hit" [routerLink]="['/g', id()]">修改訂單</a>
           }
-          @if (rows().length === 0) {
+          @if (rows().length === 0 && bundles().length === 0) {
             <p class="muted none">這張訂單沒有商品。</p>
           } @else {
             <ui-route label="到貨進度" [stops]="stops()" />
@@ -155,6 +155,15 @@
           }
         </ui-sheet>
 
+        @for (owned of bundles(); track owned.bundleId) {
+          <app-my-bundle
+            [owned]="owned"
+            [items]="order()?.items ?? []"
+            [open]="orderOpen()"
+            (cancelBundle)="cancelBundle(owned)"
+          />
+        }
+
         @if (pickup(); as pk) {
           <ui-sheet heading="取貨與聯絡">
             @if (pickupAction() === '修改') {
@@ -212,6 +221,9 @@
 
       <div uiSide class="stack">
         @if (balance(); as b) {
+          @if (fallNote()) {
+            <p class="muted small" data-testid="fall-note">{{ fallNote() }}</p>
+          }
           <ui-summary heading="金額">
             @for (r of amounts(); track $index) {
               <ui-summary-line [label]="r.label" [value]="r.value">
@@ -263,9 +275,13 @@
           <button uiButton="danger" type="button" class="cancel" (click)="cancelOrder()">
             取消訂單
           </button>
+        } @else if (order()?.canEditItems && bundles().length > 0) {
+          <button uiButton="danger" type="button" class="cancel" disabled aria-describedby="locked">
+            取消訂單
+          </button>
         }
         @if (locked()) {
-          <p class="muted small locked" data-testid="locked">{{ locked() }}</p>
+          <p id="locked" class="muted small locked" data-testid="locked">{{ locked() }}</p>
         }
         <app-organizer-contacts class="contacts" [contacts]="gb()?.settings?.organizerContacts" />
       </div>

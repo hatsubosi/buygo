@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   inject,
   signal,
   viewChild,
@@ -16,9 +18,11 @@ import {
   OrderItemStatus,
   PaymentTiming,
   type Order,
+  type OwnedBundle,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { formatTwd } from '../../core/groupbuy/money-format';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { contactInit } from '../../core/groupbuy/order-draft';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
@@ -37,7 +41,10 @@ import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/sta
 import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
+import { SETTLE_REREAD_MS } from './bundle';
+import { confirmCancelBundle, type CancelledBundle } from './cancel-bundle-dialog';
 import { confirmCancelOrder } from './cancel-order-dialog';
+import { MyBundleComponent } from './my-bundle';
 import { platformLabel } from './checkout';
 import { OrganizerContactsComponent } from './organizer-contacts';
 import {
@@ -62,7 +69,7 @@ import { acceptedMethods } from './payment-form';
 import { paymentProgress } from './payment-progress';
 import { PickupChoiceComponent } from './pickup-choice';
 import { ReduceProposedDialog, type ReduceProposedData } from './reduce-proposed-dialog';
-import { externalLink } from './shop';
+import { externalLink, isOpen } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
 import { PageArrival } from '../../core/layout/page-arrival';
@@ -83,6 +90,7 @@ import { pickupQrData } from '../pickup/pickup-view';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    MyBundleComponent,
     MyPaymentsComponent,
     OrderStepComponent,
     OrganizerContactsComponent,
@@ -154,7 +162,22 @@ export class MyOrderPageComponent {
   );
   /** The domestic numbers the organizers recorded for this order, oldest first. */
   protected readonly trackingNumbers = computed(() => this.order()?.trackingNumbers ?? []);
-  protected readonly rows = computed(() => itemRows(this.order()?.items ?? []));
+  /** What the pieces of a bundle the member owns are listed under: that bundle's own sheet. */
+  protected readonly rows = computed(() => {
+    const order = this.order();
+    const owned = new Set(order?.bundles.map((b) => b.bundleId));
+    return itemRows((order?.items ?? []).filter((i) => !owned.has(i.bundleId)));
+  });
+  protected readonly bundles = computed(() => this.order()?.bundles ?? []);
+  protected readonly orderOpen = computed(() => {
+    const gb = this.gb();
+    return !!gb && isOpen(gb, new Date());
+  });
+  /** What the settlement will add to what is payable now. */
+  protected readonly fallNote = computed(() => {
+    const total = this.order()?.bundlesFallTotal ?? 0n;
+    return total > 0n ? `照現在的認領，截止時會再加 ${formatTwd(total)}` : '';
+  });
   protected readonly stops = computed(() => routeStops(this.order()?.items ?? []));
   protected readonly count = computed(() => itemCount(this.order()?.items ?? []));
   protected readonly amounts = computed(() => {
@@ -220,8 +243,19 @@ export class MyOrderPageComponent {
     return gb && order ? lockedNote(gb, order) : '';
   });
 
+  private settleTimer: ReturnType<typeof setTimeout> | undefined;
+  private rereadAfterDeadline = false;
+
   constructor() {
     pageSubject(() => this.shop.groupBuy()?.settings?.title);
+    // Between the deadline and the settlement: look once more in a minute.
+    effect(() => {
+      const unsettled = !this.orderOpen() && this.bundles().some((b) => !b.settled);
+      if (!unsettled || this.rereadAfterDeadline) return;
+      this.rereadAfterDeadline = true;
+      this.settleTimer = setTimeout(() => void this.shop.load(this.id()), SETTLE_REREAD_MS);
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.settleTimer));
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([params, query]) => {
@@ -342,6 +376,32 @@ export class MyOrderPageComponent {
       this.cart.clear();
       this.toast.show('已取消訂單');
       void this.router.navigate(['/g', this.id()]);
+    });
+  }
+
+  /** Gives up a bundle nobody else claims from; the order goes with its last line. */
+  protected cancelBundle(owned: OwnedBundle): void {
+    const order = this.order();
+    if (!order || this.dialogs.isOpen) return;
+    let result: CancelledBundle | undefined;
+    confirmCancelBundle(
+      this.dialogs,
+      this.groupBuys,
+      order,
+      owned,
+      (r) => (result = r),
+      () => void this.shop.load(this.id()),
+    ).subscribe(() => {
+      if (!result) return;
+      if (result.cancelled) {
+        this.shop.setOrder(undefined);
+        this.cart.clear();
+        this.toast.show('已取消這一套與訂單');
+        void this.router.navigate(['/g', this.id()]);
+        return;
+      }
+      this.shop.setOrder(result.order);
+      this.toast.show('已取消這一套');
     });
   }
 
