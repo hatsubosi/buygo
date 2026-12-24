@@ -836,6 +836,35 @@ export class GroupBuyCart {
     this.opened.update((ids) => new Set(ids).add(id));
   }
 
+  /**
+   * Takes every waiting or sent opening whose bundle is on the order or listed
+   * under its product as opened: it stands, so its claims are ordinary ones.
+   */
+  settleStanding(): void {
+    const s = this.state();
+    const standing = new Set([
+      ...(s.order?.items ?? []).map((i) => i.bundleId),
+      ...(s.order?.bundles ?? []).map((b) => b.bundleId),
+      ...s.products.flatMap((p) => p.bundle?.bundles ?? []).map((b) => b.id),
+    ]);
+    for (const o of [...s.openings, ...[...this.sent().values()].map((x) => x.opening)]) {
+      if (standing.has(o.id)) this.openingOpened(o.productId, o.id);
+    }
+  }
+
+  /**
+   * The items and the openings of the save that goes out now; the openings
+   * count as sent (sendOpening). The server refuses a request whose items name
+   * a bundle that it also opens: a standing bundle is not opened again, and
+   * one still to be opened has its pieces in the opening only.
+   */
+  takeSave(): { items: ReturnType<GroupBuyCart['desired']>; openings: PendingOpening[] } {
+    this.settleStanding();
+    const openings = this.openings().map((o) => this.sendOpening(o));
+    const items = this.desired().filter((i) => !openings.some((o) => o.id === i.bundleId));
+    return { items, openings };
+  }
+
   private keepSent(id: string, sent: SentOpening): void {
     this.sent.update((all) => new Map(all).set(id, sent));
     this.stashSent();

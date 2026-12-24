@@ -821,6 +821,54 @@ describe('claims sent with the ordering steps', () => {
     expect(t.cart.openings()).toEqual([opening]);
   });
 
+  it('sends claims in a bundle the order shows already as items, not as an opening', async () => {
+    const t = await setup(ConfirmPageComponent, groupBuy(), [...PRODUCTS, opened()]);
+    // The order was read after the bundle was stored, the products before.
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(
+      create(OrderSchema, {
+        id: 'o1',
+        groupBuyId: 'g1',
+        items: [
+          {
+            id: 'i1',
+            specId: 'a',
+            bundleId: 'new',
+            quantity: 1,
+            status: OrderItemStatus.UNORDERED,
+          },
+        ],
+      }),
+    );
+    filled(t);
+    const r = await render(t);
+    t.cart.addOpening(opening);
+    t.cart.sendOpening(opening);
+    t.cart.openingSettled('new', false);
+    t.cart.setClaim('a', 'new', 2);
+    await r.settle();
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    const [sent] = t.groupBuys.saveMyOrder.mock.calls[0];
+    expect(sent.openBundles).toBeUndefined();
+    expect(sent.items).toEqual([{ specId: 'a', bundleId: 'new', quantity: 2 }]);
+    expect(t.cart.isOpened('new')).toBe(true);
+    expect(t.cart.sentOpening('box')).toBeUndefined();
+  });
+
+  it('names a bundle it opens in no item, beside a claim in another one', async () => {
+    const { t, r } = await waiting();
+    // No screen offers a claim in a bundle that is not there yet.
+    t.cart.setClaim('a', 'new', 2);
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    const [sent] = t.groupBuys.saveMyOrder.mock.calls[0];
+    expect(sent.openBundles).toEqual([opening]);
+    expect(sent.items).toEqual([
+      { specId: 's1', quantity: 1 },
+      { specId: 'a', bundleId: 'b2', quantity: 1 },
+    ]);
+  });
+
   it('sends the same opening again after a lost answer', async () => {
     const { t, r } = await waiting();
     t.groupBuys.saveMyOrder.mockRejectedValueOnce(new ConnectError('x', Code.Unavailable));

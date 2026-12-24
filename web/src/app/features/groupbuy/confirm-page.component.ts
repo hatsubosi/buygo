@@ -252,12 +252,12 @@ export class ConfirmPageComponent {
     this.alreadyOpen.set('');
     this.sending.set(true);
     // From here until an answer the cart keeps them as sent, also if this page goes.
-    const openings = this.cart.openings().map((o) => this.cart.sendOpening(o));
+    const { items, openings } = this.cart.takeSave();
     try {
       const external = isExternalStore(optionOf(gb, this.draft.pickup().type));
       const res = await this.groupBuys.saveMyOrder({
         groupBuyId: gb.id,
-        items: this.cart.desired(),
+        items,
         ...(openings.length > 0 ? { openBundles: openings } : {}),
         contact: contactInit(this.draft.contact()),
         pickup: this.atOrder() ? pickupInit(this.draft.pickup(), external) : undefined,

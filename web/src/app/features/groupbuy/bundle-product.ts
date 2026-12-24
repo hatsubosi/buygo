@@ -614,7 +614,8 @@ export class BundleProductComponent {
       sent: computed(() => this.cart.sentOpening(product.id)?.pieces),
       opened: computed(() => this.cart.isOpened(id)),
       run: async (pieces) => {
-        // An earlier try's answer came just now: there is nothing left to open.
+        // An earlier try's answer came, or the order shows the bundle: nothing is left to open.
+        this.cart.settleStanding();
         if (this.cart.isOpened(id)) return;
         // While an earlier try is unknown, only that very request goes again.
         const opening = this.cart.sentOpening(product.id) ?? {

@@ -1537,6 +1537,28 @@ describe('an opening with no answer yet', () => {
     });
   });
 
+  it('goes with no item, and not at all once the order shows its bundle', async () => {
+    const { t, first } = await sendA();
+    t.groupBuys.listBundles.mockRejectedValue(lost());
+    first.reject(lost());
+    await t.settle();
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(lost());
+    must(inDialog('再試一次')).click();
+    await t.settle();
+    const items = (t.groupBuys.saveMyOrder.mock.calls as unknown as [{ items: unknown[] }][]).map(
+      ([r]) => r.items,
+    );
+    expect(items).toEqual([[], []]);
+    store(t);
+    t.cart.updateOrder(t.server.order, true);
+    must(inDialog('再試一次')).click();
+    await left(t);
+    expect(sent(t)).toHaveLength(2);
+    expect(dialog()).toBeNull();
+    expect(t.cart.isOpened(sent(t)[0].id)).toBe(true);
+    expect(t.toast.mock.calls).toEqual([['已開新的一套']]);
+  });
+
   it('sent with the order is offered again as it was, not as a new choice', async () => {
     const t = await chooseA({ order: undefined });
     must(inDialog(OPEN)).click();
