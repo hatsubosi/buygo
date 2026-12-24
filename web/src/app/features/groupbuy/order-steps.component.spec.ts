@@ -541,4 +541,17 @@ describe('the amounts of an order with a proxy fee', () => {
     expect(bar.querySelector('.hint')?.textContent).toBe('3 件 · 估計，未含運費與代購費');
     expect(bar.querySelector('.big')?.textContent).toBe('NT$5,760');
   });
+
+  it('checkout without a pickup: the fee has its row and is not in the goods subtotal', async () => {
+    const t = await setup(CheckoutPageComponent);
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(withProxyFee());
+    t.draft.use('g1');
+    t.draft.setNoticeAgreed(true);
+    const r = await render(t);
+    expect(rows(r.el).slice(-2)).toEqual([
+      ['商品小計（估計）', 'NT$5,440'],
+      ['代購費', '164'],
+    ]);
+    expect(r.el.querySelector('.foot .sum .big')?.textContent).toBe('NT$5,440');
+  });
 });

@@ -151,6 +151,8 @@ describe('proposalErrors (PX-03)', () => {
     expect(errorOf({ name: ` ${'字'.repeat(100)} ` }).name).toBeUndefined();
     expect(errorOf({ specName: '字'.repeat(51) }).specName).toBe('規格最多 50 字');
     expect(errorOf({ note: '字'.repeat(501) }).note).toBe('備註最多 500 字');
+    expect(errorOf({ specName: '字'.repeat(50) }).specName).toBeUndefined();
+    expect(errorOf({ note: '字'.repeat(500) }).note).toBeUndefined();
     for (const price of ['1.234', '-1', 'abc', '12345678901']) {
       expect(errorOf({ price }).price).toBe('請填數字，最多 2 位小數');
     }

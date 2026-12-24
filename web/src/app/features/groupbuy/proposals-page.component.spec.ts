@@ -225,6 +225,18 @@ describe('ProposalsPageComponent', () => {
     expect(t.el.querySelector('ui-tag')?.textContent?.trim()).toBe('已接受');
   });
 
+  it('says it is gone when withdrawing meets NotFound', async () => {
+    const t = await shown();
+    t.groupBuys.withdrawMyProposal.mockRejectedValue(new ConnectError('x', Code.NotFound));
+    must(t.byLabel('撤回 玩偶 p1')).click();
+    await t.settle();
+    must(t.dialogButton('撤回')).click();
+    await t.settle();
+    expect(document.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(
+      '這一筆已經不在了',
+    );
+  });
+
   it('pages through the proposals, each shown once', async () => {
     const t = await shown({ proposals: [proposal('p1')], total: 3 });
     expect(t.el.textContent).toContain('顯示 1 筆，共 3 筆。');

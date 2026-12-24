@@ -275,6 +275,24 @@ describe('ProposalFormPageComponent, a new proposal', () => {
     expect(t.el.querySelector('form')).toBeNull();
     expect(t.el.textContent).toContain('這個團購目前不能提出商品');
   });
+
+  const refusal = async (t: Awaited<ReturnType<typeof setup>>, err: ConnectError) => {
+    t.groupBuys.proposeProduct.mockRejectedValue(err);
+    await t.fillIn();
+    await t.send();
+    return t.el.querySelector('ui-alert')?.textContent?.trim();
+  };
+
+  it('shows the server’s sentence for an argument it refuses', async () => {
+    const t = await setup();
+    const err = new ConnectError('invalid argument: 來源連結的網址不能讀', Code.InvalidArgument);
+    expect(await refusal(t, err)).toBe('來源連結的網址不能讀');
+  });
+
+  it('says there is no such group buy when a new one meets NotFound', async () => {
+    const t = await setup();
+    expect(await refusal(t, new ConnectError('x', Code.NotFound))).toBe('找不到這個團購');
+  });
 });
 
 describe('ProposalFormPageComponent, editing', () => {
@@ -319,5 +337,12 @@ describe('ProposalFormPageComponent, editing', () => {
     expect(t.el.querySelector('ui-alert')?.textContent?.trim()).toBe(
       '這一筆已經處理過了，不能修改',
     );
+  });
+
+  it('says the proposal is gone when an edit meets NotFound', async () => {
+    const t = await setup({ proposalId: 'p1', proposals: [proposal()] });
+    t.groupBuys.updateMyProposal.mockRejectedValue(new ConnectError('x', Code.NotFound));
+    await t.send();
+    expect(t.el.querySelector('ui-alert')?.textContent?.trim()).toBe('這一筆已經不在了');
   });
 });

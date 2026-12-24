@@ -288,7 +288,8 @@ export class ProposalFormPageComponent {
         rpcServerText(
           err,
           [Code.InvalidArgument, Code.FailedPrecondition, Code.ResourceExhausted, Code.Aborted],
-          { [Code.NotFound]: '這一筆已經不在了' },
+          // A new one has nothing to be gone but the group buy itself (PX-02).
+          { [Code.NotFound]: this.editId() ? '這一筆已經不在了' : '找不到這個團購' },
         ),
       );
     } finally {
