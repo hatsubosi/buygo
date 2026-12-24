@@ -279,7 +279,7 @@
 | PX-24 | 代購費三選一：不收（`NONE`）、固定（`FIXED`，每件整數台幣 1 到 1,000,000,000）、百分比（`PERCENT`，十進位字串，大於 0、最多 100、最多兩位小數）。沒指定當不收。種類與欄位不符、格式不對 → `InvalidArgument`，不四捨五入 | `TestRule_PX24_FeeSettings` |
 | PX-25 | 逐項定價：代購商品每個規格現在的每件代購費存在規格上（VIP 價另存一個，和 VIP 價一起遮）：固定 = 設定的金額；百分比 = 單價（台幣）× 百分比，用**團購**的進位設定（不是商品覆寫的）。明細定住每件代購費（`unit_fee`），和單價同一時間：接受、經營者加量（新明細取當下的）。拆明細沿用原值；標失敗只是不再計入。上架商品一律 0 | `TestRule_PX25_UnitFeePinnedAtAccept`、`TestRule_PX25_SplitAndFailureKeepUnitFee`、`TestRule_PX25_FeeRounding`、`TestRule_PX25_VIPFeeHiddenLikeVIPPrice` |
 | PX-26 | 逐項定價：改匯率、進位、VIP 匯率或代購費設定只改規格上的代購費，既有明細不變；重新計價（預覽與套用）把單價和每件代購費一起換成目前的，只有代購費變了的明細也換 | `TestRule_PX26_RepriceMovesFeeWithPrice`、`TestRule_PX26_VIPFee` |
-| PX-27 | 整單結算：明細不存代購費（`unit_fee` 是 0），讀取時算。固定 = 金額 × 代購商品未失敗件數；百分比 =（代購商品未失敗明細的原始價格小計，以團購匯率（VIP 用 VIP 匯率）換算並進位一次）× 百分比，再依團購的進位設定進位。跟著匯率走；改代購費設定，已經接受的項目也跟著變 | `TestRule_PX27_WholeOrderFee`、`TestRule_PX27_SettingChangeMovesAcceptedFee`、`TestRule_PX27_WholeOrderVIPFee` |
+| PX-27 | 整單結算：明細不存代購費（`unit_fee` 是 0），規格也沒有每件代購費（`proxy_fee_final` 0、VIP 的 NULL：每件進位加總不等於實收），讀取時算。固定 = 金額 × 代購商品未失敗件數；百分比 =（代購商品未失敗明細的原始價格小計，以團購匯率（VIP 用 VIP 匯率）換算並進位一次）× 百分比，再依團購的進位設定進位。跟著匯率走；改代購費設定，已經接受的項目也跟著變 | `TestRule_PX27_NoPerUnitFeeUnderWholeOrder`、`TestRule_PX27_WholeOrderFee`、`TestRule_PX27_SettingChangeMovesAcceptedFee`、`TestRule_PX27_WholeOrderVIPFee` |
 | PX-28 | 應付金額 = 商品金額 + 代購費 + 運費 + 分攤 + 加減項。代購費另外回傳（`Order.proxy_fee`），不併進商品金額；失敗明細不收。單筆、清單與彙總算出來一樣 | `TestRule_PX28_PayableHasFee`、`TestAmounts_ListMatchesSingle`、`TestRule_PX28_HandlerCarriesFee` |
 | PX-29 | 一張訂單的商品金額加代購費受 OR-21 的上限 | `TestRule_PX29_BoundCoversFee` |
 | PX-30 | 費用「依商品金額比例」分攤的權重是商品金額，不含代購費 | `TestRule_PX30_SplitWeightLeavesFeeOut` |

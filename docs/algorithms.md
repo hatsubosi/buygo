@@ -277,7 +277,7 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
 - 必測的數字（現有浮點實作會算錯）：`100 × 0.29` 無條件捨去 = 29；`100 × 0.07` 無條件進位 = 7；`100 × 0.57` 無條件捨去 = 57；`50 × 0.14` 無條件進位 = 7。
 - 另測：`1458 × 0.26`，無條件進位到十位 = 380；四捨五入到十位 = 380；無條件捨去到十位 = 370。
 - VIP 價用**商品的有效進位**；每個寫 `price_final` 的地方都一起寫 `vip_price_final`（VP-02），上限檢查兩個價格都看。
-- **代購費（PX-24、PX-25）**：代購商品（`proposed_by` 非 NULL）的每個規格，`proxy_fee_final` = `fee(price_final)`、`vip_proxy_fee_final` = `fee(vip_price_final)`（沒有 VIP 價就是 NULL）；上架商品一律 0 與 NULL。
+- **代購費（PX-24、PX-25）**：代購商品（`proposed_by` 非 NULL）的每個規格，`proxy_fee_final` = `fee(price_final)`、`vip_proxy_fee_final` = `fee(vip_price_final)`（沒有 VIP 價就是 NULL）；上架商品一律 0 與 NULL，整單結算的團購也一律 0 與 NULL（PX-27）。
   `fee(twd)`：不收 → 0；固定 → 設定的金額；百分比 → 把 `twd × percent / 100` 依**團購的**進位設定進位（百分比以十進位位移除以 100，不經浮點）。寫 `price_final` 的地方一起寫這兩欄。
 - 商品的有效匯率 = 商品覆寫值，沒有就用團購的報價匯率。
 - 商品的有效進位 = 商品覆寫值，沒有就用團購的。進位方式與進位位數**要嘛兩個都覆寫、要嘛都不覆寫**（資料表有檢查），匯率的覆寫與進位的覆寫互相獨立。

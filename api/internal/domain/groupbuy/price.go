@@ -99,6 +99,19 @@ func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *Roundi
 // rounding changes.
 func (g *GroupBuy) RecomputePrices() {
 	for _, p := range g.Products {
-		p.Reprice(g.ExchangeRate, g.Rounding, g.VIPExchangeRate, g.ProxyFee)
+		g.RepriceProduct(p)
+	}
+}
+
+// RepriceProduct is p.Reprice with g's rates, rounding and fee. Whole-order
+// pricing charges no fee per unit (the order's is computed when read, PX-27),
+// so there no spec carries one.
+func (g *GroupBuy) RepriceProduct(p *Product) {
+	p.Reprice(g.ExchangeRate, g.Rounding, g.VIPExchangeRate, g.ProxyFee)
+	if g.PricingMode != PricingModeWholeOrder {
+		return
+	}
+	for _, s := range p.Specs {
+		s.ProxyFeeFinal, s.VIPProxyFeeFinal = 0, nil
 	}
 }

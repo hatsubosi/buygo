@@ -375,6 +375,46 @@ func TestRule_PX27_WholeOrderVIPFee(t *testing.T) {
 	fs.wantMoney(t, orderID, 5660, 152, 5872, "VIP")
 }
 
+// Whole-order pricing charges no fee per unit, so a proposed spec carries
+// none: the figure would not add up to the fee on the order.
+func TestRule_PX27_NoPerUnitFeeUnderWholeOrder(t *testing.T) {
+	fs, ctx, orderID, productID := newExample2(t, percentFee("3"))
+	fees := func() []any {
+		t.Helper()
+		view, err := fs.svc.GetGroupBuy(fs.orgCtx, fs.gb.ID)
+		require.NoError(t, err)
+		for _, p := range view.GroupBuy.Products {
+			if p.ID == productID {
+				sp := p.Specs[0]
+				return []any{sp.ProxyFeeFinal, sp.VIPProxyFeeFinal}
+			}
+		}
+		t.Fatal("no proposed product")
+		return nil
+	}
+	none := []any{int64(0), (*int64)(nil)}
+	assert.Equal(t, none, fees(), "after accept")
+	_, _, err := fs.svc.SetGroupBuyVipRate(fs.orgCtx, fs.gb.ID, "0.2")
+	require.NoError(t, err)
+	assert.Equal(t, none, fees(), "with a VIP price")
+	fs.fee(t, percentFee("5"))
+	assert.Equal(t, none, fees(), "with another fee")
+	fs.fee(t, percentFee("3"))
+
+	// Per-item pricing, reachable once no line is left (GB-17), has it again.
+	v := fs.getOrder(t, orderID)
+	var drop []service.DesiredQuantity
+	for _, it := range v.Order.Items {
+		drop = append(drop, service.DesiredQuantity{SpecID: it.SpecID, Quantity: 0})
+	}
+	_, cancelled, err := fs.svc.SaveMyOrder(ctx, fs.order(drop...))
+	require.NoError(t, err)
+	require.True(t, cancelled)
+	fs.resend(t, func(in *service.GroupBuySettingsInput) { in.PricingMode = groupbuy.PricingModePerItem })
+	vipFee := int64(76)
+	assert.Equal(t, []any{int64(82), &vipFee}, fees(), "per item")
+}
+
 func TestRule_PX32_ConvertDropsFee(t *testing.T) {
 	e := newExample1(t)
 	e.payInFull(t, e.orderID, 5664)

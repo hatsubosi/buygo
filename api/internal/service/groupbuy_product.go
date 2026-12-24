@@ -323,7 +323,7 @@ func newProduct(gb *groupbuy.GroupBuy, p *groupbuy.Product) *groupbuy.Product {
 		sp.ID = uuid.NewString()
 		sp.ProductID = p.ID
 	}
-	p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate, gb.ProxyFee)
+	gb.RepriceProduct(p)
 	return p
 }
 
@@ -486,7 +486,7 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 			}
 		}
 
-		p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate, gb.ProxyFee)
+		gb.RepriceProduct(p)
 		if errs := priceLimitErrors(p); len(errs) > 0 {
 			return nil, firstInvalid(errs)
 		}
