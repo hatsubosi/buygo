@@ -2,7 +2,7 @@
 
 > 給實作前端的人：資料夾怎麼放、每個路由長哪個畫面、打哪些 RPC、顏色與尺寸用什麼。
 > 這份、[domain-rules.md](domain-rules.md)、[algorithms.md](algorithms.md)、[decisions.md](decisions.md)、[schema.sql](schema.sql) 加上 `proto/buygo/v1/`（API 契約）就是準則；規則改了，同一個提交裡改這份文件。
-> 上線後才會做的延伸項目不在這份的範圍內，第一版不要做。
+> 上線後才會做的延伸項目不在這份的範圍內，第一版不要做；做了的（代購模式，decisions.md 第 138 條）寫在下面各節。
 
 ## 設計變數
 
