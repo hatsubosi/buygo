@@ -4,6 +4,10 @@ import { create } from '@bufbuild/protobuf';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   ProductSchema,
+  BundleOpening,
+  PastBundleSchema,
+  RoundingMethod,
+  RoundingSchema,
   SpecTemplateSchema,
   type Product,
   type ProductInput,
@@ -46,6 +50,7 @@ interface Options {
   startWithTemplate?: boolean;
   focusSpecId?: string;
   save?: (input: ProductInput) => Promise<void>;
+  loadPast?: ProductEditorData['loadPast'];
 }
 
 async function setup(o: Options = {}) {
@@ -57,6 +62,9 @@ async function setup(o: Options = {}) {
     wholeOrder: o.wholeOrder ?? false,
     startWithTemplate: o.startWithTemplate,
     focusSpecId: o.focusSpecId,
+    loadPast: o.loadPast,
+    rate: '0.22',
+    rounding: create(RoundingSchema, { method: RoundingMethod.FLOOR }),
     save: vi.fn(o.save ?? (async () => undefined)),
     remove: vi.fn(async () => undefined),
     loadTemplates: vi.fn(async () => [
@@ -354,5 +362,154 @@ describe('ProductEditorComponent', () => {
     radio('所有規格同價').click();
     await t.settle();
     expect(t.fields('價格（JPY）')).toHaveLength(0);
+  });
+});
+
+/** A bundle product of two sub-items; `opened` bundles of it exist. */
+function box(opened = 0): Product {
+  return create(ProductSchema, {
+    id: 'p9',
+    name: '公仔盒',
+    priceOriginal: '1000',
+    bundle: {
+      opening: BundleOpening.MEMBERS,
+      maxBundles: 4,
+      bundles: Array.from({ length: opened }, (_, i) => ({
+        id: `bd${i}`,
+        number: i + 1,
+        failed: i === 1,
+      })),
+    },
+    specs: [
+      { id: 'sa', name: 'A 款', priceOriginal: '500', bundleQuantity: 1 },
+      { id: 'sb', name: 'B 款', priceOriginal: '500', bundleQuantity: 1 },
+    ],
+  });
+}
+
+const described = (el: HTMLElement, control: HTMLElement) =>
+  el.querySelector(`#${control.getAttribute('aria-describedby')}`)?.textContent?.trim();
+
+describe('ProductEditorComponent on a bundle product', () => {
+  const sumLine = (el: HTMLElement) =>
+    el.querySelector('[data-testid="piece-sum"]')?.textContent?.trim();
+
+  it('shows the sum, and cannot be saved while it is ¥1 off', async () => {
+    const t = await setup({ product: box() });
+    expect(sumLine(t.el)).toBe('子項目合計 ¥1,000 ＝ 一套 ¥1,000');
+    expect(t.button('儲存').disabled).toBe(false);
+    expect(t.button('儲存').hasAttribute('aria-describedby')).toBe(false);
+    t.type(t.input('每個的價格（JPY）'), '499');
+    await t.settle();
+    expect(sumLine(t.el)).toBe('子項目合計 ¥999，還差 ¥1');
+    expect(t.button('儲存').disabled).toBe(true);
+    expect(described(t.el, t.button('儲存'))).toBe('合計必須等於一套的價格才能儲存');
+    await t.click('儲存');
+    expect(t.data.save).not.toHaveBeenCalled();
+  });
+
+  it('estimates the price in TWD and the subtotal of each sub-item', async () => {
+    const t = await setup({ product: box() });
+    expect(t.el.querySelector('[data-testid="piece-subtotal"]')?.textContent).toBe('小計 ¥500');
+    expect(t.el.querySelector('[data-testid="piece-twd"]')?.textContent).toBe(
+      '台幣單價（估計） NT$110',
+    );
+  });
+
+  it('is chosen on a new product, with its sub-items, settings and what is sent', async () => {
+    const t = await setup();
+    expect(t.el.textContent).toContain('存好之後不能改成另一種');
+    await t.click('套組');
+    expect(t.fields('數量上限')).toHaveLength(0);
+    t.type(t.input('商品名稱'), '公仔盒');
+    t.type(t.input('一套的價格（JPY）'), '1002');
+    t.type(t.input('最多幾套'), '4');
+    t.type(t.input('子項目名稱'), 'A 款');
+    await t.click('新增子項目');
+    t.type(t.input('子項目名稱', 1), 'B 款');
+    t.type(t.input('每套幾個'), '2');
+    await t.click('全部平均');
+    expect(t.fields('每個的價格（JPY）').map((i) => i.value)).toEqual(['334', '334']);
+    await t.click('新增');
+    const sent = t.sent();
+    expect(sent.bundle).toMatchObject({ opening: BundleOpening.MANAGERS, maxBundles: 4 });
+    expect(sent.specs.map((s) => [s.name, s.bundleQuantity, s.priceOriginal])).toEqual([
+      ['A 款', 2, '334'],
+      ['B 款', 1, '334'],
+    ]);
+  });
+
+  it('fills pasted numbers, and nothing when they do not match the sub-items', async () => {
+    const t = await setup({ product: box() });
+    await t.click('貼上一串數字');
+    const paste = () => t.input('貼上價格');
+    t.type(paste(), '600');
+    await t.click('填入');
+    expect(t.el.querySelector('[data-testid="fill-note"]')?.textContent).toBe(
+      '貼了 1 個數字，子項目有 2 個',
+    );
+    expect(t.fields('每個的價格（JPY）').map((i) => i.value)).toEqual(['500', '500']);
+    t.type(paste(), '600 400');
+    await t.click('填入');
+    expect(t.fields('每個的價格（JPY）').map((i) => i.value)).toEqual(['600', '400']);
+  });
+
+  const past = (currency: string, title = '秋季團') =>
+    create(PastBundleSchema, {
+      productId: title,
+      groupBuyTitle: title,
+      sourceCurrency: currency,
+      priceOriginal: '900',
+      pieces: [
+        { name: 'A 款', bundleQuantity: 2, priceOriginal: '300' },
+        { name: 'C 款', bundleQuantity: 1, priceOriginal: '300' },
+      ],
+    });
+
+  it('copies the only earlier bundle of the name, keeping the ID of a sub-item of the same name', async () => {
+    const loadPast = vi.fn(async () => [past('JPY')]);
+    const t = await setup({ product: box(), loadPast });
+    await t.click('從上次的同名套組帶入');
+    expect(loadPast).toHaveBeenCalledWith('公仔盒');
+    await t.click('儲存');
+    const sent = t.sent();
+    expect(sent.priceOriginal).toBe('900');
+    expect(sent.specs.map((s) => [s.id, s.name, s.bundleQuantity, s.priceOriginal])).toEqual([
+      ['sa', 'A 款', 2, '300'],
+      ['', 'C 款', 1, '300'],
+    ]);
+  });
+
+  it('asks which one when there are several, and leaves the prices for another currency', async () => {
+    const t = await setup({
+      product: box(),
+      loadPast: async () => [past('KRW', '春季團'), past('KRW')],
+    });
+    await t.click('從上次的同名套組帶入');
+    await t.click(t.el.querySelector('.past button')?.textContent?.trim() ?? '');
+    expect(t.el.textContent).toContain('幣別不同，沒有帶入價格');
+    expect(t.input('一套的價格（JPY）').value).toBe('1000');
+    expect(t.fields('每個的價格（JPY）').map((i) => i.value)).toEqual(['500', '']);
+  });
+
+  it('says so when there is no bundle of the name', async () => {
+    const t = await setup({ product: box(), loadPast: async () => [] });
+    await t.click('從上次的同名套組帶入');
+    expect(t.el.textContent).toContain('沒有找到同名的套組');
+  });
+
+  it('once a bundle was opened keeps the sub-items, their counts and the product', async () => {
+    const t = await setup({ product: box(2), loadPast: async () => [] });
+    expect(t.el.textContent).toContain('目前已開 1 套');
+    const buttons = Array.from(t.el.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    expect(buttons).not.toContain('新增子項目');
+    expect(buttons).not.toContain('移除');
+    expect(buttons).not.toContain('從上次的同名套組帶入');
+    const count = t.input('每套幾個');
+    expect(count.readOnly).toBe(true);
+    expect(described(t.el, count)).toBe('已經開過套，不能增減子項目或改每套幾個');
+    const remove = t.button('刪除這項商品');
+    expect(remove.disabled).toBe(true);
+    expect(described(t.el, remove)).toBe('已經開過套，不能刪除');
   });
 });

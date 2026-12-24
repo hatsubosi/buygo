@@ -18,6 +18,7 @@ import {
   type GroupBuySettings,
   type ManagerGroupBuy,
   type Order,
+  type PastBundle,
   type PickupSchema,
   type Product,
   type ProductInput,
@@ -420,6 +421,14 @@ export class GroupBuyService {
   async listBundles(groupBuyId: string, productId: string): Promise<Bundle[]> {
     return readAllPages(async (page) => {
       const res = await this.client.listBundles({ groupBuyId, productId, page });
+      return { rows: res.bundles, total: res.pageInfo?.total };
+    });
+  }
+
+  /** The bundle products of this name in the caller's other group buys, latest first (BD-08). */
+  async listPastBundles(name: string, excludeGroupBuyId: string): Promise<PastBundle[]> {
+    return readAllPages(async (page) => {
+      const res = await this.client.listPastBundles({ name, excludeGroupBuyId, page });
       return { rows: res.bundles, total: res.pageInfo?.total };
     });
   }

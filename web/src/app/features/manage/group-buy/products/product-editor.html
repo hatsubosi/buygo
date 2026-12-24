@@ -30,16 +30,57 @@
     }
     @default {
       <form class="form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        @if (isNew) {
+          <div class="kind">
+            <ui-segmented
+              label="商品種類"
+              [options]="kinds"
+              [value]="isBundle() ? 'bundle' : 'ordinary'"
+              (valueChange)="setKind($event)"
+            />
+            <p class="muted">存好之後不能改成另一種</p>
+          </div>
+        } @else if (isBundle()) {
+          <p class="muted">套組。存好之後不能改成另一種</p>
+        }
         <ui-field label="商品名稱" [error]="err(c.name, '商品名稱')">
           <input uiInput formControlName="name" [maxlength]="limits.name" />
         </ui-field>
         <ui-field
           class="price"
-          [label]="'原始價格（' + data.currency + '）'"
-          [error]="err(c.priceOriginal, '原始價格')"
+          [label]="(isBundle() ? '一套的價格（' : '原始價格（') + data.currency + '）'"
+          [error]="err(c.priceOriginal, isBundle() ? '一套的價格' : '原始價格')"
         >
           <input uiInput inputmode="decimal" formControlName="priceOriginal" autocomplete="off" />
         </ui-field>
+
+        @if (isBundle()) {
+          <fieldset class="opening">
+            <legend>誰可以開新的一套</legend>
+            @for (o of openings; track o.value) {
+              <ui-choice
+                ><input type="radio" formControlName="opening" [value]="o.value" />{{
+                  o.label
+                }}</ui-choice
+              >
+            }
+          </fieldset>
+          <ui-field
+            class="price"
+            label="最多幾套"
+            [hint]="'目前已開 ' + live + ' 套'"
+            [error]="err(c.maxBundles, '最多幾套')"
+          >
+            <input
+              uiInput
+              type="number"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              formControlName="maxBundles"
+            />
+          </ui-field>
+        }
 
         <div class="picture">
           <span class="picture__name">商品圖</span>
@@ -120,177 +161,191 @@
           }
         </div>
 
-        <section class="specs" aria-labelledby="specs-title">
-          <div class="specs__head">
-            <h4 id="specs-title">{{ specs().length ? '規格' : '數量' }}</h4>
-            @if (specs().length > 0) {
-              <ui-segmented
-                label="規格的價格"
-                [options]="priceModes"
-                [value]="c.perSpecPrice.value ? 'own' : 'same'"
-                (valueChange)="setPriceMode($event)"
-              />
-            }
-          </div>
-          @if (specs().length === 0) {
-            <div class="pair" formGroupName="defaultSpec" data-testid="default-spec">
-              <ui-field
-                label="數量上限"
-                optional
-                hint="留空就是不限。"
-                [error]="err(c.defaultSpec.controls.maxQuantity, '數量上限')"
-              >
-                <input
-                  uiInput
-                  type="number"
-                  min="0"
-                  step="1"
-                  inputmode="numeric"
-                  formControlName="maxQuantity"
+        @if (isBundle()) {
+          <app-bundle-pieces
+            [form]="form"
+            [currency]="data.currency"
+            [rate]="data.rate ?? ''"
+            [rounding]="data.rounding"
+            [opened]="opened > 0"
+            [loadPast]="data.loadPast"
+            (edited)="ref.dirty.set(true)"
+          />
+        } @else {
+          <section class="specs" aria-labelledby="specs-title">
+            <div class="specs__head">
+              <h4 id="specs-title">{{ specs().length ? '規格' : '數量' }}</h4>
+              @if (specs().length > 0) {
+                <ui-segmented
+                  label="規格的價格"
+                  [options]="priceModes"
+                  [value]="c.perSpecPrice.value ? 'own' : 'same'"
+                  (valueChange)="setPriceMode($event)"
                 />
-              </ui-field>
-              <ui-field
-                label="每人限購"
-                optional
-                hint="留空就是不限。"
-                [error]="err(c.defaultSpec.controls.perPersonLimit, '每人限購')"
-              >
-                <input
-                  uiInput
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputmode="numeric"
-                  formControlName="perPersonLimit"
-                />
-              </ui-field>
+              }
             </div>
-          } @else {
-            @if (c.perSpecPrice.value) {
-              <p class="muted price-note">
-                留空的規格和商品同價（{{ data.currency }} {{ c.priceOriginal.value || '—' }}）。
-              </p>
-            }
-            <ol class="spec-list" formArrayName="specs">
-              @for (spec of specs(); track spec; let i = $index) {
-                <li
-                  class="spec"
-                  [class.spec--priced]="c.perSpecPrice.value"
-                  [formGroupName]="i"
-                  data-testid="spec-row"
+            @if (specs().length === 0) {
+              <div class="pair" formGroupName="defaultSpec" data-testid="default-spec">
+                <ui-field
+                  label="數量上限"
+                  optional
+                  hint="留空就是不限。"
+                  [error]="err(c.defaultSpec.controls.maxQuantity, '數量上限')"
                 >
-                  <ui-field
-                    class="spec__name"
-                    label="規格名稱"
-                    [error]="err(spec.controls.name, '規格名稱')"
+                  <input
+                    uiInput
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    formControlName="maxQuantity"
+                  />
+                </ui-field>
+                <ui-field
+                  label="每人限購"
+                  optional
+                  hint="留空就是不限。"
+                  [error]="err(c.defaultSpec.controls.perPersonLimit, '每人限購')"
+                >
+                  <input
+                    uiInput
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputmode="numeric"
+                    formControlName="perPersonLimit"
+                  />
+                </ui-field>
+              </div>
+            } @else {
+              @if (c.perSpecPrice.value) {
+                <p class="muted price-note">
+                  留空的規格和商品同價（{{ data.currency }} {{ c.priceOriginal.value || '—' }}）。
+                </p>
+              }
+              <ol class="spec-list" formArrayName="specs">
+                @for (spec of specs(); track spec; let i = $index) {
+                  <li
+                    class="spec"
+                    [class.spec--priced]="c.perSpecPrice.value"
+                    [formGroupName]="i"
+                    data-testid="spec-row"
                   >
-                    <input uiInput formControlName="name" [maxlength]="limits.specName" />
-                  </ui-field>
-                  @if (c.perSpecPrice.value) {
                     <ui-field
-                      [label]="'價格（' + data.currency + '）'"
+                      class="spec__name"
+                      label="規格名稱"
+                      [error]="err(spec.controls.name, '規格名稱')"
+                    >
+                      <input uiInput formControlName="name" [maxlength]="limits.specName" />
+                    </ui-field>
+                    @if (c.perSpecPrice.value) {
+                      <ui-field
+                        [label]="'價格（' + data.currency + '）'"
+                        optional
+                        [error]="err(spec.controls.priceOriginal, '價格')"
+                      >
+                        <input
+                          uiInput
+                          inputmode="decimal"
+                          formControlName="priceOriginal"
+                          autocomplete="off"
+                          [placeholder]="c.priceOriginal.value"
+                        />
+                      </ui-field>
+                    }
+                    <ui-field
+                      label="數量上限"
                       optional
-                      [error]="err(spec.controls.priceOriginal, '價格')"
+                      [error]="err(spec.controls.maxQuantity, '數量上限')"
                     >
                       <input
                         uiInput
-                        inputmode="decimal"
-                        formControlName="priceOriginal"
-                        autocomplete="off"
-                        [placeholder]="c.priceOriginal.value"
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputmode="numeric"
+                        formControlName="maxQuantity"
                       />
                     </ui-field>
-                  }
-                  <ui-field
-                    label="數量上限"
-                    optional
-                    [error]="err(spec.controls.maxQuantity, '數量上限')"
-                  >
-                    <input
-                      uiInput
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputmode="numeric"
-                      formControlName="maxQuantity"
-                    />
-                  </ui-field>
-                  <ui-field
-                    label="每人限購"
-                    optional
-                    [error]="err(spec.controls.perPersonLimit, '每人限購')"
-                  >
-                    <input
-                      uiInput
-                      type="number"
-                      min="1"
-                      step="1"
-                      inputmode="numeric"
-                      formControlName="perPersonLimit"
-                    />
-                  </ui-field>
-                  @if (showing(spec.controls.sourceUrl)) {
                     <ui-field
-                      class="spec__url"
-                      label="來源連結"
+                      label="每人限購"
                       optional
-                      hint="留空就用商品的。"
-                      [attr.data-more]="'spec-source:' + i"
-                      [error]="err(spec.controls.sourceUrl, '來源連結')"
+                      [error]="err(spec.controls.perPersonLimit, '每人限購')"
                     >
-                      <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
+                      <input
+                        uiInput
+                        type="number"
+                        min="1"
+                        step="1"
+                        inputmode="numeric"
+                        formControlName="perPersonLimit"
+                      />
                     </ui-field>
-                  }
-                  <div class="spec__more">
-                    @if (!showing(spec.controls.sourceUrl)) {
-                      <button uiAdd (click)="show(spec.controls.sourceUrl, 'spec-source:' + i)">
-                        來源連結
-                      </button>
+                    @if (showing(spec.controls.sourceUrl)) {
+                      <ui-field
+                        class="spec__url"
+                        label="來源連結"
+                        optional
+                        hint="留空就用商品的。"
+                        [attr.data-more]="'spec-source:' + i"
+                        [error]="err(spec.controls.sourceUrl, '來源連結')"
+                      >
+                        <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
+                      </ui-field>
                     }
-                    <ui-image-pick
-                      add
-                      what="規格圖"
-                      [of]="spec.controls.name.value || '第 ' + (i + 1) + ' 個規格'"
-                      [itemId]="data.product?.id"
-                      [url]="spec.controls.imageUrl.value"
-                      [busy]="uploading() === 'spec:' + i"
-                      (picked)="upload($event, spec)"
-                      (removed)="removeImage(spec)"
-                    />
-                    <span class="spec__end">
-                      @if (spec.controls.ordered.value > 0) {
-                        <span class="muted">已訂 {{ spec.controls.ordered.value }}，不能移除</span>
-                      } @else {
-                        <button
-                          uiButton="text-danger"
-                          size="small"
-                          type="button"
-                          [attr.aria-label]="
-                            '移除規格：' + (spec.controls.name.value || '第 ' + (i + 1) + ' 個')
-                          "
-                          (click)="removeSpec(i)"
-                        >
-                          移除
+                    <div class="spec__more">
+                      @if (!showing(spec.controls.sourceUrl)) {
+                        <button uiAdd (click)="show(spec.controls.sourceUrl, 'spec-source:' + i)">
+                          來源連結
                         </button>
                       }
-                    </span>
-                  </div>
-                </li>
+                      <ui-image-pick
+                        add
+                        what="規格圖"
+                        [of]="spec.controls.name.value || '第 ' + (i + 1) + ' 個規格'"
+                        [itemId]="data.product?.id"
+                        [url]="spec.controls.imageUrl.value"
+                        [busy]="uploading() === 'spec:' + i"
+                        (picked)="upload($event, spec)"
+                        (removed)="removeImage(spec)"
+                      />
+                      <span class="spec__end">
+                        @if (spec.controls.ordered.value > 0) {
+                          <span class="muted"
+                            >已訂 {{ spec.controls.ordered.value }}，不能移除</span
+                          >
+                        } @else {
+                          <button
+                            uiButton="text-danger"
+                            size="small"
+                            type="button"
+                            [attr.aria-label]="
+                              '移除規格：' + (spec.controls.name.value || '第 ' + (i + 1) + ' 個')
+                            "
+                            (click)="removeSpec(i)"
+                          >
+                            移除
+                          </button>
+                        }
+                      </span>
+                    </div>
+                  </li>
+                }
+              </ol>
+              @if (c.specs.errors?.['duplicate']) {
+                <p class="error" role="alert">規格名稱不能重複</p>
               }
-            </ol>
-            @if (c.specs.errors?.['duplicate']) {
-              <p class="error" role="alert">規格名稱不能重複</p>
             }
-          }
-          <div class="spec-buttons">
-            <button uiButton="secondary" size="small" type="button" (click)="addSpec()">
-              新增規格
-            </button>
-            <button uiButton="text" size="small" type="button" (click)="showTemplates()">
-              套用規格模板
-            </button>
-          </div>
-        </section>
+            <div class="spec-buttons">
+              <button uiButton="secondary" size="small" type="button" (click)="addSpec()">
+                新增規格
+              </button>
+              <button uiButton="text" size="small" type="button" (click)="showTemplates()">
+                套用規格模板
+              </button>
+            </div>
+          </section>
+        }
 
         @if (!isNew) {
           <div class="delete">
@@ -298,13 +353,15 @@
               uiButton="text-danger"
               size="small"
               type="button"
-              [disabled]="ordered > 0"
-              [attr.aria-describedby]="ordered > 0 ? 'delete-why' : null"
+              [disabled]="ordered > 0 || opened > 0"
+              [attr.aria-describedby]="ordered > 0 || opened > 0 ? 'delete-why' : null"
               (click)="step.set('delete')"
             >
               刪除這項商品
             </button>
-            @if (ordered > 0) {
+            @if (opened > 0) {
+              <span id="delete-why" class="muted">已經開過套，不能刪除</span>
+            } @else if (ordered > 0) {
               <span id="delete-why" class="muted">已訂 {{ ordered }}，不能刪除</span>
             }
           </div>
@@ -328,12 +385,16 @@
         </button>
       }
       @default {
+        @if (unbalanced()) {
+          <span class="muted" id="sum-why">{{ sumMustMatch }}</span>
+        }
         <button uiButton="secondary" type="button" uiDialogCancel>取消</button>
         <button
           uiButton="primary"
           type="button"
           [submitting]="ref.submitting()"
-          [disabled]="!!uploading()"
+          [disabled]="!!uploading() || unbalanced()"
+          [attr.aria-describedby]="unbalanced() ? 'sum-why' : null"
           (click)="save()"
         >
           {{ isNew ? '新增' : '儲存' }}

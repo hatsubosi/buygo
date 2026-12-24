@@ -8,11 +8,16 @@ import {
   inject,
   Injector,
   signal,
+  viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, type AbstractControl } from '@angular/forms';
 import {
+  BundleOpening,
+  type PastBundle,
   type Product,
   type ProductInput,
+  type Rounding,
   RoundingMethod,
   type SpecTemplate,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
@@ -35,9 +40,11 @@ import {
   PRODUCT_LIMITS,
   productFieldError,
   productForm,
+  setBundle,
   type SpecGroup,
   toProductInput,
 } from './product-form';
+import { BundlePiecesComponent, SUM_MUST_MATCH } from './bundle-pieces';
 
 export interface ProductEditorData {
   /** Unset: a new product. */
@@ -49,6 +56,11 @@ export interface ProductEditorData {
   startWithTemplate?: boolean;
   /** Open scrolled to this spec, its name selected (the page's 編輯 on a spec line). */
   focusSpecId?: string;
+  /** The group buy's quoted rate and rounding, for a sub-item's estimate in TWD. */
+  rate?: string;
+  rounding?: Rounding;
+  /** The caller's earlier bundle products of this name (ListPastBundles). */
+  loadPast?: (name: string) => Promise<PastBundle[]>;
   /** Each rejects with an Error whose message is the sentence to show. */
   save: (input: ProductInput) => Promise<void>;
   remove: () => Promise<void>;
@@ -74,6 +86,7 @@ export type EditorResult = 'saved' | 'deleted';
   selector: 'app-product-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BundlePiecesComponent,
     ReactiveFormsModule,
     UiAdd,
     UiAdds,
@@ -107,6 +120,29 @@ export class ProductEditorComponent {
   protected readonly ordered = (this.data.product?.specs ?? []).reduce(
     (sum, s) => sum + s.orderedQuantity,
     0,
+  );
+  /** Bundles opened of this product, failed ones included (BD-04, BD-06). */
+  protected readonly opened = this.data.product?.bundle?.bundles.length ?? 0;
+  /** Those that have not failed: what 最多幾套 counts. */
+  protected readonly live = this.data.product?.bundle?.bundles.filter((b) => !b.failed).length ?? 0;
+  protected readonly sumMustMatch = SUM_MUST_MATCH;
+  protected readonly kinds: UiSegment<'ordinary' | 'bundle'>[] = [
+    { value: 'ordinary', label: '一般商品' },
+    { value: 'bundle', label: '套組' },
+  ];
+  protected readonly openings: { value: BundleOpening; label: string }[] = [
+    { value: BundleOpening.MANAGERS, label: '只有經營者' },
+    { value: BundleOpening.MEMBERS, label: '成員可以自己當主人' },
+  ];
+  private readonly pieces = viewChild(BundlePiecesComponent);
+  private readonly changed = toSignal(this.form.valueChanges);
+  protected readonly isBundle = computed(() => {
+    this.changed();
+    return this.c.isBundle.value;
+  });
+  /** A bundle whose sub-items do not add up cannot be saved (BD-02 is the server's). */
+  protected readonly unbalanced = computed(
+    () => this.isBundle() && this.pieces()?.sum().equal === false,
   );
   protected readonly priceModes: UiSegment<'same' | 'own'>[] = [
     { value: 'same', label: '所有規格同價' },
@@ -193,6 +229,14 @@ export class ProductEditorComponent {
           ?.focus(),
       { injector: this.injector },
     );
+  }
+
+  protected setKind(kind: 'ordinary' | 'bundle' | undefined): void {
+    const on = kind === 'bundle';
+    if (on === this.c.isBundle.value) return;
+    setBundle(this.form, on);
+    this.ref.dirty.set(true);
+    this.specsVersion.update((v) => v + 1);
   }
 
   protected setPriceMode(mode: 'same' | 'own' | undefined): void {
@@ -282,6 +326,7 @@ export class ProductEditorComponent {
   }
 
   protected async save(): Promise<void> {
+    if (this.unbalanced()) return;
     this.error.set('');
     this.form.markAllAsTouched();
     if (this.form.invalid) {

@@ -14,6 +14,29 @@
   max-width: 200px;
 }
 
+.kind {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.kind p {
+  margin: 0;
+}
+
+.opening {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.opening legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .picture__name {
   display: block;
   margin-bottom: 6px;

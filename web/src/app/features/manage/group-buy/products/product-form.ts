@@ -8,7 +8,7 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 import {
-  type BundleOpening,
+  BundleOpening,
   type Product,
   type ProductInput,
   ProductInputSchema,
@@ -87,13 +87,39 @@ export function specGroup(s?: Partial<SpecValue>) {
     imageUrl: new FormControl(s?.imageUrl ?? '', { nonNullable: true }),
     externalImageUrl: new FormControl(s?.externalImageUrl ?? '', { nonNullable: true }),
     sourceUrl: new FormControl(s?.sourceUrl ?? '', { nonNullable: true, validators: [httpsLink] }),
-    /** Not edited: a bundle product's count per bundle, sent back as read (BD-01). */
+    /** A bundle product's count per bundle (BD-01); null on an ordinary spec. */
     bundleQuantity: new FormControl<number | null>(s?.bundleQuantity ?? null),
     /** Not edited: a spec somebody ordered cannot be removed (PR-05). */
     ordered: new FormControl(s?.ordered ?? 0, { nonNullable: true }),
   });
 }
 export type SpecGroup = ReturnType<typeof specGroup>;
+
+/** The most a bundle product may open, and the most of a piece in one (BD-01). */
+export const BUNDLE_LIMITS = { bundles: 100, quantity: 1000, pieces: 100 } as const;
+
+/** A whole number from 1 to `max`; empty is an error. */
+function wholeTo(max: number) {
+  return (c: AbstractControl): ValidationErrors | null => {
+    const n = c.value === null || c.value === '' ? NaN : Number(c.value);
+    return Number.isInteger(n) && n >= 1 && n <= max ? null : { whole: { max } };
+  };
+}
+
+/** What a sub-item of a bundle product must have: its own price and its count. */
+function requirePiece(g: SpecGroup): void {
+  g.controls.priceOriginal.setValidators([Validators.required, price]);
+  g.controls.priceOriginal.updateValueAndValidity();
+  g.controls.bundleQuantity.setValidators([wholeTo(BUNDLE_LIMITS.quantity)]);
+  g.controls.bundleQuantity.updateValueAndValidity();
+}
+
+/** A new sub-item: one in each bundle until changed. */
+export function pieceGroup(s?: Partial<SpecValue>): SpecGroup {
+  const g = specGroup({ bundleQuantity: 1, ...s });
+  requirePiece(g);
+  return g;
+}
 export interface SpecValue {
   id: string;
   name: string;
@@ -147,16 +173,23 @@ export function productForm(p?: Product) {
         nonNullable: true,
       },
     ),
-    /** Not edited: a bundle product's settings, sent back as read (BD-03). */
-    bundle: new FormControl<{ opening: BundleOpening; maxBundles: number } | null>(
-      p?.bundle ? { opening: p.bundle.opening, maxBundles: p.bundle.maxBundles } : null,
-    ),
+    /** A bundle product (BD-01); chosen when the product is made, then fixed. */
+    isBundle: new FormControl(!!p?.bundle, { nonNullable: true }),
+    opening: new FormControl<BundleOpening>(p?.bundle?.opening ?? BundleOpening.MANAGERS, {
+      nonNullable: true,
+    }),
+    maxBundles: new FormControl<number | null>(p?.bundle?.maxBundles ?? null),
     defaultSpec: unnamedSpec,
     specs: new FormArray(
       named.map((s) => specGroup(specValue(s))),
       [distinctNames],
     ),
   });
+  if (p?.bundle) {
+    for (const g of form.controls.specs.controls) requirePiece(g);
+    form.controls.maxBundles.setValidators([wholeTo(BUNDLE_LIMITS.bundles)]);
+    form.controls.maxBundles.updateValueAndValidity();
+  }
   return form;
 }
 export type ProductForm = ReturnType<typeof productForm>;
@@ -185,6 +218,34 @@ function specValue(s: ProductSpec): SpecValue {
     bundleQuantity: s.bundleQuantity ?? null,
     ordered: s.orderedQuantity,
   };
+}
+
+/**
+ * 一般商品 / 套組 on a new product. A bundle product always has named sub-items
+ * with their own prices; going back leaves them as ordinary specs.
+ */
+export function setBundle(form: ProductForm, on: boolean): void {
+  form.controls.isBundle.setValue(on);
+  const specs = form.controls.specs;
+  form.controls.maxBundles.setValidators(on ? [wholeTo(BUNDLE_LIMITS.bundles)] : []);
+  form.controls.maxBundles.updateValueAndValidity();
+  if (on) {
+    form.controls.perSpecPrice.setValue(true);
+    if (specs.length === 0) specs.push(pieceGroup({ name: '' }));
+    for (const g of specs.controls) {
+      if (g.controls.bundleQuantity.value === null) g.controls.bundleQuantity.setValue(1);
+      requirePiece(g);
+    }
+    return;
+  }
+  // A lone blank row was only the bundle's starting line.
+  if (specs.length === 1 && specs.at(0).controls.name.value.trim() === '') specs.removeAt(0);
+  for (const g of specs.controls) {
+    g.controls.priceOriginal.setValidators([price]);
+    g.controls.priceOriginal.updateValueAndValidity();
+    g.controls.bundleQuantity.clearValidators();
+    g.controls.bundleQuantity.setValue(null);
+  }
 }
 
 /** 所有規格同價: drop the specs' own prices so none blocks the form or gets sent. */
@@ -244,12 +305,13 @@ export function toProductInput(form: ProductForm): ProductInput {
     id: s.id,
     name,
     priceOriginal: name !== '' && v.perSpecPrice ? sentPrice(s.priceOriginal) : '',
-    maxQuantity: num(s.maxQuantity),
+    // A bundle's pieces take no cap: the number of bundles is the cap.
+    maxQuantity: v.isBundle ? undefined : num(s.maxQuantity),
     perPersonLimit: num(s.perPersonLimit),
     imageKey: s.imageKey,
     externalImageUrl: s.imageKey ? '' : s.externalImageUrl,
     sourceUrl: s.sourceUrl.trim(),
-    bundleQuantity: s.bundleQuantity ?? undefined,
+    bundleQuantity: v.isBundle ? num(s.bundleQuantity) : undefined,
   });
   const specs = v.specs.length
     ? v.specs.map((s) => spec(s, s.name.trim()))
@@ -267,7 +329,7 @@ export function toProductInput(form: ProductForm): ProductInput {
         : { method: v.roundingMethod, digit: v.roundingDigit },
     sourceUrl: v.sourceUrl.trim(),
     specs,
-    bundle: v.bundle ?? undefined,
+    bundle: v.isBundle ? { opening: v.opening, maxBundles: Number(v.maxBundles ?? 0) } : undefined,
   });
 }
 
@@ -282,6 +344,7 @@ export function productFieldError(c: AbstractControl, label: string): string {
   if (e['required'] || e['blank']) return `請填寫${label}`;
   if (e['maxlength']) return `${label}最多 ${e['maxlength'].requiredLength} 字`;
   if (e['price']) return '請填數字，最多 2 位小數';
+  if (e['whole']) return `請填 1 到 ${e['whole'].max} 的整數`;
   if (e['rate']) return '請填大於 0 的數字，最多 6 位小數';
   if (e['url']) return HTTPS_LINK_MESSAGE;
   if (e['count'])
