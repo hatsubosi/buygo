@@ -15,6 +15,7 @@ import {
   type Order,
   type OrderItem,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { orderLineName } from '../../core/groupbuy/cart';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import type { UiAlertTone } from '../../shared/ui/alert/alert';
 import type { UiRouteStop } from '../../shared/ui/route/route';
@@ -99,6 +100,8 @@ export function memberPaymentTag(summary: PaymentSummary | undefined): Tag | nul
 
 export interface ItemRow {
   specId: string;
+  /** Set on a bundle claim: a spec has a row for each bundle it is claimed in. */
+  bundleId?: string;
   name: string;
   /** Quantity over the non-failed items. */
   quantity: number;
@@ -128,16 +131,21 @@ function feeLine(live: readonly OrderItem[]): string {
   return parts.length > 0 ? `代購費 ${parts.join('、')}` : '';
 }
 
-/** The items merged per spec, in order of first appearance (明細依規格合併). */
+/**
+ * The items merged per spec, in order of first appearance (明細依規格合併);
+ * bundle claims per spec and bundle, named with 「第 1 套」.
+ */
 export function itemRows(items: readonly OrderItem[]): ItemRow[] {
   const bySpec = new Map<string, OrderItem[]>();
   for (const item of items) {
-    const list = bySpec.get(item.specId);
+    const key = `${item.specId}|${item.bundleId}`;
+    const list = bySpec.get(key);
     if (list) list.push(item);
-    else bySpec.set(item.specId, [item]);
+    else bySpec.set(key, [item]);
   }
-  return [...bySpec.entries()].map(([specId, list]) => {
+  return [...bySpec.values()].map((list) => {
     const first = list[0];
+    const { specId, bundleId } = first;
     const live = list.filter((i) => i.status !== OrderItemStatus.FAILED);
     const quantity = live.reduce((n, i) => n + i.quantity, 0);
     const counts = new Map<OrderItemStatus, number>();
@@ -152,7 +160,8 @@ export function itemRows(items: readonly OrderItem[]): ItemRow[] {
     const shown = live.length > 0 ? quantity : list.reduce((n, i) => n + i.quantity, 0);
     return {
       specId,
-      name: first.specName ? `${first.productName}・${first.specName}` : first.productName,
+      ...(bundleId ? { bundleId } : {}),
+      name: orderLineName(first),
       quantity: shown,
       priceLine: price !== undefined ? `${formatTwd(price)} × ${quantity}` : '',
       tags,

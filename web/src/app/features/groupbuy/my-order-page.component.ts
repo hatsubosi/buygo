@@ -310,10 +310,11 @@ export class MyOrderPageComponent {
       locked: row.proposed.locked,
       // Its steps take a pickup choice and a notice agreement (PK-03, OR-07).
       groupBuyLink: ['/g', this.id()],
-      // Down to 0 with nothing else on it, the order goes (OR-13).
-      lastOnOrder: order.items.every(
-        (i) => i.specId === row.specId && i.status !== OrderItemStatus.FAILED,
-      ),
+      // Down to 0 with nothing else on it, the order goes (OR-13), unless its
+      // member owns a bundle (BD-22).
+      lastOnOrder:
+        order.bundles.length === 0 &&
+        order.items.every((i) => i.specId === row.specId && i.status !== OrderItemStatus.FAILED),
       save: async (quantity) => {
         try {
           const res = await this.groupBuys.saveMyOrder({

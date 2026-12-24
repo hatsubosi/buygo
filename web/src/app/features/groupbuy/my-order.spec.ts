@@ -90,6 +90,21 @@ describe('my order', () => {
     });
   });
 
+  it('keeps a row for each bundle a piece is claimed in, named with its number', () => {
+    const claim = (bundle: number, quantity: number) => ({
+      ...item('a', quantity, OrderItemStatus.UNORDERED, 220n),
+      productName: '公仔',
+      specName: 'A 款',
+      bundleId: `b${bundle}`,
+      bundleNumber: bundle,
+    });
+    const rows = itemRows(order({ items: [claim(1, 1), claim(2, 2)] }).items);
+    expect(rows.map((r) => [r.bundleId, r.name, r.quantity, r.priceLine])).toEqual([
+      ['b1', '公仔・A 款・第 1 套', 1, 'NT$220 × 1'],
+      ['b2', '公仔・A 款・第 2 套', 2, 'NT$220 × 2'],
+    ]);
+  });
+
   it('shows the amounts the server sent, with a pickup not chosen yet', () => {
     const o = order({
       goodsAmount: 920n,

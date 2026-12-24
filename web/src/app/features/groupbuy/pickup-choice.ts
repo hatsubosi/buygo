@@ -118,7 +118,7 @@ function draftOf(order: Order): PickupDraft | undefined {
 
       <ui-sheet [heading]="arrived() > 0 ? '已到國內的商品' : '訂購的商品'">
         <ul class="items">
-          @for (row of rows(); track row.specId) {
+          @for (row of rows(); track row.specId + (row.bundleId ?? '')) {
             <li>
               <span class="name">{{ row.name }} ×{{ row.quantity }}</span>
               <span class="tags">

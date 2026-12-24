@@ -91,7 +91,7 @@
             <ui-route label="到貨進度" [stops]="stops()" />
           }
           <ul class="goods">
-            @for (row of rows(); track row.specId) {
+            @for (row of rows(); track row.specId + (row.bundleId ?? '')) {
               <li>
                 <span class="goods__text">
                   <strong>{{ row.name }} ×{{ row.quantity }}</strong>

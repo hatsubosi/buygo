@@ -470,6 +470,31 @@ describe('MyOrderPageComponent', () => {
   });
 });
 
+describe('bundle claims on my order', () => {
+  it('are listed with which bundle they are in, with nothing to change them', async () => {
+    const claim = (bundle: number) => ({
+      id: `c${bundle}`,
+      specId: 'a',
+      productName: '公仔',
+      specName: 'A 款',
+      bundleId: `b${bundle}`,
+      bundleNumber: bundle,
+      quantity: 1,
+      unitPrice: 220n,
+      status: OrderItemStatus.UNORDERED,
+    });
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [claim(1), claim(2)], goodsAmount: 440n }),
+    });
+    const rows = [...t.el.querySelectorAll('.goods li')];
+    expect(rows.map((li) => li.querySelector('strong')?.textContent?.trim())).toEqual([
+      '公仔・A 款・第 1 套 ×1',
+      '公仔・A 款・第 2 套 ×1',
+    ]);
+    expect(t.el.querySelectorAll('.goods button, .goods input')).toHaveLength(0);
+  });
+});
+
 describe('the pickup QR', () => {
   it('opens the dialog with the link of this order', async () => {
     const draw = vi.fn().mockResolvedValue(undefined);
@@ -749,6 +774,16 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
   it('does not warn of cancelling while another line stays on the order', async () => {
     const t = await setup(MyOrderPageComponent, {
       order: order({ items: [own, proposed({ quantity: 1 })] }),
+    });
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    expect(document.body.textContent).not.toContain('會取消整張訂單');
+  });
+
+  it("does not warn a bundle's owner: the emptied order stays (BD-22)", async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [proposed({ quantity: 1 })], bundles: [{ bundleId: 'b1' }] }),
     });
     must(t.button(REDUCE)).click();
     await t.settle();
