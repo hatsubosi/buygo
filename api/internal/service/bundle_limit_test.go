@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -51,4 +52,36 @@ func TestRule_BD07_BundlePriceWithinTheLargestAmount(t *testing.T) {
 	own.ExchangeRate = "1"
 	_, err = sh.svc.UpdateProduct(sh.orgCtx, p.ID, own, nil)
 	tooMuch(err)
+}
+
+// What is refused about a bundle product's pieces calls them 子項目, never
+// 規格, the word of an ordinary product's variants.
+func TestBundleRefusalsSayPiece(t *testing.T) {
+	sh := newShop(t)
+	p, err := sh.svc.AddProduct(sh.orgCtx, sh.gb.ID, bundleBox())
+	require.NoError(t, err)
+	says := func(err error) {
+		t.Helper()
+		require.ErrorIs(t, err, domainerr.ErrInvalidArgument)
+		assert.Contains(t, err.Error(), "子項目")
+		assert.NotContains(t, err.Error(), "規格")
+	}
+	for _, change := range []func(*service.ProductInput){
+		func(in *service.ProductInput) { in.Specs[1].Name = "A" },
+		func(in *service.ProductInput) { in.Specs[1].Name = strings.Repeat("長", 201) },
+	} {
+		_, err = sh.svc.AddProduct(sh.orgCtx, sh.gb.ID, bundleBox(change))
+		says(err)
+	}
+	twice := bundleInputs(p)
+	twice.Specs[1].ID = twice.Specs[0].ID
+	_, err = sh.svc.UpdateProduct(sh.orgCtx, p.ID, twice, nil)
+	says(err)
+
+	// An ordinary product still has 規格.
+	ordinary := matcha()
+	ordinary.Specs = []service.SpecInput{{Name: "A"}, {Name: "A"}}
+	_, err = sh.svc.AddProduct(sh.orgCtx, sh.gb.ID, ordinary)
+	require.ErrorIs(t, err, domainerr.ErrInvalidArgument)
+	assert.Contains(t, err.Error(), "規格名稱「A」重複")
 }

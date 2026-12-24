@@ -89,6 +89,11 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 		SourceURL:        in.SourceURL,
 	}
 	bundle := in.Bundle != nil
+	// GLOSSARY: a bundle product's specs are its 子項目.
+	word := "規格"
+	if bundle {
+		word = "子項目"
+	}
 	if bundle {
 		p.BundleOpening, p.BundleMax = in.Bundle.Opening, in.Bundle.MaxBundles
 		if p.BundleOpening != groupbuy.BundleOpeningManagers && p.BundleOpening != groupbuy.BundleOpeningMembers {
@@ -198,14 +203,14 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 		case sp.Name == "" && len(in.Specs) > 1:
 			addf(i, "name", "有多個規格時每個都要有名稱")
 		case utf8.RuneCountInString(sp.Name) > maxSpecNameRunes:
-			addf(i, "name", "規格名稱最多 %d 字", maxSpecNameRunes)
+			addf(i, "name", "%s名稱最多 %d 字", word, maxSpecNameRunes)
 		case seenName[sp.Name]:
-			addf(i, "name", "規格名稱「%s」重複", sp.Name)
+			addf(i, "name", "%s名稱「%s」重複", word, sp.Name)
 		}
 		seenName[sp.Name] = true
 		if sin.ID != "" {
 			if seenID[sin.ID] {
-				addf(i, "id", "同一個規格送了兩次")
+				addf(i, "id", "同一個%s送了兩次", word)
 			}
 			seenID[sin.ID] = true
 		}
@@ -534,7 +539,11 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 				}
 			}
 			if len(names) > 0 {
-				return nil, failed("這些規格已經有人訂，不能刪除：" + listNames(names, 10))
+				word := "規格"
+				if cur.IsBundle() {
+					word = "子項目"
+				}
+				return nil, failed("這些" + word + "已經有人訂，不能刪除：" + listNames(names, 10))
 			}
 		}
 
