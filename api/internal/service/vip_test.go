@@ -22,6 +22,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // The shop of newShop at rate 0.25 sells the snack at 10 and a shirt at 25;
@@ -295,6 +296,7 @@ func TestRule_VP03_NewLinesUseVipPrice_NoVipPrice(t *testing.T) {
 // The VIP price of a new line comes from the spec row as locked, not from the
 // products read before the lock.
 func TestRule_VP11_ConcurrentVipChangeAndSave_LockedPrice(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	sh.vipRate(t, "0.2")
 	u, ctx := sh.buyer(t)
@@ -319,6 +321,7 @@ func TestRule_VP11_ConcurrentVipChangeAndSave_LockedPrice(t *testing.T) {
 // VIP list changes, VIP rate changes, re-pricing and product saves against
 // members' saves: every line is wholly at one price, and nothing deadlocks.
 func TestRule_VP11_ConcurrentVipChangeAndSave(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	sh.vipRate(t, "0.2")
 	type member struct {
@@ -744,6 +747,7 @@ func TestRule_VP10_FavoriteVipsNeedManager(t *testing.T) {
 }
 
 func TestRule_VP10_FavoriteVipsNeedManager_Cap50Concurrent(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newAccEnv(t)
 	sh := e.shop
 	for i := range 48 {
@@ -788,6 +792,7 @@ func concurrently(t *testing.T, n int, f func(i int) error, refused error) int {
 }
 
 func TestRule_VP10_FavoriteVipsNeedManager_VipCap200Concurrent(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	require.NoError(t, sh.db.Exec(`INSERT INTO users (id, display_name)
 		SELECT gen_random_uuid(), 'bulk-' || i FROM generate_series(1, 198) i`).Error)

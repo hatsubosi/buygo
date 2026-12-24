@@ -12,6 +12,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // Recording a thing again before it was sent starts its three days over, and
@@ -45,6 +46,7 @@ func TestRule_NT01_RecordedAgainCountsFromTheLatest(t *testing.T) {
 // rows in the same order. Here the order of the IDs is the reverse of the
 // order of the kinds.
 func TestRule_NT14_DeletingWhileAResultIsWritten(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newAddrEnv(t)
 	now := e.clk.Now()
 	low, high := "00000000-0000-7000-8000-000000000001", "00000000-0000-7000-8000-000000000002"

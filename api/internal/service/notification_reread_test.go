@@ -13,11 +13,13 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // A price edit that commits while a manager's adjustment waits for the specs
 // is part of what was owed before it, not of what the adjustment added.
 func TestRule_NT17_PriceReadAfterTheLocks(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	for _, c := range []struct {
 		name     string
 		newPrice int64
@@ -54,6 +56,7 @@ func TestRule_NT17_PriceReadAfterTheLocks(t *testing.T) {
 // A product added and ordered while a pickup change waits for the order is
 // seen by it: the change is saved and answered, with mail or without.
 func TestRule_PK02_ProductAddedWhilePickupWaits(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	for _, mail := range []bool{false, true} {
 		sh := newShop(t)
 		if mail {
@@ -122,6 +125,7 @@ func (sh *shop) addProductToOrder(t *testing.T, tx *gorm.DB, orderID string) {
 // A product added and ordered while a hand-over waits for the order is in the
 // answer: the goods are recorded and nothing fails.
 func TestRule_IT11_ProductAddedWhileDeliveryWaits(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	_, o := sh.ordered(t)
 	sh.arrive(t, service.SpecLine{SpecID: sh.s.ID, Quantity: 1})

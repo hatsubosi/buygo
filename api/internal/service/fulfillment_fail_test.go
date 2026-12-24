@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func (sh *shop) failSpec(t *testing.T, from groupbuy.OrderItemStatus, lines ...service.SpecLine) []*groupbuy.Allocation {
@@ -188,6 +189,7 @@ func TestRule_IT10_FailedItemsFreeCapacityAndAreTerminal(t *testing.T) {
 }
 
 func TestRule_IT15_AdvanceAndFailConcurrentlyNoDeadlock(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	for range 6 {
 		sh.buyerOrder(t, want(sh.s, 1), want(sh.m, 1))
@@ -293,6 +295,7 @@ func TestFailSpecItems_TiesTakeLargerIDFirst(t *testing.T) {
 // takes its locks in that order, as ConfirmCostShare does with all orders;
 // the two must queue, not deadlock.
 func TestSplitLocksOrdersBeforeItems(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	// The spec with the lower ID is in the order with the higher ID, so going
 	// through the specs reaches the orders backwards.
 	setup := func(t *testing.T) (sh *shop, specs []*groupbuy.ProductSpec, orders []string) {

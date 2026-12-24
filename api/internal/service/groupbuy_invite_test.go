@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 const inviteDay = 24 * time.Hour
@@ -506,6 +507,7 @@ func TestAcceptManagerInvite_ManagesAnythingBecomesTrue(t *testing.T) {
 }
 
 func TestAcceptManagerInvite_OnlyOneOfTwoSimultaneousCallsWins(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newInvEnv(t)
 	id := e.create(t, nil)
 	_, token := e.invite(t, id)

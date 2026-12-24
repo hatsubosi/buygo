@@ -14,6 +14,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // unitPrices reads every order item's unit price of the group buy, by item.
@@ -299,6 +300,7 @@ func (sh *shop) itemPrices(t *testing.T) string {
 // writes (A-10, algorithms.md rule 1): while another transaction holds
 // one, it waits.
 func TestRepriceOrders_WaitsForLocks(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	t.Run("spec", func(t *testing.T) {
 		sh, _ := repriceShop(t)
 		waitsFor(t, sh, `SELECT id FROM product_specs WHERE id = ? FOR UPDATE`, sh.snack.ID)

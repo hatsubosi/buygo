@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func intp(n int) *int { return &n }
@@ -411,6 +412,7 @@ func TestRule_PR07_MaxQuantityNotBelowOrdered(t *testing.T) {
 // order write does (algorithms.md rule 1), adds an item, and only then lets
 // go: UpdateProduct must wait for the lock and count that item.
 func TestRule_PR07_CapWaitsForOrdersOnTheSpec(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newLCEnv(t)
 	id := e.create(t, nil)
 	p := e.addProduct(t, id, withProduct(func(in *service.ProductInput) {

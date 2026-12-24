@@ -21,6 +21,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // fakeMailer keeps what it was given; on is what the next sends answer.
@@ -282,6 +283,7 @@ func TestRule_NT06_ResultWrittenWhileShuttingDown(t *testing.T) {
 
 // Several instances at once: nothing twice, nothing lost.
 func TestRule_NT06_ConcurrentClaimersSendEachLetterOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh, e := mailShop(t, 0)
 	const letters = 12
 	for i := range letters {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // Once listed, others order the product too; whether the proposer's own line
@@ -62,6 +63,7 @@ func TestRule_OR21_AcceptRefusedForAVIPPriceAboveTheLimit(t *testing.T) {
 // before either product exists, so the one that gets the order second has to
 // read it again, or its order holds a line of a product it does not know.
 func TestRule_PX13_TwoAcceptsOfOneMemberAtOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	_, ctx := sh.buyer(t)
 	sh.save(t, ctx, sh.order(want(sh.snack, 1)))
@@ -91,6 +93,7 @@ func TestRule_PX13_TwoAcceptsOfOneMemberAtOnce(t *testing.T) {
 // Converting rewrites the lines of the product, so it takes their orders
 // before writing (A-22).
 func TestRule_PX32_ConvertWaitsForTheOrdersHoldingIt(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	fs, _, orderID, productID := newExample2(t, percentFee("3"))
 	require.NoError(t, fs.behind(t,
 		func(tx *gorm.DB) { exec(t, tx, `SELECT 1 FROM orders WHERE id = ? FOR UPDATE`, orderID) },

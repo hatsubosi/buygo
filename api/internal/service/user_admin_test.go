@@ -16,6 +16,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // sessionsOf counts the user's stored sessions.
@@ -87,6 +88,7 @@ func TestRule_AU08_SuspendedUserIsRejectedEverywhere(t *testing.T) {
 }
 
 func TestRule_AU09_OnlySysadminChangesRolesAndSuspension(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newUserEnv(t)
 	admin := fixtures.User(t, e.db, "admin-1", user.RoleSysAdmin)
 	organizer := fixtures.User(t, e.db, "organizer-1", user.RoleOrganizer)

@@ -16,6 +16,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // atOnce runs a daily purge as four API instances starting together would,
@@ -41,6 +42,7 @@ func atOnce(t *testing.T, purge func() (int64, error)) int64 {
 // Every API instance runs the daily purges, without a lock between them:
 // nothing fails, and each row is purged once.
 func TestPurges_SeveralInstancesAtOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	ctx := context.Background()
 	sh := newShop(t)
 	// Several, so that the instances meet at some of them.

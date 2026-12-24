@@ -16,6 +16,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func percentFee(p string) service.ProxySettingsInput {
@@ -462,6 +463,7 @@ func (sh *shop) noFeeLeft(t *testing.T, productID string, round int) {
 }
 
 func TestRule_PX32_ConvertWhileOrdersSave(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	fs := newFeeShop(t, groupbuy.PricingModePerItem, percentFee("3"))
 	u, ctx := fs.buyer(t)
 	for i := range 50 {
@@ -490,6 +492,7 @@ func TestRule_PX32_ConvertWhileOrdersSave(t *testing.T) {
 // A line pinned by a save that holds the spec while the conversion starts is
 // zeroed too.
 func TestRule_PX32_ConvertZeroesALineWrittenMeanwhile(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newExample1(t)
 	err := e.behind(t,
 		func(tx *gorm.DB) { exec(t, tx, `SELECT 1 FROM product_specs WHERE id = ? FOR UPDATE`, e.spec) },

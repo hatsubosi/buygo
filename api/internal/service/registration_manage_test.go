@@ -17,6 +17,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func (e *regEnv) list(t *testing.T, ctx context.Context, in service.ListRegistrationsInput) *service.RegistrationList {
@@ -326,6 +327,7 @@ func TestRule_AT01_AttendanceWithinQuantity(t *testing.T) {
 // AT-01: two helpers add one at the same moment, both having seen 0: one
 // succeeds, the other is Aborted, and the count is 1.
 func TestRule_AT01_ConcurrentAttendance(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newRegEnv(t, nil)
 	e.manage(t)
 	_, ctx := e.member(t)
@@ -645,6 +647,7 @@ func TestRule_RG18_NoNewRegistrationForSuspendedPerson(t *testing.T) {
 // A third transaction holds the person's session, which the suspension
 // deletes after locking the row, so both are under way at once.
 func TestRule_RG18_SuspensionWhileRegistrationWaits(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newRegEnv(t, nil)
 	u := fixtures.User(t, e.db, "rg18-race", user.RoleUser)
 	session := uuid.NewString()

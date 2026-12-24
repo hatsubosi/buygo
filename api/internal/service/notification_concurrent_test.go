@@ -11,6 +11,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // together starts every call at once and reports each one's error.
@@ -44,6 +45,7 @@ func (sh *shop) buyers(t *testing.T, n int) (ctxs []context.Context, orders []*g
 // Reports of one group buy write the same rows for the same people: they
 // queue on them in one order.
 func TestRule_NT24_ReportsAtOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t).mailing()
 	helper, _ := sh.helper(t, "helper")
 	second, _ := sh.helper(t, "second")
@@ -71,6 +73,7 @@ func TestRule_NT24_ReportsAtOnce(t *testing.T) {
 // A share confirmed while members report payments: both write the outbox
 // last, so neither waits for the other in a circle.
 func TestRule_NT17_CostShareWhileReporting(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t).mailing()
 	helper, _ := sh.helper(t, "helper")
 	ctxs, orders := sh.buyers(t, 4)

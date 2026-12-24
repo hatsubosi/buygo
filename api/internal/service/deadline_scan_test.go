@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func (sh *shop) scanner(messages bool) *service.DeadlineService {
@@ -189,6 +190,7 @@ func TestRule_NT28_Event(t *testing.T) {
 }
 
 func TestRule_NT28_ScansAtOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := quiet(t)
 	sh.deadlineIn(t, -time.Minute)
 	s := sh.scanner(true)
@@ -225,6 +227,7 @@ func TestRule_NT28_SkipsALockedRow(t *testing.T) {
 
 // The scan and the writes of the same group buy never deadlock.
 func TestRule_NT28_NoDeadlockWithWrites(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := quiet(t)
 	_, id := sh.buyerOrder(t, want(sh.s, 1))
 	sh.ordered(t)

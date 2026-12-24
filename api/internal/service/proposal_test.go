@@ -16,6 +16,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // proxyOpen is the shop taking proposals.
@@ -264,6 +265,7 @@ func TestRule_PX05_PendingLimit(t *testing.T) {
 }
 
 func TestRule_PX05_ConcurrentProposalsStayWithinLimit(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	const limit, senders = 3, 12
 	sh.exec(t, `UPDATE group_buys SET proposal_pending_limit = ?`, limit)

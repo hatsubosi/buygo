@@ -18,6 +18,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // regEnv is an open event from evInput (changed by change) and people to
@@ -110,6 +111,7 @@ func quantities(r *event.Registration) map[string]int {
 }
 
 func TestRule_RG01_OneRegistrationPerUserPerEvent(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newRegEnv(t, nil)
 	u, ctx := e.member(t)
 	in := e.registration(seat(e.items[0], 1), seat(e.items[1], 2))
@@ -172,6 +174,7 @@ func TestRule_RG02_QuantityRules(t *testing.T) {
 }
 
 func TestRule_RG03_ItemCapIsHardUnderConcurrency(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	cases := []struct {
 		name          string
 		cap, qty      int

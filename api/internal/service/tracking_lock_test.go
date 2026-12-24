@@ -9,6 +9,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // lockWaiters counts the backends of the test database waiting for a lock.
@@ -24,6 +25,7 @@ func (sh *shop) lockWaiters(t *testing.T) int {
 // race: a transaction holds the owner and inserts the number that reaches
 // the cap; the add has to wait for it, and then finds the cap reached.
 func TestRule_TN03_CapCountedUnderOwnerLock(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	cases := []struct {
 		name  string
 		cap   int

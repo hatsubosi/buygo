@@ -11,6 +11,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // setCap gives spec a hard cap straight in SQL; the shop's shirt specs have none.
@@ -56,6 +57,7 @@ func (sh *shop) raceFirstSaves(t *testing.T, spec *groupbuy.ProductSpec, n, qty 
 // as fit, every other one is QUANTITY_EXCEEDED with what was left when it
 // ran, and the database never holds more than the cap.
 func TestRule_OR07_MaxQuantityIsHardCapUnderConcurrency(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	cases := []struct {
 		name          string
 		cap, qty      int
@@ -164,6 +166,7 @@ func TestSaveMyOrder_CapCountsEveryLiveUnit(t *testing.T) {
 // serialize without deadlock (specs are locked by id, whatever the request
 // order) and never pass either cap.
 func TestRule_OR07_MaxQuantityIsHardCapUnderConcurrency_TwoSpecs(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	sh.setCap(t, sh.s, 5)
 	sh.setCap(t, sh.m, 5)

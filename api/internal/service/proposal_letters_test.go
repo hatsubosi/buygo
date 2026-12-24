@@ -12,6 +12,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // letterShop is a mailing shop that takes proposals, its sending loop, and a
@@ -154,6 +155,7 @@ func TestRule_PX35_LettersForDecisions(t *testing.T) {
 }
 
 func TestRule_PX35_OneLetterPerDecisionWhenAcceptedTwiceAtOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh, e := letterShop(t)
 	_, ctx := e.proposer(t, sh)
 	for i := range 50 {

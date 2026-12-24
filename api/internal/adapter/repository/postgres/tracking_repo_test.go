@@ -23,6 +23,7 @@ import (
 // other and PostgreSQL would abort one with a deadlock (A-19).
 func TestWriteTrackingNumber_DomesticWriteDoesNotLockTheGroupBuy(t *testing.T) {
 	db := pgtest.New(t)
+	pgtest.FailOnDeadlock(t, db)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")

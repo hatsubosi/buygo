@@ -13,6 +13,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // favIDs is the caller's favourite-manager list, as user IDs in list order.
@@ -99,6 +100,7 @@ func TestRule_FM01_FavoriteMustBeManagerOfMine(t *testing.T) {
 }
 
 func TestRule_FM01_ConcurrentAddsNeverExceedFifty(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newInvEnv(t)
 	gb := e.create(t, nil)
 	ms := e.managers(t, gb, "m", 60)

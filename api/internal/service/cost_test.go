@@ -16,6 +16,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // costInput is a shared TWD cost split by method.
@@ -621,6 +622,7 @@ func (sh *shop) costRows(t *testing.T) []string {
 // confirmation locks every order of the group buy, the cancellation its
 // own, and each checks under the lock (A-3c, A-9).
 func TestCostShare_ConfirmAndCancelAreExclusive(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	cancelledFirst := 0
 	// Odd rounds hold the cancellation back, even ones the confirmation,
@@ -677,6 +679,7 @@ func TestCostShare_ConfirmAndCancelAreExclusive(t *testing.T) {
 // Two confirmations of one cost at once: the cost row lock queues them,
 // and the second sees it confirmed (A-9).
 func TestCostShare_ConcurrentConfirmsConfirmOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	sh.splitOrders(t)
 	for round := range 5 {

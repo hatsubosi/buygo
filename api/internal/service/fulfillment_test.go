@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 const (
@@ -274,6 +275,7 @@ func TestAdvance_LinesValidated(t *testing.T) {
 }
 
 func TestRule_IT06_ConcurrentAdvanceDoesNotDoubleAllocate(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	for range 5 {
 		sh.buyerOrder(t, want(sh.s, 1))
@@ -436,6 +438,7 @@ func TestGetSpecSummary_ListsEverySpecInOrder(t *testing.T) {
 }
 
 func TestRule_OR16_SaveCannotRemoveItemsAdvancedConcurrently(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	_, ctx := sh.buyer(t)
 	o := sh.save(t, ctx, sh.order(want(sh.s, 3))).Order.ID
@@ -596,6 +599,7 @@ func TestRule_AZ01_ForeignIdsRejected_Fulfillment(t *testing.T) {
 // SHARE before it checks the status (algorithms.md, layer 1), so an
 // archive that commits while the advance waits is seen and nothing moves.
 func TestAdvance_WaitsForArchive(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	sh.buyerOrder(t, want(sh.s, 2))
 	before := sh.allItems(t)

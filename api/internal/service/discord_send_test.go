@@ -461,6 +461,7 @@ func TestRule_NT27_OwnRowsAndExpiry(t *testing.T) {
 }
 
 func TestRule_NT27_ConcurrentSendersPostOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newChannelEnv(t)
 	for i := range 12 {
 		e.queue(t, notify.KindDiscordOpened, e.groupBuy(t, string(rune('a'+i)), "open"))

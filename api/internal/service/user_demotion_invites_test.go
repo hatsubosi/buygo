@@ -12,6 +12,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // GB-24, the role half: a system administrator may make invites for any
@@ -172,6 +173,7 @@ func inBackground(call func() error) <-chan error {
 // of the two legal orders, never a deadlock. A third transaction holds what
 // the first one needs after the user rows, so both are under way at once.
 func TestRule_GB24_DemotionVersusAcceptingAnInvite(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newEvEnv(t)
 	for _, who := range []string{"actor", "target"} {
 		setup := func(t *testing.T, name string) (actor, target, acceptor *user.User, gb, hold, inv, tok string) {

@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/orderrow"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 const keepFor = 90 * 24 * time.Hour
@@ -97,6 +98,7 @@ func (sh *shop) personalData(t *testing.T) int {
 const filledData = 5 + 3 // home 3, store 2, three transfers
 
 func TestRule_GB22_ArchivedPersonalDataClearedAfter90Days(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	t.Run("not a second early; then only the personal data goes, once", func(t *testing.T) {
 		sh := newShop(t)
 		sh.filled(t)

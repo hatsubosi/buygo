@@ -21,6 +21,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/s3test"
 )
 
@@ -201,6 +202,7 @@ func TestRule_PX08_DecidedIsFinal(t *testing.T) {
 }
 
 func TestRule_PX09_AcceptChecksVersion(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	_, ctx := sh.buyer(t)
 	seen := sh.mustPropose(t, ctx)
@@ -227,6 +229,7 @@ func TestRule_PX09_AcceptChecksVersion(t *testing.T) {
 }
 
 func TestRule_PX09_AcceptWhileProposerEdits(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	u, ctx := sh.buyer(t)
 	won := map[bool]int{}
@@ -253,6 +256,7 @@ func TestRule_PX09_AcceptWhileProposerEdits(t *testing.T) {
 }
 
 func TestRule_PX07_AcceptWhileProposerWithdraws(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	u, ctx := sh.buyer(t)
 	for range 50 {
@@ -287,6 +291,7 @@ func TestRule_PX07_AcceptWhileProposerWithdraws(t *testing.T) {
 }
 
 func TestRule_PX10_ConcurrentAcceptOnce(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	u, _ := sh.buyer(t)
 	manager := fixtures.User(t, sh.db, "manager", "user")
@@ -421,6 +426,7 @@ func TestRule_PX13_AcceptCreatesOrderWhenMissing(t *testing.T) {
 }
 
 func TestRule_PX13_OrderCancelledMeanwhileConflicts(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	u, ctx := sh.buyer(t)
 	p := sh.mustPropose(t, ctx)
@@ -440,6 +446,7 @@ func TestRule_PX13_OrderCancelledMeanwhileConflicts(t *testing.T) {
 }
 
 func TestRule_PX13_AcceptWhileOrderCancelled(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	u, ctx := sh.buyer(t)
 	for range 50 {
@@ -471,6 +478,7 @@ func TestRule_PX13_AcceptWhileOrderCancelled(t *testing.T) {
 }
 
 func TestRule_PX08_AcceptWhileArchiving(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	u, _ := sh.buyer(t)
 	sh.to(t, groupbuy.GroupBuyStatusEnded)
@@ -552,6 +560,7 @@ func (sh *shop) userWithID(t *testing.T, id, role string) context.Context {
 }
 
 func TestRule_PX14_AcceptWhileRoleOrSuspensionChanges(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	const low, high = "00000000-0000-4000-8000-000000000001", "ffffffff-ffff-4fff-bfff-ffffffffffff"
 	const otherAdmin = "88888888-8888-4888-8888-888888888888"
 	for name, ids := range map[string][2]string{"proposer first": {low, high}, "reviewer first": {high, low}} {
@@ -760,6 +769,7 @@ func TestRule_PX32_ConvertDropsFeeKeepsLine(t *testing.T) {
 // An order save locks specs and reads proposed_by without locking the
 // product, so converting waits for every save under way in the group buy.
 func TestRule_PX32_ConvertWaitsForOrderSaves(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := proxyOpen(t)
 	_, ctx := sh.buyer(t)
 	got, _ := sh.accept(t, sh.mustPropose(t, ctx))

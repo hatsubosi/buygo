@@ -198,6 +198,7 @@ func requireReason(t *testing.T, err error, sentinel error, reason string) {
 }
 
 func TestRule_OR01_OneOrderPerUserPerGroupBuy(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	buyer, ctx := sh.buyer(t)
 
@@ -232,6 +233,7 @@ func TestRule_OR01_OneOrderPerUserPerGroupBuy(t *testing.T) {
 // lock, so they race on the order insert: still one order, both succeed.
 func TestRule_OR01_FirstSavesOnDifferentSpecs(t *testing.T) {
 	db := pgtest.New(t)
+	pgtest.FailOnDeadlock(t, db)
 	for i := range 5 {
 		sh := newShopIn(t, db, fmt.Sprintf("race%d", i))
 		_, ctx := sh.buyer(t)
@@ -936,6 +938,7 @@ func TestOrderView_Details(t *testing.T) {
 
 func TestGroupBuyLock_RevertToDraftVsFirstOrder(t *testing.T) {
 	db := pgtest.New(t)
+	pgtest.FailOnDeadlock(t, db)
 	for i := range 20 {
 		sh := newShopIn(t, db, fmt.Sprintf("race-%d", i))
 		_, ctx := sh.buyer(t)
@@ -971,6 +974,7 @@ func TestGroupBuyLock_RevertToDraftVsFirstOrder(t *testing.T) {
 // commits: a price change that commits while the save waits on the spec
 // lock shows in the save's own amounts (whole-order pricing pins nothing).
 func TestSaveMyOrder_ResponseSeesChangesCommittedWhileWaiting(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t, withPricing(groupbuy.PricingModeWholeOrder))
 	_, ctx := sh.buyer(t)
 	tx := sh.db.Begin()

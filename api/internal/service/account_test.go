@@ -23,6 +23,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/orderrow"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // accEnv is an open shop and an event service on one database, with the
@@ -418,6 +419,7 @@ func TestRule_AU18_DeletedUserIsGone(t *testing.T) {
 // write of the same user at a time. Whichever wins, nothing personal is left
 // behind a deleted user, and a write that lost says so.
 func TestRule_AU19_DeletionVersusConcurrentWrites(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newAccEnv(t)
 	evID := e.openEvent(t, e.orgCtx)
 	ev, err := e.events.GetEvent(e.orgCtx, evID)
@@ -665,6 +667,7 @@ func (e *accEnv) blockedCall(t *testing.T, tx *gorm.DB, call func() error) error
 // An organizer's new order for someone who deletes themselves between the
 // check that they exist and the insert.
 func TestRule_AU19_OrderForSomeoneBeingDeleted(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newAccEnv(t)
 	me, _ := e.buyer(t)
 	tx := e.db.Begin()
@@ -684,6 +687,7 @@ func TestRule_AU19_OrderForSomeoneBeingDeleted(t *testing.T) {
 // An order that commits while the deletion waits for the user's row was not
 // locked with the others: the deletion gives up instead of deciding on it.
 func TestRule_AU19_OrderAppearsDuringDeletion(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newAccEnv(t)
 	me, ctx := e.buyer(t)
 	tx := e.db.Begin()

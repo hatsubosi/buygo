@@ -10,6 +10,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestRule_PX34_PendingProposalsBlock(t *testing.T) {
@@ -71,6 +72,7 @@ func TestRule_PX34_PendingProposalsBlock(t *testing.T) {
 // on: without it a proposal made while the currency changes, or while the
 // group buy goes back to draft, is stored under what no longer holds.
 func TestRule_PX34_ProposingWaitsForTheGroupBuy(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newGBEnv(t)
 	member := fixtures.AuthContext(fixtures.User(t, e.db, "member", user.RoleUser))
 	changes := map[string]func(id string) error{

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 const (
@@ -46,6 +47,7 @@ func (sh *shop) withTracking(t *testing.T) {
 }
 
 func TestRule_TN07_DomesticClearedWithRecipientData(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	t.Run("a group buy with nothing else left to clear is still found", func(t *testing.T) {
 		sh := newShop(t)
 		sh.filled(t)

@@ -14,6 +14,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 type paymentRow struct {
@@ -182,6 +183,7 @@ func TestRule_PY09_NegativeManagerPaymentRecordsRefund(t *testing.T) {
 // PY-12 (A-3c, A-6b): cancelling an order and confirming its payment both
 // lock the order row first, so they never both succeed.
 func TestRule_PY12_CancelAndConfirmPaymentAreExclusive(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	const n = 8
 	type pair struct {

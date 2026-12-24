@@ -19,6 +19,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // Walk-in registrations (RG-21 to RG-23): a person at the venue with no
@@ -161,6 +162,7 @@ func TestRule_RG21_AddWalkIn(t *testing.T) {
 }
 
 func TestRule_RG03_ItemCapIsHardUnderConcurrency_WalkIns(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	three := 3
 	e := newRegEnv(t, func(in *service.EventInput) { in.Items[1].MaxParticipants = &three })
 	item := e.items[1]
@@ -291,6 +293,7 @@ func TestRule_RG22_UpdateAndRemoveWalkIn(t *testing.T) {
 }
 
 func TestRule_RG22_UpdateVersusRemove(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	e := newRegEnv(t, nil)
 	for range 20 {
 		r := e.walkIn(t, "w", seat(e.items[1], 1)).Registration

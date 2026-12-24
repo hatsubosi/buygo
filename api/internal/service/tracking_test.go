@@ -17,6 +17,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // overseasTN is the target of a parcel sent from overseas for the group buy.
@@ -258,6 +259,7 @@ func TestRule_TN02_NumberAndNoteLimits(t *testing.T) {
 // TN-03: 20 overseas per group buy, 5 domestic per order, also when the adds
 // come together.
 func TestRule_TN03_CapsHoldUnderConcurrency(t *testing.T) {
+	pgtest.FailOnDeadlock(t, pgtest.New(t))
 	sh := newShop(t)
 	_, o1 := sh.buyerOrder(t, want(sh.s, 1))
 	_, o2 := sh.buyerOrder(t, want(sh.s, 1))
