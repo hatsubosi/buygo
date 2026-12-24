@@ -3,9 +3,9 @@ import { seriousViolations } from '../a11y';
 import { devLogin, openGroupBuyId, resetSeed } from './seed-reset';
 
 // End-to-end flow 11: proxy mode. organizer1 opens the seeded 「日本零食團購」
-// (¥ at 0.22, rounded down) to proposals with a 3% fee; user4 proposes, the
-// organizer accepts, rejects and lists for everybody what was proposed, and
-// user5 sees nothing of it until then. Walked at both widths, each from a
+// (¥ at 0.22, rounded down) to proposals with a 3% fee; user5, who has no
+// order there, proposes, the organizer accepts, rejects and lists for
+// everybody what was proposed, and user4 sees nothing of it until then. Walked at both widths, each from a
 // freshly seeded database (E2E_SEED_RESET).
 //
 // ¥12,800 × 3 is asked and ¥12,650 × 2 accepted: a piece is NT$2,783, its fee
@@ -59,10 +59,12 @@ async function propose(
 const card = (page: Page, name: string) =>
   page.locator('[data-proposal]').filter({ hasText: name });
 
+/** The figure of the summary line labelled exactly `label`. */
 const amount = (page: Page, label: string): Locator =>
-  page.locator('ui-summary-line').filter({
-    has: page.getByText(label, { exact: true }),
-  });
+  page
+    .locator('ui-summary-line')
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .locator('.value');
 
 /** The organizer opens the group buy to proposals with a 3% fee, and saves. */
 async function openToProposals(host: Page, gb: string): Promise<void> {
@@ -144,6 +146,24 @@ for (const width of [390, 1360]) {
     await expect(card(a, FIRST)).toContainText('¥12,800 × 3');
     expect(await seriousViolations(a)).toEqual([]);
 
+    // 3. While it waits, another member is told nothing of it.
+    const listed4 = await host.request.post('/api/buygo.v1.GroupBuyService/ListProposals', {
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      data: { groupBuyId: gb },
+    });
+    const { proposals } = (await listed4.json()) as { proposals: { id: string; name: string }[] };
+    const waiting = proposals.find((p) => p.name === FIRST);
+    if (!waiting) throw new Error(`${FIRST} is not waiting for review`);
+    const early = await rawGroupBuy(b, origin, gb);
+    expect(early.proposed).toEqual([]);
+    for (const secret of [waiting.id, waiting.name, SOURCE + encodeURIComponent(FIRST)]) {
+      expect(early.text).not.toContain(secret);
+    }
+    expect(quantities(early.products)).toEqual(before);
+    await b.goto(`/g/${gb}`);
+    await expect(b.getByRole('button', { name: '提出商品' })).toBeVisible();
+    await expect(b.getByText(FIRST)).toHaveCount(0);
+
     // 4. The organizer changes price and quantity, then accepts.
     await host.goto('/');
     const todo = host.getByRole('link', { name: /1 筆提出的商品要審核/ });
@@ -165,12 +185,12 @@ for (const width of [390, 1360]) {
     await a.goto(`/g/${gb}/order`);
     await expect(a.getByText(`${FIRST} ×2`)).toBeVisible();
     await expect(a.getByText('代購費 NT$83 × 2')).toBeVisible();
-    await expect(amount(a, '商品')).toContainText('5,566');
-    await expect(amount(a, '代購費')).toContainText('166');
-    await expect(amount(a, '應付')).toContainText('5,732');
+    await expect(amount(a, '商品')).toHaveText('5,566');
+    await expect(amount(a, '代購費')).toHaveText('166');
+    await expect(amount(a, '應付')).toHaveText('NT$5,732');
     expect(await seriousViolations(a)).toEqual([]);
 
-    // 3. Another member sees nothing of it: not on the page, not in the answer.
+    // 3 again. Accepted, it is still only theirs: not on the page, not in the answer.
     const seen = await rawGroupBuy(host, origin, gb);
     const theirs = seen.proposed.find((p) => p.name === FIRST);
     if (!theirs) throw new Error(`the organizer is not given ${FIRST}`);
@@ -210,16 +230,16 @@ for (const width of [390, 1360]) {
     await host.goto(`/manage/g/${gb}/products`);
     await host.getByRole('button', { name: `把 ${FIRST} 轉成上架商品` }).click();
     const convert = host.getByRole('dialog');
-    await expect(convert).toContainText('user5這一筆的代購費 NT$166 會拿掉');
+    await expect(convert).toContainText('「user5」這一筆的代購費 NT$166 會拿掉');
     await convert.getByRole('button', { name: '轉成上架商品' }).click();
     await expect(host.getByRole('dialog')).toHaveCount(0);
     await expect(host.getByRole('button', { name: `把 ${FIRST} 轉成上架商品` })).toHaveCount(0);
 
     await a.goto(`/g/${gb}/order`);
     await expect(a.getByText(`${FIRST} ×2`)).toBeVisible();
-    await expect(amount(a, '商品')).toContainText('5,566');
+    await expect(amount(a, '商品')).toHaveText('5,566');
     await expect(amount(a, '代購費')).toHaveCount(0);
-    await expect(amount(a, '應付')).toContainText('5,566');
+    await expect(amount(a, '應付')).toHaveText('NT$5,566');
 
     await b.goto(`/g/${gb}`);
     await expect(b.getByText(FIRST)).toBeVisible();
@@ -239,6 +259,9 @@ for (const width of [390, 1360]) {
     await expect(b).toHaveURL(new RegExp(`/g/${gb}/order$`));
     await expect(b.getByText(`${FIRST} ×1`)).toBeVisible();
     await expect(amount(b, '代購費')).toHaveCount(0);
+    // The mask of their own seeded order, NT$484, and one of these.
+    await expect(amount(b, '商品')).toHaveText('3,267');
+    await expect(amount(b, '應付')).toHaveText('NT$3,267');
   });
 }
 
@@ -280,7 +303,7 @@ test('flow 11: reducing a proposed line before a pickup is chosen', async ({
   const refused = await reduce();
   await expect(refused).toContainText('請選擇取貨方式');
   expect(await seriousViolations(member)).toEqual([]);
-  await refused.getByRole('link', { name: '去填寫訂單資料' }).click();
+  await refused.getByRole('link', { name: '去「取貨與聯絡」' }).click();
 
   // Pickup and contact, then 送出訂單 with nothing listed chosen.
   await expect(member).toHaveURL(new RegExp(`/g/${gb}/checkout$`));
@@ -293,6 +316,6 @@ test('flow 11: reducing a proposed line before a pickup is chosen', async ({
   await reduce();
   await expect(member.getByText('已減少數量')).toBeVisible();
   await expect(member.getByText(`${FIRST} ×1`)).toBeVisible();
-  await expect(amount(member, '商品')).toContainText('2,783');
-  await expect(amount(member, '代購費')).toContainText('83');
+  await expect(amount(member, '商品')).toHaveText('2,783');
+  await expect(amount(member, '代購費')).toHaveText('83');
 });
