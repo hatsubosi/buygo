@@ -299,9 +299,7 @@ afterEach(() => {
 describe('a bundle on its product page', () => {
   it('shows each bundle with its count, owner, pieces and who claimed them', async () => {
     const t = await setup({ order: MINE() });
-    expect(t.text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe(
-      '· 最多 4 套，已開 1 套',
-    );
+    expect(t.text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe('最多 4 套，已開 1 套');
     expect(t.text(t.bundle().querySelector('h2'))).toBe('第 1 套');
     expect(t.text(t.bundle().querySelector('[data-testid="tally"]'))).toBe('已認領 9 / 12');
     expect(t.text(t.bundle().querySelector('[data-testid="owner"]'))).toBe('主人 小美');
@@ -367,7 +365,7 @@ describe('a bundle on its product page', () => {
     const t = await setup({ product: box({ bundles: [], opening }), list: [] });
     expect(t.text(t.el.querySelector('[data-testid="empty"]'))).toBe(words);
     expect(t.text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe(
-      '· 最多 4 套，還沒有人開套',
+      '最多 4 套，還沒有人開套',
     );
     expect(!!t.button('開新的一套（我當主人）')).toBe(opening === BundleOpening.MEMBERS);
   });

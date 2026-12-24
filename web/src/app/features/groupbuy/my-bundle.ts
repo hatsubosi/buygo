@@ -4,6 +4,7 @@ import type { OrderItem, OwnedBundle, Product } from '../../core/api/gen/buygo/v
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { inSubItemOrder } from '../../core/groupbuy/sub-item-order';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiKeptTextComponent } from '../../shared/ui/kept-text/kept-text';
 import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { bundleStateText, cannotCancelText } from './bundle';
@@ -18,7 +19,7 @@ import { itemRows } from './my-order';
 @Component({
   selector: 'app-my-bundle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiButton, UiSheet, UiTag],
+  imports: [UiButton, UiKeptTextComponent, UiSheet, UiTag],
   template: `
     <ui-sheet [heading]="title()" padded>
       @if (state()) {
@@ -32,7 +33,7 @@ import { itemRows } from './my-order';
           @for (row of claimedRows(); track row.specId) {
             <li>
               <span class="text">
-                <strong>{{ row.name }} ×{{ row.quantity }}</strong>
+                <strong><ui-kept-text [text]="row.name + ' ×' + row.quantity" /></strong>
                 <span class="muted">{{ row.priceLine }}</span>
               </span>
               <span class="tags">
@@ -55,7 +56,7 @@ import { itemRows } from './my-order';
           @for (row of fallenRows(); track row.specId) {
             <li>
               <span class="text">
-                <strong>{{ row.name }} ×{{ row.quantity }}</strong>
+                <strong><ui-kept-text [text]="row.name + ' ×' + row.quantity" /></strong>
                 <span class="muted">{{ row.priceLine }}</span>
               </span>
               <span class="tags">

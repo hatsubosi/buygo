@@ -45,6 +45,7 @@ import { SETTLE_REREAD_MS } from './bundle';
 import { confirmCancelBundle, type CancelledBundle } from './cancel-bundle-dialog';
 import { confirmCancelOrder } from './cancel-order-dialog';
 import { inSubItemOrder } from '../../core/groupbuy/sub-item-order';
+import { UiKeptTextComponent } from '../../shared/ui/kept-text/kept-text';
 import { MyBundleComponent } from './my-bundle';
 import { platformLabel } from './checkout';
 import { OrganizerContactsComponent } from './organizer-contacts';
@@ -92,6 +93,7 @@ import { pickupQrData } from '../pickup/pickup-view';
   imports: [
     RouterLink,
     MyBundleComponent,
+    UiKeptTextComponent,
     MyPaymentsComponent,
     OrderStepComponent,
     OrganizerContactsComponent,

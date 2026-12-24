@@ -58,7 +58,9 @@
           <ui-sheet sub heading="已經下單的明細" note="不能改數量" class="flush">
             @for (r of orderedRows(); track r.item.id) {
               <div class="od" [attr.data-item]="r.item.id">
-                <strong class="od__name">{{ r.name }} ×{{ r.item.quantity }}</strong>
+                <strong class="od__name"
+                  ><ui-kept-text [text]="r.name + ' ×' + r.item.quantity"
+                /></strong>
                 @if (r.subtotal) {
                   <span class="num" data-testid="subtotal">{{ r.subtotal }}</span>
                 }
@@ -166,7 +168,9 @@
                 <div class="ui-rows ui-rows--flush">
                   @for (r of g.rows; track r.item.id) {
                     <div class="od" [attr.data-item]="r.item.id" [class.is-lit]="r.changed">
-                      <strong class="od__name">{{ r.name }} ×{{ r.quantity }}</strong>
+                      <strong class="od__name"
+                        ><ui-kept-text [text]="r.name + ' ×' + r.quantity"
+                      /></strong>
                       @if (r.subtotal && !r.changed) {
                         <span class="num">{{ r.subtotal }}</span>
                       }

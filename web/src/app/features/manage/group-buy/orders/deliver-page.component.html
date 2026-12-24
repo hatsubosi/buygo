@@ -90,7 +90,7 @@
                 />
                 <span class="item">
                   <span class="item__body">
-                    <strong>{{ r.name }} ×{{ r.item.quantity }}</strong>
+                    <strong><ui-kept-text [text]="r.name + ' ×' + r.item.quantity" /></strong>
                     <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
                     @if (r.note) {
                       <span class="muted">{{ r.note }}</span>
@@ -126,7 +126,9 @@
           @for (r of notHere(); track r.item.id) {
             <div class="wait" [attr.data-item]="r.item.id">
               <span class="item__body">
-                <span class="wait__name">{{ r.name }} ×{{ r.item.quantity }}</span>
+                <span class="wait__name"
+                  ><ui-kept-text [text]="r.name + ' ×' + r.item.quantity"
+                /></span>
                 <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
                 <span class="sr-only">{{ r.note }}</span>
               </span>

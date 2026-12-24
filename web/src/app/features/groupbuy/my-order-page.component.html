@@ -94,7 +94,7 @@
             @for (row of rows(); track row.specId + (row.bundleId ?? '')) {
               <li>
                 <span class="goods__text">
-                  <strong>{{ row.name }} ×{{ row.quantity }}</strong>
+                  <strong><ui-kept-text [text]="row.name + ' ×' + row.quantity" /></strong>
                   @if (row.proposed) {
                     <ui-chip class="proposed">提出的商品</ui-chip>
                   }

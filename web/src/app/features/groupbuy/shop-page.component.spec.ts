@@ -1245,7 +1245,7 @@ describe('a bundle product', () => {
     const t = await setup(ProductPageComponent, { products: [box], productId: 'box' });
     expect(t.el.querySelector('ui-stepper, app-spec-choice')).toBeNull();
     expect(text(t.el.querySelector('.price'))).toBe('一套 NT$2,640 · ¥12,000');
-    expect(text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe('· 最多 4 套，已開 2 套');
+    expect(text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe('最多 4 套，已開 2 套');
     expect(t.el.textContent).toContain('套組');
     expect(t.el.textContent).not.toContain('種規格');
     expect(t.el.textContent).not.toContain('這項商品已選');

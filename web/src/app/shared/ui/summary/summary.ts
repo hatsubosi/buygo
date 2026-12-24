@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
 
+import { UiKeptTextComponent } from '../kept-text/kept-text';
+
 /**
  * A few amounts and what they add up to, as one sheet: what is chosen, what
  * an order costs. `heading` names it, with a text link at its right if
@@ -67,9 +69,10 @@ export class UiSummary {
 @Component({
   selector: 'ui-summary-line',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [UiKeptTextComponent],
   host: { '[class.is-sum]': 'sum()', '[class.is-warn]': 'warn()' },
   template: `<span class="label"
-      >{{ label() }}<span class="note"><ng-content /></span></span
+      ><ui-kept-text [text]="label()" /><span class="note"><ng-content /></span></span
     ><span class="value">{{ value() }}</span>`,
   styles: `
     :host {

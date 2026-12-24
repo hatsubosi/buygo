@@ -18,8 +18,9 @@
             }
             <app-price-label class="price" [price]="price()" />
             @if (p.bundle) {
-              <ui-tag tone="neutral">套組</ui-tag>
-              <span data-testid="bundle-note">· {{ bundleNote() }}</span>
+              <!-- The dot stays with the tag: a wrapped note does not start with it. -->
+              <span class="kind"><ui-tag tone="neutral">套組</ui-tag> ·</span>
+              <span data-testid="bundle-note">{{ bundleNote() }}</span>
             } @else if (!plain()) {
               <span>· {{ p.specs.length }} 種規格</span>
             }

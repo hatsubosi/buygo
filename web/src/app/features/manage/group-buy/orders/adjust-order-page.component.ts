@@ -31,6 +31,7 @@ import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { contactInit } from '../../../../core/groupbuy/order-draft';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { inSubItemOrder } from '../../../../core/groupbuy/sub-item-order';
+import { UiKeptTextComponent } from '../../../../shared/ui/kept-text/kept-text';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiButton } from '../../../../shared/ui/button/button';
@@ -118,6 +119,7 @@ function rowPrice(held: string, added: string, adding: boolean): string {
   selector: 'app-adjust-order-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UiKeptTextComponent,
     ReactiveFormsModule,
     UiButton,
     UiColumns,

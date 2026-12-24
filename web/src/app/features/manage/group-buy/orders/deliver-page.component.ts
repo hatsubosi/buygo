@@ -29,6 +29,7 @@ import { UiDue, type UiDueFigure } from '../../../../shared/ui/due/due';
 import { UiFact, UiFacts } from '../../../../shared/ui/facts/facts';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiKeptTextComponent } from '../../../../shared/ui/kept-text/kept-text';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
@@ -80,6 +81,7 @@ interface Delivered {
   selector: 'app-deliver-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UiKeptTextComponent,
     RouterLink,
     UiBottomBar,
     UiButton,

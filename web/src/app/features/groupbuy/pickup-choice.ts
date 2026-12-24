@@ -62,10 +62,12 @@ function draftOf(order: Order): PickupDraft | undefined {
  * the convenience-store system links there and takes 我已填好 (PK-05).
  * Saves with UpdateMyPickup and hands back the order the server answered.
  */
+import { UiKeptTextComponent } from '../../shared/ui/kept-text/kept-text';
 @Component({
   selector: 'app-pickup-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UiKeptTextComponent,
     ReactiveFormsModule,
     PickupFieldsComponent,
     UiAlert,
@@ -120,7 +122,7 @@ function draftOf(order: Order): PickupDraft | undefined {
         <ul class="items">
           @for (row of rows(); track row.specId + (row.bundleId ?? '')) {
             <li>
-              <span class="name">{{ row.name }} ×{{ row.quantity }}</span>
+              <span class="name"><ui-kept-text [text]="row.name + ' ×' + row.quantity" /></span>
               <span class="tags">
                 @for (t of row.tags; track t.label) {
                   <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
