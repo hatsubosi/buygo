@@ -47,6 +47,11 @@ function toRow(b: DeletionBlocker): BlockerRow {
       return row('你開的團購還沒封存', `/manage/g/${b.groupBuyId}`);
     case DeletionBlockerKind.EVENT_NOT_ARCHIVED:
       return row('你開的活動還沒封存', `/manage/e/${b.eventId}`);
+    case DeletionBlockerKind.BUNDLE_OWNER:
+      return row(
+        '你是一套套組的主人。請先取消那一套，或請主辦人換主人。',
+        `/g/${b.groupBuyId}/order`,
+      );
     default:
       return row('還有事情沒有處理完', null);
   }

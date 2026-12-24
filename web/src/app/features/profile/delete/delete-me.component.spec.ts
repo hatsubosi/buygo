@@ -87,6 +87,16 @@ describe('DeleteMeComponent', () => {
     expect(el.querySelector('a[href="https://forms.example/a"]')).not.toBeNull();
   });
 
+  it("says why a bundle's owner cannot delete themselves yet (BD-51)", async () => {
+    const { el, button } = await setup([
+      blocker(DeletionBlockerKind.BUNDLE_OWNER, { groupBuyId: 'g3' }),
+    ]);
+    const row = el.querySelector('.blocker');
+    expect(row?.textContent).toContain('你是一套套組的主人。請先取消那一套，或請主辦人換主人。');
+    expect(row?.querySelector('a')?.getAttribute('href')).toBe('/g/g3/order');
+    expect(button()).toBeNull();
+  });
+
   it('says what a restore from a backup does, and the one case where the person must delete again', async () => {
     const { el } = await setup([]);
     const text = el.textContent ?? '';

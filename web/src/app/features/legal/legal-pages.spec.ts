@@ -61,6 +61,14 @@ describe('privacy and terms pages', () => {
     expect(text).toContain('加減項說明也跟著金額留著');
   });
 
+  it('隱私權政策: says who sees your name when you claim in a bundle or own one', () => {
+    const text = (render(PrivacyPageComponent, FORM).textContent ?? '').replace(/\s+/g, '');
+    expect(text).toContain(
+      '登入而且看得到那個團購的人：你認領了套組裡的哪些子項目，或你是哪一套的主人時，看得到你的名稱。',
+    );
+    expect(text).toContain('除此之外，其他參加的人看不到你的訂單、報名、聯絡方式與收件資料。');
+  });
+
   it('隱私權政策: says the covers and product photos a person uploaded stay', () => {
     const text = render(PrivacyPageComponent, FORM).textContent ?? '';
     expect(text).toContain('你上傳的封面圖、商品圖與規格圖是團購或活動的內容，會跟著它們留著');
