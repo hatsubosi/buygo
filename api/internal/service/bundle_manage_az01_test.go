@@ -34,6 +34,16 @@ func TestRule_AZ01_ForeignIdsRejected_BundleManagement(t *testing.T) {
 			_, err := sh.svc.FailBundle(ctx, bundleID, true)
 			return err
 		},
+		"ChangeBundleOwner": func(ctx context.Context, bundleID string) error {
+			s := *seen
+			s.BundleID = bundleID
+			_, err := sh.svc.ChangeBundleOwner(ctx, service.ChangeBundleOwnerInput{BundleID: bundleID, UserID: seen.OwnerUserID, Seen: &s})
+			return err
+		},
+		"PreviewBundleChange an owner": func(ctx context.Context, bundleID string) error {
+			_, err := sh.svc.PreviewBundleChange(ctx, service.BundleChangeInput{ChangeBundleID: bundleID, UserID: seen.OwnerUserID})
+			return err
+		},
 	}
 	// Past the deadline, too: nothing is settled for a refused request.
 	sh.passDeadline(t)
@@ -48,6 +58,19 @@ func TestRule_AZ01_ForeignIdsRejected_BundleManagement(t *testing.T) {
 		sh.setStatus(t, "open")
 		assert.Equal(t, before, sh.snapshotAll(t), name)
 	}
+
+	appoint := func(ctx context.Context, productID string) error {
+		_, err := sh.svc.PreviewBundleChange(ctx, service.BundleChangeInput{OpenProductID: productID, UserID: seen.OwnerUserID})
+		return err
+	}
+	require.ErrorIs(t, appoint(context.Background(), sh.p.ID), service.ErrUnauthorized)
+	require.ErrorIs(t, appoint(sh.orgCtx, uuid.NewString()), service.ErrNotFound)
+	require.ErrorIs(t, appoint(other.orgCtx, sh.p.ID), service.ErrPermissionDenied)
+	require.ErrorIs(t, appoint(member, sh.p.ID), service.ErrPermissionDenied)
+	sh.setStatus(t, "draft")
+	require.ErrorIs(t, appoint(other.orgCtx, sh.p.ID), domainerr.ErrNotFound)
+	sh.setStatus(t, "open")
+	assert.Equal(t, before, sh.snapshotAll(t))
 
 	// A group buy of the caller's with another's bundle in it.
 	_, err := sh.svc.AdvanceBundles(other.orgCtx, service.AdvanceBundlesInput{GroupBuyID: other.gb.ID, From: unordered, To: ordered,

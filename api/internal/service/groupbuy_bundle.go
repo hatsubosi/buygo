@@ -135,19 +135,30 @@ func holdsExactly(o *groupbuy.Order, nb NewBundle) bool {
 	return maps.Equal(named, held)
 }
 
-// newBundle numbers and stores b as the next bundle of p, within p's count
-// of live ones (BD-11), and adds it to p and to its owner's order o.
-func newBundle(tx groupbuy.OrderTx, p *groupbuy.Product, b *groupbuy.Bundle, o *groupbuy.Order) (*groupbuy.Bundle, error) {
+// checkBundleRoom refuses one more bundle of p than its count of live ones
+// (BD-11).
+func checkBundleRoom(p *groupbuy.Product) error {
 	live := 0
 	for _, x := range p.Bundles {
 		if x.FailedAt == nil {
 			live++
 		}
-		b.Number = max(b.Number, x.Number)
 	}
 	if live >= p.BundleMax {
-		return nil, domainerr.WithReason(ErrResourceExhausted, domainerr.ReasonBundleLimit,
+		return domainerr.WithReason(ErrResourceExhausted, domainerr.ReasonBundleLimit,
 			fmt.Sprintf("「%s」最多 %d 套，已經開滿了", p.Name, p.BundleMax))
+	}
+	return nil
+}
+
+// newBundle numbers and stores b as the next bundle of p, within p's count
+// of live ones (BD-11), and adds it to p and to its owner's order o.
+func newBundle(tx groupbuy.OrderTx, p *groupbuy.Product, b *groupbuy.Bundle, o *groupbuy.Order) (*groupbuy.Bundle, error) {
+	if err := checkBundleRoom(p); err != nil {
+		return nil, err
+	}
+	for _, x := range p.Bundles {
+		b.Number = max(b.Number, x.Number)
 	}
 	b.Number++
 	b.ProductID = p.ID

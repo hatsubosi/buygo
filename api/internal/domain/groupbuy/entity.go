@@ -677,6 +677,9 @@ type Repository interface {
 	// WriteBundles runs a manager's write of bundles in one transaction,
 	// with the group buy row FOR SHARE.
 	WriteBundles(ctx context.Context, groupBuyID string, write func(tx BundleTx) error) error
+	// ReadBundleChange reads, in one snapshot, what a change of a bundle
+	// would read; it writes nothing.
+	ReadBundleChange(ctx context.Context, groupBuyID string, read func(tx BundleTx) error) error
 	// ReadBundles reads the group buy, as GetByID does, and whether userID
 	// has an order in it, hands both to pick, and loads the orders of the
 	// owners and claimers of the bundles pick returns, with the owners' names
@@ -990,6 +993,21 @@ type BundleTx interface {
 	Orders(userIDs, bundleIDs []string) ([]*Order, error)
 	// UserNames are the display names of the users.
 	UserNames(userIDs []string) (map[string]string, error)
+	// User loads a user by ID; nil when there is none.
+	User(id string) (*user.User, error)
+	// VIP says whether the user is on the group buy's VIP list.
+	VIP(userID string) (bool, error)
+	// InsertOrder stores the order unless its member already has one.
+	InsertOrder(o *Order) error
+	// MoveFallen moves these fallen lines, still unordered and with their
+	// quantity, from one order to another at their UnitPrice; a conflict when
+	// one of them is not as it was.
+	MoveFallen(lines []*OrderItem, fromOrderID, toOrderID string) error
+	// ChangeOwner gives the bundle, not yet ordered or failed, from one
+	// member to another; a conflict otherwise.
+	ChangeOwner(bundleID, from, to string) error
+	// TouchOrders records that the orders changed at now.
+	TouchOrders(orderIDs []string, now time.Time) error
 	// Settle settles those of the bundles that are still unsettled; the
 	// caller holds their specs and every order it will touch.
 	Settle(bundleIDs []string, at, now time.Time) ([]SettledBundle, error)

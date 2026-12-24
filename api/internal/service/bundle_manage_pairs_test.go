@@ -373,3 +373,172 @@ func TestBundleFailAgainstDelivery(t *testing.T) {
 		}
 	})
 }
+
+// P16: changing the owner against settling.
+func TestBundleChangeOwnerAgainstSettle(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, change, job func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		at := f.setDeadline(t, time.Hour)
+		return f, f.changeCall(f.ownerChange(f.other, false)), f.settling(f.lateService(at))
+	}
+	// The fallen lines are on whoever owns the box, once.
+	onOwner := func(t *testing.T, f *figures, owner string) {
+		t.Helper()
+		assert.Equal(t, 3, f.count2(t, `SELECT count(*) FROM order_items WHERE bundle_fallback AND order_id = ?`, f.orderOfUser(t, owner)))
+		assert.Len(t, f.fallen(t, f.id), 3)
+		assert.Empty(t, f.broken(t))
+	}
+	undo := func(t *testing.T, f *figures) {
+		f.untouched(t)
+		require.NoError(t, f.db.Exec(`UPDATE bundles SET owner_id = ?, self_opened = true`, f.owner).Error)
+	}
+	t.Run("the change first", func(t *testing.T) {
+		f, change, job := setup(t)
+		changeErr, jobErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), change, job)
+		require.NoError(t, changeErr)
+		require.NoError(t, jobErr)
+		onOwner(t, f, f.other)
+	})
+	t.Run("the settlement first", func(t *testing.T) {
+		f, change, job := setup(t)
+		jobErr, changeErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), job, change)
+		require.NoError(t, jobErr)
+		requireSeen(t, changeErr, f.settledSeen())
+		onOwner(t, f, f.owner)
+	})
+	t.Run("racing", func(t *testing.T) {
+		f, change, job := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{change, job}[i]() })
+			require.NoError(t, errs[1], "round %d", round)
+			if errs[0] == nil {
+				onOwner(t, f, f.other)
+			} else {
+				require.ErrorIs(t, errs[0], domainerr.ErrAborted, "round %d", round)
+				onOwner(t, f, f.owner)
+			}
+			require.False(t, t.Failed(), "round %d", round)
+			undo(t, f)
+		}
+	})
+}
+
+// P17: changing the owner against ordering the box.
+func TestBundleChangeOwnerAgainstAdvance(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, change, early func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		f.passDeadline(t)
+		require.Equal(t, 1, f.job(t))
+		return f, f.changeCall(f.ownerChange(f.other, true)), f.earlyCall(f.seen())
+	}
+	moved := func(f *figures) *domainerr.BundleSeen {
+		s := f.settledSeen()
+		s.OwnerUserID = f.other
+		return s
+	}
+	t.Run("the change first", func(t *testing.T) {
+		f, change, early := setup(t)
+		changeErr, earlyErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), change, early)
+		require.NoError(t, changeErr)
+		requireSeen(t, earlyErr, moved(f))
+		_, err := f.early(moved(f))
+		require.NoError(t, err)
+		assert.Equal(t, 3, f.count2(t, `SELECT count(*) FROM order_items WHERE bundle_fallback AND status = 'ordered' AND order_id = ?`,
+			f.orderOfUser(t, f.other)))
+		assert.Empty(t, f.broken(t))
+	})
+	t.Run("the advance first", func(t *testing.T) {
+		f, change, early := setup(t)
+		earlyErr, changeErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), early, change)
+		require.NoError(t, earlyErr)
+		require.ErrorIs(t, changeErr, service.ErrFailedPrecondition)
+		assert.Empty(t, f.broken(t))
+	})
+	t.Run("racing", func(t *testing.T) {
+		f, change, early := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{change, early}[i]() })
+			require.True(t, (errs[0] == nil) != (errs[1] == nil), "round %d: %v / %v", round, errs[0], errs[1])
+			require.Empty(t, f.broken(t), "round %d", round)
+			if errs[0] == nil {
+				require.ErrorIs(t, errs[1], domainerr.ErrAborted, "round %d", round)
+				_, err := f.changeOwner(service.ChangeBundleOwnerInput{BundleID: f.id, UserID: f.owner, Seen: moved(f), ExpectedReceiverAmount: 660})
+				require.NoError(t, err, "round %d", round)
+			} else {
+				require.ErrorIs(t, errs[0], service.ErrFailedPrecondition, "round %d", round)
+				require.NoError(t, f.db.Exec(`UPDATE order_items SET status = 'unordered'`).Error)
+				require.NoError(t, f.db.Exec(`UPDATE bundles SET ordered_at = NULL`).Error)
+			}
+		}
+	})
+}
+
+// P18: two boxes swapping their owners at once.
+func TestBundleSwapOwners(t *testing.T) {
+	f := newFigures(t, nil)
+	pgtest.FailOnDeadlock(t, f.db)
+	second := f.open(t)
+	require.NoError(t, f.db.Exec(`UPDATE bundles SET owner_id = ? WHERE id = ?`, f.other, second).Error)
+	f.passDeadline(t)
+	require.Equal(t, 2, f.job(t))
+	owner := func(bundle string) string {
+		var id string
+		require.NoError(t, f.db.Raw(`SELECT owner_id FROM bundles WHERE id = ?`, bundle).Scan(&id).Error)
+		return id
+	}
+	swap := func(bundle string) func() error {
+		to := f.owner
+		if owner(bundle) == f.owner {
+			to = f.other
+		}
+		p := f.previewOwner(t, bundle, to)
+		return f.changeCall(asPreviewed(p, to))
+	}
+	for round := range raceRounds {
+		calls := []func() error{swap(f.id), swap(second)}
+		errs := released(2, func(i int) error { return calls[i]() })
+		require.NoError(t, errs[0], "round %d", round)
+		require.NoError(t, errs[1], "round %d", round)
+		require.NotEqual(t, owner(f.id), owner(second), "round %d", round)
+		require.Empty(t, f.wrongPieces(t), "round %d", round)
+		require.Equal(t, 6, f.count2(t, `SELECT count(*) FROM order_items i JOIN orders o ON o.id = i.order_id
+			JOIN bundles b ON b.id = i.bundle_id WHERE i.bundle_fallback AND o.user_id = b.owner_id`), "round %d", round)
+	}
+}
+
+// P32: changing the owner against repricing.
+func TestBundleChangeOwnerAgainstReprice(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, change, reprice func() error) {
+		f = newFigures(t, func(f *figures) {
+			f.vipRate(t, "0.2")
+			f.addVip(t, f.other)
+		})
+		pgtest.FailOnDeadlock(t, f.db)
+		f.to(t, groupbuy.GroupBuyStatusEnded)
+		// The rate goes up after the lines fell: repricing raises them.
+		f.settings(t, func(in *service.GroupBuySettingsInput) { in.ExchangeRate = "0.3" })
+		p := f.previewOwner(t, f.id, f.other)
+		return f, f.changeCall(asPreviewed(p, f.other)), func() error {
+			_, err := f.svc.RepriceOrders(f.orgCtx, f.gb.ID, false)
+			return err
+		}
+	}
+	newOwners := []string{"J 200×1", "K 200×1", "L 200×1"} // the VIP price
+	t.Run("the change first", func(t *testing.T) {
+		f, change, reprice := setup(t)
+		changeErr, repriceErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), change, reprice)
+		require.NoError(t, changeErr)
+		require.NoError(t, repriceErr)
+		assert.Equal(t, newOwners, f.fallen(t, f.id))
+		assert.Empty(t, f.broken(t))
+	})
+	t.Run("the repricing first", func(t *testing.T) {
+		f, change, reprice := setup(t)
+		repriceErr, changeErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), reprice, change)
+		require.NoError(t, repriceErr)
+		require.ErrorIs(t, changeErr, domainerr.ErrAborted)
+		assert.Empty(t, f.broken(t))
+	})
+}

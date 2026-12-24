@@ -488,16 +488,11 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 
 		isNew := false
 		if row != nil {
-			m := model.FromDomainOrder(row)
-			m.Items = nil
-			res := tx.Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "group_buy_id"}, {Name: "user_id"}},
-				DoNothing: true,
-			}).Omit("User", "Items").Create(m)
-			if res.Error != nil {
-				return res.Error
+			inserted, err := insertOrder(tx, row)
+			if err != nil {
+				return err
 			}
-			isNew = res.RowsAffected == 1
+			isNew = inserted
 		}
 		var ids []string
 		if err := tx.Raw(`SELECT id FROM orders WHERE group_buy_id = ? AND user_id = ? FOR UPDATE`, groupBuyID, userID).Scan(&ids).Error; err != nil {
@@ -658,6 +653,18 @@ func writeOrder(tx *gorm.DB, orderID string, w *groupbuy.OrderWrite) error {
 
 func conflict() error {
 	return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
+}
+
+// insertOrder stores the order without its lines, unless its member already
+// has one in the group buy, and says whether it did.
+func insertOrder(tx *gorm.DB, o *groupbuy.Order) (bool, error) {
+	m := model.FromDomainOrder(o)
+	m.Items = nil
+	res := tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "group_buy_id"}, {Name: "user_id"}},
+		DoNothing: true,
+	}).Omit("User", "Items").Create(m)
+	return res.RowsAffected == 1, res.Error
 }
 
 type orderTx struct{ tx *gorm.DB }

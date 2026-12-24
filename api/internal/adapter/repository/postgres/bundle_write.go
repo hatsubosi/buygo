@@ -10,6 +10,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // WriteBundles: see groupbuy.Repository. What write locks follows
@@ -26,6 +27,11 @@ func (r *GroupBuyRepository) WriteBundles(ctx context.Context, groupBuyID string
 		return write(bundleTx{tx: tx, gb: groupBuyID})
 	})
 	return txError(err)
+}
+
+// ReadBundleChange: see groupbuy.Repository.
+func (r *GroupBuyRepository) ReadBundleChange(ctx context.Context, groupBuyID string, read func(tx groupbuy.BundleTx) error) error {
+	return r.snapshot(ctx, func(tx *gorm.DB) error { return read(bundleTx{tx: tx, gb: groupBuyID}) })
 }
 
 type bundleTx struct {
@@ -137,3 +143,45 @@ func (b bundleTx) MarkOrdered(bundleIDs []string, now time.Time) error {
 }
 
 func (b bundleTx) Notify(rows []notify.Pending) error { return writeNotifications(b.tx, rows) }
+
+func (b bundleTx) User(id string) (*user.User, error) { return orderTx{b.tx}.User(id) }
+
+func (b bundleTx) VIP(userID string) (bool, error) {
+	var vip bool
+	err := b.tx.Raw(`SELECT EXISTS (SELECT 1 FROM group_buy_vips WHERE group_buy_id = ? AND user_id = ?)`,
+		b.gb, userID).Scan(&vip).Error
+	return vip, err
+}
+
+func (b bundleTx) InsertOrder(o *groupbuy.Order) error { _, err := insertOrder(b.tx, o); return err }
+
+func (b bundleTx) MoveFallen(lines []*groupbuy.OrderItem, fromOrderID, toOrderID string) error {
+	for _, it := range lines {
+		res := b.tx.Exec(`UPDATE order_items SET order_id = ?, unit_price = ?
+			WHERE id = ? AND order_id = ? AND bundle_fallback AND status = ? AND quantity = ?`,
+			toOrderID, it.UnitPrice, it.ID, fromOrderID, string(groupbuy.OrderItemStatusUnordered), it.Quantity)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return conflict()
+		}
+	}
+	return nil
+}
+
+func (b bundleTx) ChangeOwner(bundleID, from, to string) error {
+	res := b.tx.Exec(`UPDATE bundles SET owner_id = ?, self_opened = false
+		WHERE id = ? AND owner_id = ? AND ordered_at IS NULL AND failed_at IS NULL`, to, bundleID, from)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return conflict()
+	}
+	return nil
+}
+
+func (b bundleTx) TouchOrders(orderIDs []string, now time.Time) error {
+	return b.tx.Exec(`UPDATE orders SET updated_at = ? WHERE id IN ?`, now, orderIDs).Error
+}

@@ -6,9 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/google/uuid"
-
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
@@ -312,16 +309,7 @@ func (s *GroupBuyService) OpenBundle(ctx context.Context, in OpenBundleInput) (*
 			if in.Contact == nil {
 				return nil, nil // only an existing order can own it without a contact
 			}
-			code, _, err := auth.NewSecret()
-			if err != nil {
-				return nil, err
-			}
-			return &groupbuy.Order{
-				PickupCode: code,
-				ID:         uuid.NewString(), GroupBuyID: gb.ID, UserID: in.UserID,
-				ContactPlatform: contact.Platform, ContactHandle: contact.Handle, Note: contact.Note,
-				CreatedAt: now, UpdatedAt: now,
-			}, nil
+			return newOrder(gb.ID, in.UserID, contact, now)
 		},
 		func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, _ map[string]*groupbuy.LockedSpec, o *groupbuy.Order, _ bool) (*groupbuy.OrderWrite, error) {
 			if o == nil {

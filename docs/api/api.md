@@ -149,6 +149,8 @@
     - [CancelMyBundleResponse](#buygo-v1-CancelMyBundleResponse)
     - [CancelOrderRequest](#buygo-v1-CancelOrderRequest)
     - [CancelOrderResponse](#buygo-v1-CancelOrderResponse)
+    - [ChangeBundleOwnerRequest](#buygo-v1-ChangeBundleOwnerRequest)
+    - [ChangeBundleOwnerResponse](#buygo-v1-ChangeBundleOwnerResponse)
     - [ConfirmCostShareRequest](#buygo-v1-ConfirmCostShareRequest)
     - [ConfirmCostShareResponse](#buygo-v1-ConfirmCostShareResponse)
     - [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest)
@@ -248,6 +250,8 @@
     - [PieceCount](#buygo-v1-PieceCount)
     - [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest)
     - [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse)
+    - [PreviewBundleChangeRequest](#buygo-v1-PreviewBundleChangeRequest)
+    - [PreviewBundleChangeResponse](#buygo-v1-PreviewBundleChangeResponse)
     - [PreviewCostShareRequest](#buygo-v1-PreviewCostShareRequest)
     - [PreviewCostShareResponse](#buygo-v1-PreviewCostShareResponse)
     - [Product](#buygo-v1-Product)
@@ -2802,6 +2806,41 @@ What everyone sees of an opened bundle. No names: ListBundles has them (BD-44).
 
 
 
+<a name="buygo-v1-ChangeBundleOwnerRequest"></a>
+
+### ChangeBundleOwnerRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle_id | [string](#string) |  |  |
+| user_id | [string](#string) |  |  |
+| contact | [Contact](#buygo-v1-Contact) |  | required when they have no order |
+| seen | [BundleSeen](#buygo-v1-BundleSeen) |  | Required. fallen and fall_amount are compared only once the bundle is settled. |
+| expected_receiver_amount | [int64](#int64) |  | PreviewBundleChange&#39;s receiver_amount; 0 before settling. |
+| expected_confirmed_share | [bool](#bool) |  | PreviewBundleChange&#39;s has_confirmed_share; a share confirmed since is a CONFLICT. |
+
+
+
+
+
+
+<a name="buygo-v1-ChangeBundleOwnerResponse"></a>
+
+### ChangeBundleOwnerResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle | [Bundle](#buygo-v1-Bundle) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-ConfirmCostShareRequest"></a>
 
 ### ConfirmCostShareRequest
@@ -4475,6 +4514,43 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 
 
 
+<a name="buygo-v1-PreviewBundleChangeRequest"></a>
+
+### PreviewBundleChangeRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| open_product_id | [string](#string) |  | appoint user_id as a new bundle&#39;s owner |
+| change_bundle_id | [string](#string) |  | make user_id its owner |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-PreviewBundleChangeResponse"></a>
+
+### PreviewBundleChangeResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| seen | [BundleSeen](#buygo-v1-BundleSeen) |  | the bundle now; unset for a new one |
+| receiver_amount | [int64](#int64) |  | how much user_id&#39;s goods go up at once |
+| giver_amount | [int64](#int64) |  | how much the present holder&#39;s go down |
+| worst_case_amount | [int64](#int64) |  | how much user_id&#39;s could go up in all, if everyone else unclaims |
+| receiver_has_order | [bool](#bool) |  | false: ask for a contact |
+| has_confirmed_share | [bool](#bool) |  | the group buy has a confirmed cost share |
+
+
+
+
+
+
 <a name="buygo-v1-PreviewCostShareRequest"></a>
 
 ### PreviewCostShareRequest
@@ -5889,6 +5965,8 @@ GroupBuyService manages group buying projects, products, and pricing.
 | OpenBundle | [OpenBundleRequest](#buygo-v1-OpenBundleRequest) | [OpenBundleResponse](#buygo-v1-OpenBundleResponse) | Opens a bundle for the person who will own it (BD-12). Access: Authenticated (creator or manager) |
 | AdvanceBundles | [AdvanceBundlesRequest](#buygo-v1-AdvanceBundlesRequest) | [AdvanceBundlesResponse](#buygo-v1-AdvanceBundlesResponse) | Moves whole bundles, or some of their pieces, to a later status (BD-36). Leaving &#34;unordered&#34; settles those not yet settled first (BD-32). Access: Authenticated (creator or manager) |
 | FailBundle | [FailBundleRequest](#buygo-v1-FailBundleRequest) | [FailBundleResponse](#buygo-v1-FailBundleResponse) | Fails one whole bundle: every line in it (BD-38). No piece of it may be delivered. Access: Authenticated (creator or manager) |
+| ChangeBundleOwner | [ChangeBundleOwnerRequest](#buygo-v1-ChangeBundleOwnerRequest) | [ChangeBundleOwnerResponse](#buygo-v1-ChangeBundleOwnerResponse) | Makes another member a bundle&#39;s owner (BD-23, BD-24). Once settled, the fallen lines move to the new owner at their price. Not once ordered. Access: Authenticated (creator or manager) |
+| PreviewBundleChange | [PreviewBundleChangeRequest](#buygo-v1-PreviewBundleChangeRequest) | [PreviewBundleChangeResponse](#buygo-v1-PreviewBundleChangeResponse) | What appointing an owner or changing one would do, computed as the write does, without changing anything (BD-53). Access: Authenticated (creator or manager) |
 | SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |

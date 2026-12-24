@@ -108,3 +108,89 @@ func AdvanceItems(orders []*Order, p *Product, b *Bundle, specIDs []string, from
 	}
 	return out, nil
 }
+
+// WorstOfBundle is how much o's goods could go up in all, were its member the
+// owner of p's bundle b: every piece of it they do not hold (BD-14, BD-53).
+func (g *GroupBuy) WorstOfBundle(o *Order, p *Product, b *Bundle) (int64, error) {
+	held := map[string]int{}
+	for _, it := range o.Items {
+		if it.BundleID == b.ID && it.Status != OrderItemStatusFailed {
+			held[it.SpecID] += it.Quantity
+		}
+	}
+	return g.goodsAdded(o, g.unclaimedLines(o, p, held))
+}
+
+// goodsAdded is how much these lines would add to o's goods.
+func (g *GroupBuy) goodsAdded(o *Order, lines []*OrderItem) (int64, error) {
+	without, err := g.GoodsOf(o, o.Items)
+	if err != nil {
+		return 0, err
+	}
+	with, err := g.GoodsOf(o, append(slices.Clip(o.Items), lines...))
+	return with - without, err
+}
+
+// CheckNewOwner holds to's order to its cap as the owner of b as well
+// (BD-14).
+func (g *GroupBuy) CheckNewOwner(to *Order, b *Bundle) error {
+	after := *to
+	after.OwnedBundles = append(slices.Clip(to.OwnedBundles), b)
+	return g.CheckWorstCaseGoods(&after, &OrderWrite{Order: &after})
+}
+
+// OwnerChange is what making another member a bundle's owner does.
+type OwnerChange struct {
+	// Move are the fallen lines that go to the new owner, at their price;
+	// none before the bundle is settled.
+	Move []*OrderItem
+	// Receiver and Giver are how much the new owner's goods go up and the old
+	// owner's down at once; Worst is WorstOfBundle of the new owner.
+	Receiver, Giver, Worst int64
+}
+
+// PlanOwnerChange computes the change of p's bundle b from the owner's order
+// to another member's (BD-23, BD-24), for the write and its preview.
+func (g *GroupBuy) PlanOwnerChange(p *Product, b *Bundle, from, to *Order) (*OwnerChange, error) {
+	out := &OwnerChange{}
+	var kept []*OrderItem
+	for _, it := range from.Items {
+		if it.BundleID != b.ID || !it.BundleFallback || it.Status != OrderItemStatusUnordered {
+			kept = append(kept, it)
+			continue
+		}
+		moved := *it
+		moved.UnitPrice = g.newUnitPrice(to, p, it.SpecID)
+		out.Move = append(out.Move, &moved)
+	}
+	var err error
+	if out.Receiver, err = g.goodsAdded(to, out.Move); err != nil {
+		return nil, err
+	}
+	before, err := g.GoodsOf(from, from.Items)
+	if err != nil {
+		return nil, err
+	}
+	after, err := g.GoodsOf(from, kept)
+	if err != nil {
+		return nil, err
+	}
+	out.Giver = before - after
+	out.Worst, err = g.WorstOfBundle(to, p, b)
+	return out, err
+}
+
+// newUnitPrice is the unit price a new line of o's member takes now; nil for
+// a whole order's, which the order's totals price.
+func (g *GroupBuy) newUnitPrice(o *Order, p *Product, specID string) *int64 {
+	if g.PricingMode == PricingModeWholeOrder {
+		return nil
+	}
+	for _, s := range p.Specs {
+		if s.ID == specID {
+			price := PriceFor(o.VIP, s.PriceFinal, s.VIPPriceFinal)
+			return &price
+		}
+	}
+	return nil
+}

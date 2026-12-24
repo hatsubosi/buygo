@@ -70,3 +70,49 @@ func (h *GroupBuyHandler) FailBundle(ctx context.Context, req *connect.Request[v
 	}
 	return connect.NewResponse(&v1.FailBundleResponse{Bundle: toProtoOpenBundle(view)}), nil
 }
+
+// ChangeBundleOwner makes another member a bundle's owner (BD-23, BD-24).
+func (h *GroupBuyHandler) ChangeBundleOwner(ctx context.Context, req *connect.Request[v1.ChangeBundleOwnerRequest]) (*connect.Response[v1.ChangeBundleOwnerResponse], error) {
+	m := req.Msg
+	if err := checkIDs([]string{m.BundleId, m.UserId}); err != nil {
+		return nil, err
+	}
+	in := service.ChangeBundleOwnerInput{BundleID: strings.ToLower(m.BundleId), UserID: strings.ToLower(m.UserId),
+		Seen: fromProtoBundleSeen(m.Seen), ExpectedReceiverAmount: m.ExpectedReceiverAmount,
+		ExpectedConfirmedShare: m.ExpectedConfirmedShare}
+	if c := m.Contact; c != nil {
+		platform, _ := fromProtoContactPlatform(c.Platform)
+		in.Contact = &service.ContactInput{Platform: platform, Handle: c.Handle, Note: c.Note}
+	}
+	view, err := h.svc.ChangeBundleOwner(ctx, in)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.ChangeBundleOwnerResponse{Bundle: toProtoOpenBundle(view)}), nil
+}
+
+// PreviewBundleChange says what a change of a bundle would do (BD-53).
+func (h *GroupBuyHandler) PreviewBundleChange(ctx context.Context, req *connect.Request[v1.PreviewBundleChangeRequest]) (*connect.Response[v1.PreviewBundleChangeResponse], error) {
+	m := req.Msg
+	if err := checkID(m.UserId); err != nil {
+		return nil, err
+	}
+	in := service.BundleChangeInput{OpenProductID: m.GetOpenProductId(), ChangeBundleID: m.GetChangeBundleId(), UserID: m.UserId}
+	for _, id := range []string{in.OpenProductID, in.ChangeBundleID} {
+		if id != "" {
+			if err := checkID(id); err != nil {
+				return nil, err
+			}
+		}
+	}
+	p, err := h.svc.PreviewBundleChange(ctx, in)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &v1.PreviewBundleChangeResponse{ReceiverAmount: p.ReceiverAmount, GiverAmount: p.GiverAmount,
+		WorstCaseAmount: p.WorstCaseAmount, ReceiverHasOrder: p.ReceiverHasOrder, HasConfirmedShare: p.HasConfirmedShare}
+	if p.Seen != nil {
+		out.Seen = toProtoBundlesSeen([]domainerr.BundleSeen{*p.Seen})[0]
+	}
+	return connect.NewResponse(out), nil
+}

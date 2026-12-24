@@ -311,7 +311,7 @@
 | BD-11 | 一項商品沒失敗的套數不超過最多幾套（`ResourceExhausted`，`BUNDLE_LIMIT`），同時開也一樣 | `TestRule_BD11_MaxBundlesUnderConcurrency` |
 | BD-12 | 經營者可以指定任何還在、沒停權的使用者（也可以是自己）當主人開一套（`OpenBundle`），不用對方先認領，兩種設定下都可以，只在實際開放中。對方沒有訂單時要帶聯絡方式（`InvalidArgument`），已有訂單時不覆蓋他的聯絡方式。停權回 `FailedPrecondition`，不存在或已刪除回 `NotFound`，不開放回 `NOT_OPEN`；同一個 ID、同一個人、同一項商品重送回原本那一套 | `TestRule_BD12_ManagerAppointsAnOwner`、`TestBundleDeleteProductAgainstOpen` |
 | BD-13 | 主人一定有這個團購的訂單 | `TestRule_BD13_OwnerAlwaysHasAnOrder` |
-| BD-14 | 主人的訂單用最壞情況檢查金額上限：訂單上的，加上每一套活著而且還沒下單的（結算了沒有都算）裡他沒拿著的子項目，用他現在的單價。成為主人時與之後每次增加明細時檢查（`InvalidArgument`） | `TestRule_BD14_WorstCaseWithinOrderCap`、`TestRule_BD14_WorstCaseCountsSettledUntilOrdered`、`TestRule_BD14_WorstCaseHoldsAcrossSettleAndReopen`、`TestRule_BD14_AppointmentWithinOrderCap`、`TestRule_BD14_AdjustWithinOrderCap`、`TestRule_BD14_AcceptedProposalWithinOrderCap` |
+| BD-14 | 主人的訂單用最壞情況檢查金額上限：訂單上的，加上每一套活著而且還沒下單的（結算了沒有都算）裡他沒拿著的子項目，用他現在的單價。成為主人時與之後每次增加明細時檢查（`InvalidArgument`） | `TestRule_BD14_WorstCaseWithinOrderCap`、`TestRule_BD14_WorstCaseCountsSettledUntilOrdered`、`TestRule_BD14_WorstCaseHoldsAcrossSettleAndReopen`、`TestRule_BD14_AppointmentWithinOrderCap`、`TestRule_BD14_AdjustWithinOrderCap`、`TestRule_BD14_AcceptedProposalWithinOrderCap`、`TestRule_BD14_NewOwnerOfSettledBundle` |
 | BD-15 | 套組的子項目只能在某一套裡認領：子項目沒帶 `bundle_id`、或一般規格帶了都回 `InvalidArgument`。`bundle_id` 只在那個子項目自己的商品裡找：別的商品、別的團購的那一套，和不存在的 ID 回一樣的 `NotFound`。失敗的那一套回 `FailedPrecondition` | `TestRule_BD15_ClaimNamesItsBundle`、`TestRule_BD15_ForeignBundleLooksMissing` |
 | BD-16 | 一套裡一個子項目能認領的是「每套幾個 − 已經在那一套的非失敗個數」（`ResourceExhausted`，`QUANTITY_EXCEEDED`，帶 `bundle_id` 與剩幾個），同時搶也不超過 | `TestRule_BD16_LastPieceUnderConcurrency` |
 | BD-17 | 每人限購按這個人在所有套裡認領的合計算，歸給他的不算；經營者代為調整可以超過，回應列出超過的規格 | `TestRule_BD17_PerPersonAcrossBundles`、`TestRule_BD17_FallenPiecesDoNotCount` |
@@ -319,11 +319,13 @@
 | BD-19 | 認領的單價照一般下單：加入那一刻的價格，訂單主人是 VIP 就用 VIP 價；整單結算不定住。沒有代購費 | `TestRule_BD19_ClaimPriceLikeAnyLine`、`TestRule_BD19_NoProxyFeeOnPieces` |
 | BD-20 | 自己開的那一套，主人至少要在裡面留 1 個（`BUNDLE_OWNER`），代為調整也一樣；被指定或換來的主人可以是 0 個 | `TestRule_BD20_SelfOpenedKeepsOne` |
 | BD-21 | 主人可以取消自己的一套（`CancelMyBundle`）：團購實際開放中（`NOT_OPEN`）、沒結算（`BUNDLE_SETTLED`）、沒有別人的非失敗認領（`BUNDLE_OWNER`）。那一套與他在裡面的認領一起刪除。訂單因此沒有任何明細、他也不是別套的主人時，視同取消訂單，套用 OR-12，不符就整個拒絕。不是主人的回 `PermissionDenied` | `TestRule_BD21_OwnerCancelsWhileAlone`、`TestRule_BD21_CancelAgainstClaim` |
+| BD-23 | 還沒結算的一套，經營者可以換主人（`ChangeBundleOwner`）；新主人的條件同 BD-12、BD-13、BD-14。只換「沒人認領的歸誰」，大家的認領不動。請求帶看到的 `BundleSeen`：主人與「結算了沒有」要相同（個數與金額這時不比）。同一個人 → `InvalidArgument`；和看到的不同 → `Aborted`（`CONFLICT`） | `TestRule_BD23_ChangeOwnerBeforeSettle`、`TestBundleChangeOwnerAgainstSettle` |
+| BD-24 | 已結算、還沒下單的一套也可以換主人（截止後也可以）：歸來的明細整批移到新主人的訂單，仍是歸來的，單價換成新主人現在的價格，下單時間不變；原主人認領的留在他的訂單。已下單、失敗、團購已封存 → `FailedPrecondition`。主人、「結算了沒有」、歸來的各子項目個數與金額、新主人會多付的金額任何一項和看到的不同，或現在有已確定的分攤而請求沒帶 `expected_confirmed_share` → 什麼都不做，回 `CONFLICT`。已確定的分攤不跟著移（CO-04） | `TestRule_BD24_ChangeOwnerMovesFallen`、`TestRule_BD24_ChangeOwnerMovesFallen_NewOrder`、`TestRule_BD24_NotOnceOrdered`、`TestRule_BD24_ChangeOwnerRefusesSuspended`、`TestRule_BD24_OwnerChangedMeanwhile`、`TestRule_BD24_SettledMeanwhile`、`TestRule_BD24_ConfirmedShareStays`、`TestRule_BD24_ShareConfirmedMeanwhile`、`TestBundleChangeOwnerAgainstAdvance`、`TestBundleSwapOwners`、`TestBundleChangeOwnerAgainstReprice` |
 | BD-22 | 主人不能取消整張訂單（`BUNDLE_OWNER`），訂單清空了也留著 | `TestRule_BD22_OwnerCannotCancelOrder`、`TestRule_BD22_EmptyOwnerOrderIsKept` |
 | BD-25 | 團購不再是實際開放中之後（截止時間到了，或已截止、已封存），每一套活著而且沒結算的，把每個子項目沒人認領的數量記成主人訂單上的明細（未下單、歸來的），並記下 `settled_at`；全部被認領的也記。每分鐘找一次，不設時間窗，停機後會補上；寄信與 Discord 都沒開也照做。一個團購失敗不擋其他團購（A-23） | `TestRule_BD25_UnclaimedFallToOwnerAfterDeadline`、`TestRule_BD25_CatchesUpAfterDowntime`、`TestBundleSettleRefusesOverClaimed`、`TestBundleSettleSkipsFailed` |
 | BD-26 | 結算幾次、幾個程式同時做，結果都只有一次 | `TestRule_BD26_SettlesOnce`、`TestRule_BD26_TwoProcessesSettleOnce`、`TestBundleSettleLocksTheOwnersOrderFirst` |
 | BD-27 | 經營者手動截止或封存時，在改狀態的同一筆交易裡結算 | `TestRule_BD27_SettledWithManualCloseAndArchive` |
-| BD-28 | 截止後要確定分攤、推進套組（以後換主人、移給別人也一樣）而那個團購還有沒結算的：確認歸他管之後，先在另一筆交易結算，再做原本的事；鎖到之後仍有沒結算的就請他再試（`Aborted`，`CONFLICT`） | `TestRule_BD28_LateWritersSettleFirst`、`TestRule_BD28_LateWritersSettleFirst_Advance` |
+| BD-28 | 截止後要確定分攤、推進套組（以後換主人、移給別人也一樣）而那個團購還有沒結算的：確認歸他管之後，先在另一筆交易結算，再做原本的事；鎖到之後仍有沒結算的就請他再試（`Aborted`，`CONFLICT`） | `TestRule_BD28_LateWritersSettleFirst`、`TestRule_BD28_LateWritersSettleFirst_Advance`、`TestRule_BD28_LateWritersSettleFirst_ChangeOwner` |
 | BD-29 | 歸來的明細單價是結算當下的價格，主人是 VIP 就用 VIP 價；整單結算不存單價；沒有代購費。下單時間是截止時間（手動截止、封存時截止時間沒到就是那一刻），但不早於那一套開的時間 | `TestRule_BD29_FallenPriceAndTime` |
 | BD-30 | 結算不因為金額上限（OR-21）、每人限購、主人停權而失敗 | `TestRule_BD30_SettleNeverRefused`、`TestRule_BD30_SettleNeverRefused_PerPersonLimit`、`TestRule_BD50_SuspendedOwnerIsSettled` |
 | BD-31 | 截止到結算之間應付金額還是舊的，讀取不寫任何東西；主人的訂單與 `ListBundles` 給出會歸他幾個、多少錢。結算前後同一組欄位：自己認領的、歸他的、合計（合計等於前兩個相加） | `TestRule_BD31_GapShowsWhatWillFall`、`TestRule_BD31_AmountsAddUpInBothPricingModes` |
@@ -340,7 +342,8 @@
 | BD-43 | 主人與認領的人的名稱，登入而且讀得到團購的人都讀得到（`ListBundles`，不用有訂單）。只給名稱、是不是我、幾個；使用者 ID、訂單、狀態、單價只給經營者。刪除的人顯示「已刪除的使用者」 | `TestRule_BD43_NamesForSignedInReaders` |
 | BD-44 | `GetGroupBuy` 對任何人都只有每一套的號碼、每個子項目認領幾個、是否結算或失敗；沒有名稱、使用者 ID、「是不是我」 | `TestRule_BD44_PublicCountsOnly` |
 | BD-45 | 一套裡主人的三個金額（自己認領的、歸他的、合計）只給主人自己與經營者；三個金額與一套裡誰認領了幾個取自同一個時間點。別人看到的回應，主人是不是 VIP 都一樣 | `TestRule_BD45_AmountsOnlyForOwnerAndManagers`、`TestRule_BD45_OwnerAmountsNeverMixTwoMoments` |
-| BD-46 | 每一支套組的 RPC 都從那一套查到商品、再查到團購，權限對那一個團購檢查；`ListBundles` 的 `product_id` 不是這個團購的套組回 `NotFound` | `TestRule_AZ01_ForeignIdsRejected_OpenedBundles`、`TestRule_BD46_BundleOfAnotherGroupBuy` |
+| BD-46 | 每一支套組的 RPC 都從那一套查到商品、再查到團購，權限對那一個團購檢查；`ListBundles` 的 `product_id` 不是這個團購的套組回 `NotFound` | `TestRule_AZ01_ForeignIdsRejected_OpenedBundles`、`TestRule_BD46_BundleOfAnotherGroupBuy`、`TestRule_AZ01_ForeignIdsRejected_BundleManagement` |
+| BD-53 | 經營者在指定主人、換主人之前可以先看後果（`PreviewBundleChange`）：那一套現在的樣子、對方的商品金額立刻多多少、原本的人少多少、最壞情況多多少、對方有沒有訂單、團購有沒有已確定的分攤。和實際寫入用同一段算法，檢查相同（沒帶聯絡方式不算錯），一個唯讀快照、不寫任何東西；截止了還沒結算 → `Aborted` | `TestRule_BD53_PreviewMatchesTheWrite` |
 | BD-50 | 主人停權：那一套照舊，別人照樣認領，歸給他的照算在他身上 | `TestRule_BD50_SuspendedOwnerKeepsBundle` |
 | BD-51 | 沒封存的團購裡，還是活著而且沒下單的一套的主人時，不能刪除自己，每個團購列一項（AU-16） | `TestRule_BD51_OwnerCannotDeleteThemselves`、`TestBundleDeleteSelfAgainstAppointment` |
 | BD-52 | 封存滿 90 天的清除不動 `bundles`、明細的套組欄位與金額 | `TestRule_BD52_ClearingLeavesBundles` |
