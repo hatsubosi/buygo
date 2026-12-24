@@ -277,6 +277,11 @@ func TestRule_BD14_MoveToOwnerIsNotChecked(t *testing.T) {
 	_, err = f.svc.PreviewBundleChange(f.orgCtx, service.BundleChangeInput{
 		MoveItemID: f.lineOf(t, f.other, f.id, f.s[3]), UserID: third.ID, Quantity: 1})
 	require.ErrorIs(t, err, service.ErrInvalidArgument)
+	before := f.snapshotAll(t)
+	_, err = f.moveItem(service.MoveBundleItemInput{ItemID: f.lineOf(t, f.other, f.id, f.s[3]), Quantity: 1, ToUserID: third.ID,
+		Contact: &lineContact, ExpectedFromUserID: f.other, ExpectedOwnerUserID: f.owner, ExpectedLineQuantity: 1})
+	require.ErrorIs(t, err, service.ErrInvalidArgument)
+	assert.Equal(t, before, f.snapshotAll(t))
 }
 
 // A move that raises what somebody owes records amount_due for them; the one
