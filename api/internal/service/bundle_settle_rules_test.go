@@ -194,3 +194,22 @@ func TestBundleSettleSkipsFailed(t *testing.T) {
 	assert.Empty(t, f.fallen(t, failed))
 	assert.Equal(t, 1, f.count2(t, `SELECT count(*) FROM bundles WHERE id = ? AND settled_at IS NULL`, failed))
 }
+
+// However many lines fall, a settlement sends the same statements.
+func TestBundleSettleStatementCountDoesNotGrowWithLines(t *testing.T) {
+	settled := func(before string, fallen int) int64 {
+		f := newFigures(t, nil)
+		require.NoError(t, f.db.Exec(before, f.owner).Error)
+		f.passDeadline(t)
+		n := countStatements(t, f.db)
+		from := n.Load()
+		require.Equal(t, 1, f.job(t))
+		ran := n.Load() - from
+		require.Len(t, f.fallen(t, f.id), fallen)
+		return ran
+	}
+	few := settled(`SELECT 1 WHERE ?::uuid IS NOT NULL`, 3)
+	many := settled(`DELETE FROM order_items USING orders o WHERE o.id = order_id AND o.user_id <> ?`, 10)
+	assert.Equal(t, few, many)
+	assert.Positive(t, few)
+}

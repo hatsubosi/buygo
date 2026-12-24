@@ -467,6 +467,7 @@ func settle(tx *gorm.DB, groupBuyID string, only []string, at, now time.Time) ([
 
 	out := make([]groupbuy.SettledBundle, 0, len(due))
 	var grew []string
+	var rows []*model.OrderItem
 	for _, d := range due {
 		o := byOwner[d.b.OwnerID]
 		if o == nil {
@@ -485,15 +486,18 @@ func settle(tx *gorm.DB, groupBuyID string, only []string, at, now time.Time) ([
 		for _, it := range lines {
 			it.ID, it.OrderID, it.BundleID = uuid.NewString(), o.ID, d.b.ID
 			it.BundleFallback, it.OrderedAt = true, orderedAt
-			if err := tx.Create(model.FromDomainOrderItem(it)).Error; err != nil {
-				return nil, err
-			}
+			rows = append(rows, model.FromDomainOrderItem(it))
 			settled.Pieces += it.Quantity
 		}
 		if settled.Pieces > 0 {
 			grew = append(grew, o.ID)
 		}
 		out = append(out, settled)
+	}
+	if len(rows) > 0 {
+		if err := tx.CreateInBatches(rows, 500).Error; err != nil {
+			return nil, err
+		}
 	}
 	res := tx.Exec(`UPDATE bundles SET settled_at = ? WHERE id IN ? AND settled_at IS NULL AND failed_at IS NULL`, now, bundleIDs)
 	if res.Error != nil {

@@ -1195,7 +1195,7 @@ OpenBundle(id, product_id, user_id, contact?)
 3. 重讀團購：仍活著、仍沒結算的套才留下（別的結算可能剛做完）
 4. 鎖主人們的訂單，一次、依 ID FOR UPDATE；少了任何一張 → 錯誤、整筆回滾
 5. 每套每個子項目：沒人認領 = 每套幾個 − 非失敗數量；小於 0 → 錯誤、整筆回滾
-   大於 0 的插入一筆：主人的訂單、unordered、歸來的、unit_price = 現在的價格（VIP 用 VIP 價；整單結算是空的）、
+   大於 0 的插入一筆（全部收齊後每 500 筆一批寫入）：主人的訂單、unordered、歸來的、unit_price = 現在的價格（VIP 用 VIP 價；整單結算是空的）、
    unit_fee = 0、ordered_at = max(at, 那一套開的時間)
 6. UPDATE bundles SET settled_at = now WHERE id IN (…) AND settled_at IS NULL AND failed_at IS NULL，列數要等於套數
 7. 多了明細的訂單 updated_at = now
