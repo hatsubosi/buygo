@@ -10,6 +10,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // AcceptProposal accepts a proposal; see groupbuy.Repository.
@@ -138,7 +139,7 @@ func decide(tx *gorm.DB, p *groupbuy.Proposal) error {
 
 // RejectProposal rejects a proposal; see groupbuy.Repository.
 func (r *GroupBuyRepository) RejectProposal(ctx context.Context, id, reviewerID string,
-	reject func(gb *groupbuy.GroupBuy, p *groupbuy.Proposal) error,
+	reject func(gb *groupbuy.GroupBuy, p *groupbuy.Proposal) ([]notify.Pending, error),
 ) (*groupbuy.Proposal, *groupbuy.GroupBuy, error) {
 	var stored *groupbuy.Proposal
 	var gb *groupbuy.GroupBuy
@@ -148,7 +149,8 @@ func (r *GroupBuyRepository) RejectProposal(ctx context.Context, id, reviewerID 
 		if gb, p, err = lockProposal(tx, id); err != nil {
 			return err
 		}
-		if err := reject(gb, p); err != nil {
+		letters, err := reject(gb, p)
+		if err != nil {
 			return err
 		}
 		if err := lockLiveUser(tx, reviewerID); err != nil {
@@ -160,8 +162,11 @@ func (r *GroupBuyRepository) RejectProposal(ctx context.Context, id, reviewerID 
 		if err := decide(tx, p); err != nil {
 			return err
 		}
-		stored, err = getProposal(tx, p.ID)
-		return err
+		if stored, err = getProposal(tx, p.ID); err != nil {
+			return err
+		}
+		// Last: the outbox is the last layer of the lock order.
+		return writeNotifications(tx, letters)
 	})
 	if err != nil {
 		return nil, nil, txError(err)

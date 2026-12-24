@@ -104,6 +104,8 @@ func init() {
 		notify.KindMadeCreator:       (*MailService).madeCreator,
 		notify.KindPaymentReported:   (*MailService).paymentReported,
 		notify.KindDeadlineSoon:      (*MailService).deadlineSoon,
+		notify.KindProposalAccepted:  (*MailService).proposalAccepted,
+		notify.KindProposalRejected:  (*MailService).proposalRejected,
 	}
 }
 
@@ -433,4 +435,52 @@ func (s *MailService) deadlineSoon(ctx context.Context, r notify.Row) (*entry, e
 		line, page = "這個活動的報名快截止了。", "e"
 	}
 	return &entry{what: "快截止了", lines: []string{line}, title: about.Title, link: s.link(page, r.SubjectID)}, nil
+}
+
+// proposal reads the row's proposal if it is still the recipient's, in the
+// status the letter speaks of and in a group buy that can be spoken of.
+func (s *MailService) proposal(ctx context.Context, r notify.Row, status string) (*notify.ProposalFact, error) {
+	facts, err := s.outbox.Proposals(ctx, []string{r.SubjectID})
+	if err != nil {
+		return nil, err
+	}
+	f, ok := facts[r.SubjectID]
+	if !ok || f.OwnerID != r.UserID || f.Status != status || f.Closed {
+		return nil, nil
+	}
+	return &f, nil
+}
+
+// proposalAccepted is told while the order still holds the accepted product.
+// It names nothing, and says what is owed only while the home page asks for
+// it: accepting records no amount_due (NT-17, PX-35).
+func (s *MailService) proposalAccepted(ctx context.Context, r notify.Row) (*entry, error) {
+	f, err := s.proposal(ctx, r, "accepted")
+	if err != nil || f == nil || f.Cancelled {
+		return nil, err
+	}
+	o, err := s.owedBy(ctx, r.ContextID, r.UserID)
+	if err != nil || o == nil || o.order == nil {
+		return nil, err
+	}
+	asked, due, err := todos(o)
+	if err != nil {
+		return nil, err
+	}
+	lines := []string{"主辦人接受了你提出的商品，已經加進你的訂單。"}
+	if slices.Contains(asked, groupbuy.TodoPayDifference) {
+		lines = append(lines, amountLine(due))
+	}
+	return s.orderEntry(o, "提出的商品已接受", lines...), nil
+}
+
+// proposalRejected names neither the product nor the reason: the site shows
+// both.
+func (s *MailService) proposalRejected(ctx context.Context, r notify.Row) (*entry, error) {
+	f, err := s.proposal(ctx, r, "rejected")
+	if err != nil || f == nil {
+		return nil, err
+	}
+	return &entry{what: "提出的商品沒有被接受", lines: []string{"你提出的商品有沒被接受的，詳情請到網站查看。"},
+		title: f.Title, link: s.link("g", f.GroupBuyID, "proposals")}, nil
 }

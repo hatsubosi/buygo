@@ -607,8 +607,9 @@ type Repository interface {
 		build func(tx OrderTx, gb *GroupBuy, p *Proposal, o *Order, isNew, suspended bool) (*Product, *OrderWrite, error),
 	) (*Proposal, *Order, *GroupBuy, error)
 	// RejectProposal locks as EditProposal does and writes what reject left
-	// of the status, reason and decision.
-	RejectProposal(ctx context.Context, id, reviewerID string, reject func(gb *GroupBuy, p *Proposal) error) (*Proposal, *GroupBuy, error)
+	// of the status, reason and decision, then records the letters it
+	// returns.
+	RejectProposal(ctx context.Context, id, reviewerID string, reject func(gb *GroupBuy, p *Proposal) ([]notify.Pending, error)) (*Proposal, *GroupBuy, error)
 	// ConvertProposedProduct locks the product's group buy FOR UPDATE, its
 	// specs and then the orders holding it, and when check returns nil lists
 	// it after the other listed products (PX-32).

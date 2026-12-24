@@ -73,6 +73,23 @@ type PaymentFact struct {
 	Title      string
 }
 
+// ProposalFact is a proposal as it is at the moment of sending.
+type ProposalFact struct {
+	ID string
+	// Status is as the table holds it: pending, accepted or rejected.
+	Status string
+	// OwnerID is who proposed it.
+	OwnerID    string
+	GroupBuyID string
+	Title      string
+	// Cancelled is PX-17's: accepted, and its member's order holds nothing
+	// of its product.
+	Cancelled bool
+	// Closed is a group buy that is a draft or archived: nothing about a
+	// proposal is said of it.
+	Closed bool
+}
+
 // Sent counts the letters of the last 24 hours.
 type Sent struct {
 	Total    int
@@ -124,6 +141,8 @@ type Outbox interface {
 	UnsubscribeToken(ctx context.Context, userID, fresh string) (string, error)
 	// Payments returns the records that exist, by ID.
 	Payments(ctx context.Context, ids []string) (map[string]PaymentFact, error)
+	// Proposals returns the proposals that exist, by ID.
+	Proposals(ctx context.Context, ids []string) (map[string]ProposalFact, error)
 	// PendingChange is AddressRepository's.
 	PendingChange(ctx context.Context, userID string, now time.Time) (*EmailChange, error)
 }

@@ -785,17 +785,16 @@ func TestRule_PX33_ConvertedIsOrdinary(t *testing.T) {
 	assert.True(t, converted)
 }
 
-func TestRule_NT17_AmountRose_AcceptedProposal(t *testing.T) {
+// Accepting raises what is owed and records no amount_due: the accept letter
+// says it (NT-17's exception, PX-35).
+func TestRule_NT17_AcceptedProposalNoAmountDue(t *testing.T) {
 	sh := proxyOpen(t)
 	sh.mailing()
 	u, ctx := sh.buyer(t)
-	sh.accept(t, sh.mustPropose(t, ctx))
-	assert.Equal(t, []string{u.ID}, told(t, sh.db, notify.KindAmountDue), "a new order owes what was accepted")
-	sh.exec(t, `DELETE FROM notifications`)
-	sh.accept(t, sh.mustPropose(t, ctx, func(in *service.ProposeInput) { in.Proposal.PriceOriginal = "0" }))
-	assert.Empty(t, told(t, sh.db, notify.KindAmountDue), "nothing more to pay")
-	sh.accept(t, sh.mustPropose(t, sh.orgCtx))
-	assert.Empty(t, told(t, sh.db, notify.KindAmountDue), "one's own")
+	_, v := sh.accept(t, sh.mustPropose(t, ctx))
+	require.Positive(t, v.Amounts.Summary.Payable)
+	assert.Empty(t, told(t, sh.db, notify.KindAmountDue))
+	assert.Equal(t, []string{u.ID}, told(t, sh.db, notify.KindProposalAccepted))
 }
 
 func TestRule_PX12_AcceptedLineCostsWhatOrderingDoes(t *testing.T) {

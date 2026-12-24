@@ -1239,6 +1239,8 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存（草稿照寄） |
 | `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見第 3 步） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看草稿、是否封存） |
 | `deadline_soon` | 截止的掃描（NT-28、NT-29），收件人是同一創建者其他團購（活動）的成員 | 仍實際開放、`visibility = everyone`、截止時間等於 `deadline_reminded_for`、收件人仍符合 NT-29 的條件、快截止開關開著；轉移創建者時（同一個交易）未結束的列記 `skipped` |
+| `proposal_accepted` | `AcceptProposal`，給提出的人（審核自己的不寫）；不另外寫 `amount_due`（NT-17 的例外）。`context_id` 是訂單、`subject_id` 是提出 | 提出還在、是收件人的、狀態是已接受、沒有 `cancelled`（PX-17）、訂單還在、團購不是草稿也沒封存；首頁列「補款」時信裡多一行應補金額 |
+| `proposal_rejected` | `RejectProposal`，給提出的人（審核自己的不寫）。`context_id` 是團購、`subject_id` 是提出 | 提出還在、是收件人的、狀態是已拒絕、團購不是草稿也沒封存 |
 
 **寄信排程**（每分鐘一次，拿一封寄一封；一輪開始 50 秒後不再認領下一封，已經在寄的那封寄完，一封的對話最多 60 秒，所以一輪最久約 110 秒）：
 
@@ -1355,7 +1357,7 @@ AcceptProposal（自己一筆交易：規格還不存在，不套用下單的寫
       INSERT products、product_specs
   5   INSERT order_items；UPDATE orders
   1a  UPDATE proposals ... WHERE id = ? AND status = 'pending'（影響 1 列）
-  9   notifications（最後）
+  9   notifications：`proposal_accepted`（最後；不記 `amount_due`，PX-35）
 ```
 
 - **為什麼先拿兩列 `users`**：接受碰兩個人，照外鍵自然的順序會先拿提出者、最後的 `decided_by` 才拿審核的人；同時改這兩人角色或停權的交易依 ID 用 `FOR UPDATE`，審核的人 ID 較小時就會死結。`KEY SHARE` 只和 `FOR UPDATE` 相斥，而拿了 `users` 的 `FOR UPDATE` 之後，沒有一種交易會去等接受握著的列。
@@ -1363,6 +1365,6 @@ AcceptProposal（自己一筆交易：規格還不存在，不套用下單的寫
 - 同時接受兩次：第二個在提出的列上等，醒來看到已接受，還沒碰訂單。提出的人同時修改、撤回：誰先拿到提出的列誰先。
 - 提出的人同時取消整張訂單：接受等到訂單被刪 → `CONFLICT`；取消等到接受提交後，看到多了一項沒鎖住的規格 → 取消回 `CONFLICT`（A-3c 原本的規則）。
 - 提出的人同時在下第一張訂單：兩邊都是 `ON CONFLICT DO NOTHING` 再 `FOR UPDATE`，不會有兩張。
-- `RejectProposal`：團購 `FOR SHARE` → 提出 `FOR UPDATE` → 同上的檢查 → 原因最多 200 字 → 審核的人 `FOR KEY SHARE` → `UPDATE ... WHERE status = 'pending'`。
+- `RejectProposal`：團購 `FOR SHARE` → 提出 `FOR UPDATE` → 同上的檢查 → 原因最多 200 字 → 審核的人 `FOR KEY SHARE` → `UPDATE ... WHERE status = 'pending'` → 通知 `proposal_rejected`（最後）。
 - `ConvertProposedProduct`：團購 **`FOR UPDATE`** → 檢查（PX-21、已封存、已經是上架商品）→ 這項商品的規格 `FOR UPDATE`（依 ID）→ 有它明細的訂單 `FOR UPDATE`（依 ID）→ `proposed_by` 清成 NULL、`sort_order` = 上架商品的最大值加 1 → 這項商品規格的 `proxy_fee_final` 清 0、`vip_proxy_fee_final` 清 NULL → 它明細的 `unit_fee` 清 0（PX-32；先拿到規格鎖，之後沒有儲存能再寫進舊的代購費）。用 `FOR UPDATE` 是因為下單鎖規格時不鎖 `products`：只握 `FOR SHARE` 的話，等規格列的下單醒來仍照舊的 `proposed_by` 判斷。
 - 提出的 `cancelled`、`converted` 不存欄位，讀的時候算：已接受而提出者在這個團購的訂單沒有那項商品的明細（PX-17）；已接受而那項商品的 `proposed_by` 是 NULL（PX-33）。

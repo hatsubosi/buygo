@@ -11,6 +11,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // AcceptProposalInput is what a reviewer accepts (PX-11): everything in
@@ -93,11 +94,7 @@ func (s *GroupBuyService) AcceptProposal(ctx context.Context, in AcceptProposalI
 			if err != nil {
 				return nil, nil, err
 			}
-			told, err := s.amountRose(c.id, gb, o)
-			if err != nil {
-				return nil, nil, err
-			}
-			// The order's totals, the notice and the answer read the
+			// The order's totals and the answer read the
 			// group buy's products, which do not have this one yet.
 			gb.Products = append(gb.Products, product)
 			spec := product.Specs[0]
@@ -110,7 +107,13 @@ func (s *GroupBuyService) AcceptProposal(ctx context.Context, in AcceptProposalI
 				return nil, nil, err
 			}
 			o.UpdatedAt = now
-			w.Notices = told
+			// The accept letter says what is owed, so no amount_due beside
+			// it (NT-17's exception, PX-35).
+			if s.mailOn {
+				w.Notices = func(_ *groupbuy.GroupBuy, after *groupbuy.Order) ([]notify.Pending, error) {
+					return notices(notify.KindProposalAccepted, c.id, after.ID, p.ID, now, after.UserID), nil
+				}
+			}
 			p.Status, p.ProductID, p.DecidedBy, p.DecidedAt, p.UpdatedAt = groupbuy.ProposalAccepted, product.ID, c.id, &now, now
 			return product, w, nil
 		})
@@ -158,15 +161,18 @@ func (s *GroupBuyService) RejectProposal(ctx context.Context, proposalID string,
 		return nil, ErrUnauthorized
 	}
 	now := s.now()
-	stored, _, err := s.repo.RejectProposal(ctx, proposalID, c.id, func(gb *groupbuy.GroupBuy, p *groupbuy.Proposal) error {
+	stored, _, err := s.repo.RejectProposal(ctx, proposalID, c.id, func(gb *groupbuy.GroupBuy, p *groupbuy.Proposal) ([]notify.Pending, error) {
 		if err := reviewCheck(c, gb, p, expectedVersion); err != nil {
-			return err
+			return nil, err
 		}
 		if err := groupbuy.CheckRunes("原因", reason, groupbuy.MaxRejectReasonRunes); err != nil {
-			return err
+			return nil, err
 		}
 		p.Status, p.RejectReason, p.DecidedBy, p.DecidedAt, p.UpdatedAt = groupbuy.ProposalRejected, reason, c.id, &now, now
-		return nil
+		if !s.mailOn {
+			return nil, nil
+		}
+		return notices(notify.KindProposalRejected, c.id, gb.ID, p.ID, now, p.UserID), nil
 	})
 	if err != nil {
 		return nil, err

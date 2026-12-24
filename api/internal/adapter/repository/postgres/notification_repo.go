@@ -274,6 +274,27 @@ func (r *NotificationRepository) Payments(ctx context.Context, ids []string) (ma
 	return out, nil
 }
 
+// Proposals returns the proposals that exist, with what a letter asks of
+// them.
+func (r *NotificationRepository) Proposals(ctx context.Context, ids []string) (map[string]notify.ProposalFact, error) {
+	var found []struct {
+		ID, Status, UserID, GroupBuyID, Title string
+		Cancelled, Closed                     bool
+	}
+	err := r.reader(ctx).Raw(`SELECT `+proposalColumns+`, g.title, g.status IN ('draft', 'archived') AS closed
+		FROM proposals JOIN group_buys g ON g.id = proposals.group_buy_id
+		WHERE proposals.id = ANY(?::uuid[])`, pq.Array(ids)).Scan(&found).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]notify.ProposalFact, len(found))
+	for _, f := range found {
+		out[f.ID] = notify.ProposalFact{ID: f.ID, Status: f.Status, OwnerID: f.UserID, GroupBuyID: f.GroupBuyID,
+			Title: f.Title, Cancelled: f.Cancelled, Closed: f.Closed}
+	}
+	return out, nil
+}
+
 func deref(s *string) string {
 	if s == nil {
 		return ""

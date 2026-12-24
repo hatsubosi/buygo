@@ -34,6 +34,11 @@ const (
 	KindManagerAdded      Kind = "manager_added"
 	KindMadeCreator       Kind = "made_creator"
 	KindDeadlineSoon      Kind = "deadline_soon"
+	// KindProposalAccepted and KindProposalRejected tell the person who
+	// proposed a product what became of it (PX-35); the subject is the
+	// proposal, the context their order or the group buy.
+	KindProposalAccepted Kind = "proposal_accepted"
+	KindProposalRejected Kind = "proposal_rejected"
 )
 
 // PaymentReportedEvery is the least between two payment_reported letters to
@@ -46,6 +51,7 @@ var MailKinds = []Kind{
 	KindConfirmEmail, KindPaymentConfirmed, KindPaymentRejected, KindAmountDue,
 	KindAmountDueReminder, KindArrived, KindStoreLink,
 	KindManagerAdded, KindMadeCreator, KindPaymentReported, KindDeadlineSoon,
+	KindProposalAccepted, KindProposalRejected,
 }
 
 // Delay is how long an automatically recorded row waits, so that a run of
@@ -71,6 +77,7 @@ var classes = map[Kind]Class{
 	KindAmountDue:    ClassActivity, KindAmountDueReminder: ClassActivity, KindArrived: ClassActivity,
 	KindStoreLink: ClassActivity, KindPaymentConfirmed: ClassActivity, KindPaymentRejected: ClassActivity,
 	KindPaymentReported: ClassActivity, KindManagerAdded: ClassActivity, KindMadeCreator: ClassActivity,
+	KindProposalAccepted: ClassActivity, KindProposalRejected: ClassActivity,
 	KindDeadlineSoon: ClassDeadline,
 }
 
