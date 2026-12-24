@@ -151,21 +151,38 @@ func (s *GroupBuyService) PreviewCostShare(ctx context.Context, costID string) (
 }
 
 // ConfirmCostShare freezes each order's share of a shared cost (A-9,
-// CO-04); nobody to share it with is FailedPrecondition. The result
-// carries the frozen shares.
+// CO-04); nobody to share it with is FailedPrecondition, and so is a bundle
+// still unsettled (BD-35), after settling those that are due (BD-28). The
+// result carries the frozen shares.
 func (s *GroupBuyService) ConfirmCostShare(ctx context.Context, costID string) (*CostView, error) {
 	c, err := managerCaller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	stored, gb, err := s.repo.ConfirmCostShare(ctx, costID, s.now(),
-		func(gb *groupbuy.GroupBuy, cost *groupbuy.Cost) error {
-			if err := checkFulfillmentRead(c, gb); err != nil {
-				return err
-			}
-			return groupbuy.CheckCostConfirmable(cost)
-		},
+	check := func(gb *groupbuy.GroupBuy, cost *groupbuy.Cost) error {
+		if err := checkFulfillmentRead(c, gb); err != nil {
+			return err
+		}
+		return groupbuy.CheckCostConfirmable(cost)
+	}
+	read, _, _, err := s.repo.CostShareBasis(ctx, costID, check)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureSettled(ctx, read); err != nil {
+		return nil, err
+	}
+	now := s.now()
+	stored, gb, err := s.repo.ConfirmCostShare(ctx, costID, now, check,
 		func(gb *groupbuy.GroupBuy, cost *groupbuy.Cost, basis []groupbuy.OrderBasis) ([]*groupbuy.CostShare, []notify.Pending, error) {
+			if n := gb.UnsettledBundles(); n > 0 {
+				// Past taking claims, it was due to be settled above: it
+				// was reopened and closed again meanwhile.
+				if gb.EffectiveStatus(now) != groupbuy.GroupBuyStatusActive {
+					return nil, nil, domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
+				}
+				return nil, nil, fmt.Errorf("%w: 還有 %d 套沒有結算，截止或下單後才能確定分攤", domainerr.ErrFailedPrecondition, n)
+			}
 			_, shares, err := gb.SplitCost(cost, basis)
 			if err != nil {
 				return nil, nil, err

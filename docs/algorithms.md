@@ -607,8 +607,11 @@ shares(cost):
 
 - 各自進位的結果加總可能比 `T` 多或少幾元；差額歸主辦人，獲利試算會如實反映。回應裡一併回傳 `T` 與各人合計，讓畫面能顯示這個差。
 - `PreviewCostShare`：只計算，不寫入。
+- `ConfirmCostShare` 先不用鎖查到團購、確認歸他管、費用可以確定；團購不是實際開放中而且有沒結算的套組時，**另開一筆交易**照 A-23 結算（BD-28）。
 - `ConfirmCostShare`：交易內 `FOR UPDATE` 鎖住該費用列 → `shared` 不是 true 或已確定過 → 拒絕 →
   依 ID 由小到大 `FOR UPDATE` 鎖住這個團購所有的訂單列（這樣同時間的取消會排在後面，並因為「已有確定的分攤」被擋下）→
+  重讀團購：還有活著而沒結算的套組 → 實際開放中回 `FailedPrecondition`（BD-35），否則 `CONFLICT` →
+  沒鎖到的訂單不參與；其中有套組明細的 → `CONFLICT`（換主人、移給別人可能剛把它搬過去）→
   計算 → 寫入 `cost_shares` → 設 `share_confirmed_at = now`。
 - `UpdateCost`、`DeleteCost`：交易內 `FOR UPDATE` 鎖住該費用列，`share_confirmed_at` 非空 → 拒絕。
 - `UnconfirmCostShare`（決定）：交易內刪除該費用的所有 `cost_shares`，清空 `share_confirmed_at`。之後各人的應付金額自動少掉這一筆，以差額呈現。

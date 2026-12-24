@@ -227,3 +227,17 @@ func (s *GroupBuyService) SettleDue(ctx context.Context) (int, error) {
 	}
 	return n, errors.Join(failed...)
 }
+
+// ensureSettled settles gb's bundles, in a transaction of its own, when it
+// no longer takes claims and the job has not come by (BD-28): for a write
+// that depends on who holds what. The caller must first have found that the
+// member may make that write, or anybody could make anybody's group buy
+// write.
+func (s *GroupBuyService) ensureSettled(ctx context.Context, gb *groupbuy.GroupBuy) error {
+	now := s.now()
+	if _, due := gb.SettleAt(now); !due || gb.UnsettledBundles() == 0 {
+		return nil
+	}
+	_, err := s.repo.SettleDue(ctx, gb.ID, now)
+	return err
+}

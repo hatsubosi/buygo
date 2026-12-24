@@ -302,6 +302,11 @@ func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string
 		if err := tx.Raw(`SELECT id FROM orders WHERE group_buy_id = ? ORDER BY id FOR UPDATE`, gb.ID).Scan(&orderIDs).Error; err != nil {
 			return err
 		}
+		// Read again under the order locks: a settlement needs its owner's
+		// order, so which bundles are still unsettled holds from here on.
+		if gb, err = getGroupBuy(tx, gb.ID); err != nil {
+			return err
+		}
 		basis, err := orderBasis(tx, gb.ID)
 		if err != nil {
 			return err
@@ -312,7 +317,25 @@ func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string
 		for _, id := range orderIDs {
 			locked[id] = true
 		}
-		basis = slices.DeleteFunc(basis, func(b groupbuy.OrderBasis) bool { return !locked[b.OrderID] })
+		var dropped []string
+		basis = slices.DeleteFunc(basis, func(b groupbuy.OrderBasis) bool {
+			if !locked[b.OrderID] {
+				dropped = append(dropped, b.OrderID)
+			}
+			return !locked[b.OrderID]
+		})
+		// Unless it holds pieces of a bundle, which may have come to it from
+		// an order that is locked: its share would be lost.
+		if len(dropped) > 0 {
+			var pieces bool
+			if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM order_items
+				WHERE order_id IN ? AND bundle_id IS NOT NULL AND status <> 'failed')`, dropped).Scan(&pieces).Error; err != nil {
+				return err
+			}
+			if pieces {
+				return conflict()
+			}
+		}
 		shares, notices, err := split(gb, c, basis)
 		if err != nil {
 			return err
