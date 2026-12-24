@@ -608,7 +608,7 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
     ...(o as object),
   });
   const own = { id: 'i1', specId: 'mask', productName: '面膜', quantity: 2 };
-  const REDUCE = '減少 限定玩偶 的數量';
+  const REDUCE = '減少數量：限定玩偶';
   const stepDown = async (t: Awaited<ReturnType<typeof setup>>, times = 1) => {
     for (let i = 0; i < times; i++) {
       must(t.button('減少 限定玩偶')).click();
@@ -626,6 +626,12 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
     expect(rows[1].textContent).toContain('NT$2,720 × 3');
     expect(rows[1].textContent).toContain('代購費 NT$82 × 3');
     expect(rows[0].querySelector('button.reduce')).toBeNull();
+  });
+
+  it('names the button with the words written on it (WCAG 2.5.3)', async () => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    const button = must(t.el.querySelector('button.reduce'));
+    expect(button.getAttribute('aria-label')).toContain(button.textContent?.trim());
   });
 
   it('writes no fee line without a fee of its own (whole-order pricing)', async () => {
