@@ -1,5 +1,12 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 
@@ -85,8 +92,9 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
         <app-flow-status [flow]="flow" [numbers]="numbers" (retry)="flow.load()" />
         @if (stale()) {
           <p>{{ maybeMoved }}</p>
-        } @else if (flow.drawn(); as d) {
-          @if (d.line; as line) {
+        } @else {
+          <!-- Outside the read below, so that a re-read keeps what was typed. -->
+          @if (line(); as line) {
             <p>
               「{{ line.share.person?.displayName }}」的 {{ line.piece }} ×{{ line.share.quantity }}
             </p>
@@ -95,6 +103,10 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
               [lookup]="data.lookupUser"
               (picked)="pick($event)"
             />
+          }
+        }
+        @if (!stale() && flow.drawn(); as d) {
+          @if (d.line; as line) {
             @if (line.share.quantity > 1) {
               <ui-stepper
                 label="移幾個"
@@ -171,6 +183,12 @@ export class MoveDialogComponent {
   constructor() {
     void this.flow.load();
   }
+
+  /** The line as last read; it stays on screen while the next read is out. */
+  protected readonly line = linkedSignal<Drawn | null, Drawn['line']>({
+    source: () => this.flow.drawn(),
+    computation: (drawn, previous) => (drawn ? drawn.line : previous?.value),
+  });
 
   protected readonly text = computed(() => {
     const d = this.flow.drawn();

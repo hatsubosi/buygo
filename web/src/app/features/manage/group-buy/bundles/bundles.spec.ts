@@ -445,6 +445,13 @@ describe('the move dialog', () => {
     expect(t.ref.close).toHaveBeenCalledWith(true);
   });
 
+  it('keeps the typed user ID in its field after 查詢', async () => {
+    const t = await render(MoveDialogComponent, moveData());
+    await t.find('u-zhe');
+    expect(t.text('change-text')).toContain('移給「阿哲」');
+    expect(t.el.querySelector<HTMLInputElement>('[data-testid="user-id"]')?.value).toBe('u-zhe');
+  });
+
   it('handles NotFound as a change: says so, reads again and sends nothing more', async () => {
     const move = vi.fn(async () => {
       throw new ConnectError('gone', Code.NotFound);
