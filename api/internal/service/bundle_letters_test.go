@@ -109,21 +109,30 @@ func TestRule_BD47_LetterWhenPiecesFall(t *testing.T) {
 	})
 	t.Run("the manager is the owner", func(t *testing.T) {
 		for name, c := range map[string]struct {
-			settle func(*testing.T, *figures)
+			// mine is the box the manager is the owner of.
+			settle func(t *testing.T, f *figures, mine string)
 			told   bool
 		}{
-			"closes by hand": {func(t *testing.T, f *figures) { f.to(t, groupbuy.GroupBuyStatusEnded) }, false},
-			"the job":        {func(t *testing.T, f *figures) { f.passDeadline(t); f.job(t) }, true},
-			"a late write of theirs": {func(t *testing.T, f *figures) {
+			"archives by hand": {func(t *testing.T, f *figures, _ string) { f.to(t, groupbuy.GroupBuyStatusArchived) }, false},
+			"closes by hand":   {func(t *testing.T, f *figures, _ string) { f.to(t, groupbuy.GroupBuyStatusEnded) }, false},
+			"the job":          {func(t *testing.T, f *figures, _ string) { f.passDeadline(t); f.job(t) }, true},
+			"a late write of theirs": {func(t *testing.T, f *figures, _ string) {
 				cost := f.cost(t)
 				f.passDeadline(t)
 				require.NoError(t, f.confirm(cost)())
 			}, true},
+			"orders both early": {func(t *testing.T, f *figures, mine string) {
+				theirs, own := f.seen(), f.previewOwner(t, mine, f.other).Seen
+				_, err := f.svc.AdvanceBundles(f.orgCtx, service.AdvanceBundlesInput{GroupBuyID: f.gb.ID, From: unordered, To: ordered,
+					Bundles: []service.BundleAdvance{{BundleID: f.id, Seen: theirs}, {BundleID: mine, Seen: own}}})
+				require.NoError(t, err)
+				require.NotEmpty(t, f.fallen(t, mine), "pieces fell to the manager")
+			}, false},
 		} {
 			t.Run(name, func(t *testing.T) {
 				f, _ := mailedFigures(t)
 				mine := f.appoint(t, f.p.ID, f.org.ID)
-				c.settle(t, f)
+				c.settle(t, f, mine)
 				var want []string
 				want = append(want, bundleRow(t, f.shop, "bundle_settled", f.owner, f.id))
 				if c.told {
@@ -133,6 +142,24 @@ func TestRule_BD47_LetterWhenPiecesFall(t *testing.T) {
 			})
 		}
 	})
+}
+
+// The letter's count, amount and payable are what they are when it is sent,
+// not when the row was recorded.
+func TestRule_BD47_LetterSaysWhatHasFallenWhenSent(t *testing.T) {
+	f, e := mailedFigures(t)
+	e.confirm(t, f.owner, "mei@example.com")
+	f.passDeadline(t)
+	require.Equal(t, 1, f.job(t))
+	require.Equal(t, []string{bundleRow(t, f.shop, "bundle_settled", f.owner, f.id)}, f.bundleRows(t))
+	_, err := f.moveItem(f.previewedMove(t, f.lineOf(t, f.owner, f.id, f.s[9]), f.other, 1))
+	require.NoError(t, err)
+
+	m := e.one(t)
+	assert.Equal(t, settledSubject, m.Subject)
+	assert.Equal(t, e.body(t, f.shop, f.owner,
+		"你當主人的第 1 套有 2 個子項目沒有人認領，已經歸你，共 NT$440。",
+		"目前應補 NT$880。付完請到網站回報。"), m.Body)
 }
 
 func TestRule_BD47_LetterRechecks(t *testing.T) {

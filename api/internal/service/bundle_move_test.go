@@ -389,6 +389,17 @@ func TestRule_BD49_NoOtherLetters(t *testing.T) {
 		require.NoError(t, err)
 		assert.ElementsMatch(t, append(before, "amount_due "+f.other), queued())
 	})
+	t.Run("fallen lines taken back", func(t *testing.T) {
+		f, _ := mailedFigures(t)
+		f.passDeadline(t)
+		require.Equal(t, 1, f.job(t))
+		require.NotEmpty(t, f.fallen(t, f.id))
+		forgetRows(t, f.shop)
+
+		f.reopen(t)
+		require.Empty(t, f.fallen(t, f.id), "taken back")
+		assert.Empty(t, outbox(t, f.db))
+	})
 }
 
 func TestRule_BD28_LateWritersSettleFirst_Move(t *testing.T) {
