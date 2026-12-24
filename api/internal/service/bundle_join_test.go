@@ -634,6 +634,59 @@ func TestBundleOpenAgainstProductUpdate(t *testing.T) {
 	_ = fixtures.ID
 }
 
+// inOrder runs first and then second against each other with the arrival
+// order fixed: a third transaction holds the product row, which first needs
+// only after it has its spec locks (to write the product, or for the key share
+// of the bundle's foreign key), and second waits behind those locks.
+func (sh *boxShop) inOrder(t *testing.T, productID string, first, second func() error) (firstErr, secondErr error) {
+	t.Helper()
+	tx := sh.db.Begin()
+	require.NoError(t, tx.Error)
+	defer tx.Rollback()
+	require.NoError(t, tx.Exec(`SELECT id FROM products WHERE id = ? FOR UPDATE`, productID).Error)
+	one, two := make(chan error, 1), make(chan error, 1)
+	go func() { one <- first() }()
+	sh.waitBlockedBy(t, 1)
+	go func() { two <- second() }()
+	sh.waitBlockedBy(t, 2)
+	require.NoError(t, tx.Commit().Error)
+	return <-one, <-two
+}
+
+// P25, each order of arrival.
+func TestBundleOpenAgainstProductUpdate_EachOrder(t *testing.T) {
+	setup := func(t *testing.T) (sh *boxShop, update, open func() error, counts func() []int64) {
+		sh = newBoxShop(t)
+		pgtest.FailOnDeadlock(t, sh.db)
+		_, ctx := sh.buyer(t)
+		in := bundleInputs(sh.p)
+		in.PriceOriginal = "2600"
+		in.Specs = append(in.Specs, service.SpecInput{Name: "C", PriceOriginal: "100", BundleQuantity: intp(1)})
+		update = func() error { _, err := sh.svc.UpdateProduct(sh.orgCtx, sh.p.ID, in, nil); return err }
+		save := sh.opening(uuid.NewString(), want(sh.a, 1))
+		open = func() error { _, _, err := sh.svc.SaveMyOrder(ctx, save); return err }
+		counts = func() []int64 {
+			return []int64{int64(sh.count(t, `SELECT count(*) FROM product_specs WHERE product_id = ?`, sh.p.ID)),
+				int64(len(sh.bundles(t)))}
+		}
+		return sh, update, open, counts
+	}
+	t.Run("update first", func(t *testing.T) {
+		sh, update, open, counts := setup(t)
+		updateErr, openErr := sh.inOrder(t, sh.p.ID, update, open)
+		require.NoError(t, updateErr)
+		requireReason(t, openErr, domainerr.ErrAborted, domainerr.ReasonConflict)
+		assert.Equal(t, []int64{3, 0}, counts(), "pieces and bundles")
+	})
+	t.Run("open first", func(t *testing.T) {
+		sh, update, open, counts := setup(t)
+		openErr, updateErr := sh.inOrder(t, sh.p.ID, open, update)
+		require.NoError(t, openErr)
+		require.ErrorIs(t, updateErr, domainerr.ErrFailedPrecondition)
+		assert.Equal(t, []int64{2, 1}, counts(), "pieces and bundles")
+	})
+}
+
 // The owner's three amounts (design: claimed, fallen and both) come from the
 // same pricing as the order's goods, and always add up.
 func TestOwnerAmounts(t *testing.T) {

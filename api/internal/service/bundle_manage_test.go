@@ -416,3 +416,31 @@ func TestBundleDeleteProductAgainstOpen(t *testing.T) {
 		}
 	}
 }
+
+// P26, each order of arrival.
+func TestBundleDeleteProductAgainstOpen_EachOrder(t *testing.T) {
+	setup := func(t *testing.T) (sh *boxShop, remove, appoint func() error) {
+		sh = newBoxShop(t)
+		pgtest.FailOnDeadlock(t, sh.db)
+		u, _ := sh.buyer(t)
+		remove = func() error { return sh.svc.DeleteProduct(sh.orgCtx, sh.p.ID) }
+		appoint = func() error { _, err := sh.appoint(u.ID); return err }
+		return sh, remove, appoint
+	}
+	t.Run("delete first", func(t *testing.T) {
+		sh, remove, appoint := setup(t)
+		removeErr, appointErr := sh.inOrder(t, sh.p.ID, remove, appoint)
+		require.NoError(t, removeErr)
+		require.ErrorIs(t, appointErr, service.ErrNotFound)
+		assert.Zero(t, sh.count(t, `SELECT count(*) FROM products WHERE id = ?`, sh.p.ID))
+		assert.Empty(t, sh.bundles(t))
+		assert.Zero(t, sh.orderCount(t), "nothing is left of the appointment")
+	})
+	t.Run("appointment first", func(t *testing.T) {
+		sh, remove, appoint := setup(t)
+		appointErr, removeErr := sh.inOrder(t, sh.p.ID, appoint, remove)
+		require.NoError(t, appointErr)
+		require.ErrorIs(t, removeErr, domainerr.ErrFailedPrecondition)
+		assert.Len(t, sh.bundles(t), 1)
+	})
+}
