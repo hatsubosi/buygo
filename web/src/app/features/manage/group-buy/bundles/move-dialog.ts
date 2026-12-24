@@ -110,7 +110,7 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
                 <p data-testid="share-warning">{{ w }}</p>
               }
               @if (!preview.receiverHasOrder) {
-                <p class="muted">{{ d.to?.name }}還沒有訂單，請填他的聯絡方式。</p>
+                <p class="muted">{{ d.to?.name }}還沒有訂單，請填聯絡方式。</p>
                 <ui-contact-fields
                   [group]="contact"
                   [platforms]="platforms"

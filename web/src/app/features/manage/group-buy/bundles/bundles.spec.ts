@@ -262,10 +262,10 @@ describe('the requests of a previewed change', () => {
     const o = { from: '小華', to: '小美', piece: 'A 款', quantity: 1 };
     const amounts = { giverAmount: 220n, receiverAmount: 200n };
     expect(moveText({ ...o, ...amounts, priced: true, fallen: false })).toBe(
-      '把小華的 A 款 1 個移給小美？小華的商品金額少 NT$220（他認領時的價格），小美的多 NT$200（他現在的價格）。小美的名稱會顯示給登入的人看。',
+      '把小華的 A 款 1 個移給小美？小華的商品金額少 NT$220（小華認領時的價格），小美的多 NT$200（小美現在的價格）。小美的名稱會顯示給登入的人看。',
     );
     expect(moveText({ ...o, ...amounts, priced: true, fallen: true })).toContain(
-      '少 NT$220（歸給他時的價格）',
+      '少 NT$220（歸給小華時的價格）',
     );
     expect(moveText({ ...o, ...amounts, priced: false, fallen: false })).toContain(
       '整單結算，金額結算時才算。',
@@ -420,7 +420,7 @@ describe('the move dialog', () => {
     const data = moveData();
     const t = await render(MoveDialogComponent, data);
     expect(t.text('change-text')).toBe(
-      '把小華的 B 款 1 個移給小美？小華的商品金額少 NT$220（他認領時的價格），小美的多 NT$200（他現在的價格）。小美的名稱會顯示給登入的人看。',
+      '把小華的 B 款 1 個移給小美？小華的商品金額少 NT$220（小華認領時的價格），小美的多 NT$200（小美現在的價格）。小美的名稱會顯示給登入的人看。',
     );
     expect(calls(data.preview)).toEqual([
       { change: { case: 'moveOrderItemId', value: 'i2' }, quantity: 1, userId: 'u-mei' },
@@ -558,7 +558,7 @@ describe('opening a bundle', () => {
     expect(t.text('change-text')).toBe(
       '請阿哲當第 3 套的主人。沒有人認領的會歸他，照他現在的價格最多 NT$2,640。他會收到一封信，他的名稱會顯示給登入的人看。',
     );
-    await t.click('請他當主人');
+    await t.click('請阿哲當主人');
     expect(open).not.toHaveBeenCalled();
     const select = t.el.querySelector<HTMLSelectElement>('select')!;
     select.selectedIndex = 1;
@@ -566,8 +566,8 @@ describe('opening a bundle', () => {
     const handle = t.el.querySelector<HTMLInputElement>('[data-field="handle"]')!;
     handle.value = 'zhe';
     handle.dispatchEvent(new Event('input'));
-    await t.click('請他當主人');
-    await t.click('請他當主人');
+    await t.click('請阿哲當主人');
+    await t.click('請阿哲當主人');
     expect(open).toHaveBeenCalledTimes(2);
     expect(calls(open)[0].id).toBe(calls(open)[1].id);
     expect(calls(open)[0].contact).toMatchObject({ handle: 'zhe' });

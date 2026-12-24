@@ -190,10 +190,14 @@ export function moveText(o: {
   priced: boolean;
   fallen: boolean;
 }): string {
-  const was = o.priced ? (o.fallen ? '（歸給他時的價格）' : '（他認領時的價格）') : '';
+  const was = o.priced
+    ? o.fallen
+      ? `（歸給${o.from}時的價格）`
+      : `（${o.from}認領時的價格）`
+    : '';
   const amounts = o.priced
     ? `${o.from}的商品金額少 ${formatTwd(o.giverAmount)}${was}，` +
-      `${o.to}的多 ${formatTwd(o.receiverAmount)}（他現在的價格）。`
+      `${o.to}的多 ${formatTwd(o.receiverAmount)}（${o.to}現在的價格）。`
     : '整單結算，金額結算時才算。';
   return (
     `把${o.from}的 ${o.piece} ${o.quantity} 個移給${o.to}？` +

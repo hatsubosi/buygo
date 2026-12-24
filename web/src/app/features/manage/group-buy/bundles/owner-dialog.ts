@@ -90,7 +90,7 @@ interface Drawn {
               <p data-testid="share-warning">{{ w }}</p>
             }
             @if (!preview.receiverHasOrder) {
-              <p class="muted">{{ d.user.name }}還沒有訂單，請填他的聯絡方式。</p>
+              <p class="muted">{{ d.user.name }}還沒有訂單，請填聯絡方式。</p>
               <ui-contact-fields
                 [group]="contact"
                 [platforms]="platforms"
@@ -111,7 +111,7 @@ interface Drawn {
           [disabled]="!flow.ready() || !flow.drawn()?.preview"
           (click)="confirm()"
         >
-          {{ appoint ? '請他當主人' : '換主人' }}
+          {{ confirmLabel() }}
         </button>
       </ng-container>
     </ui-dialog-frame>
@@ -148,6 +148,13 @@ export class OwnerDialogComponent {
       return appointText(d.user.name, this.data.number, d.preview.worstCaseAmount);
     }
     return d.bundle ? changeOwnerText(d.bundle, d.user.name, d.preview) : '';
+  });
+
+  /** 請小美當主人, once somebody was looked up. */
+  protected readonly confirmLabel = computed(() => {
+    if (!this.appoint) return '換主人';
+    const name = this.flow.drawn()?.user.name;
+    return name ? `請${name}當主人` : '指定主人';
   });
 
   /** The sentence about a confirmed share; `expected_confirmed_share` says it was drawn. */
