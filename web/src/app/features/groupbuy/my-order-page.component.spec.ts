@@ -213,6 +213,20 @@ describe('MyOrderPageComponent', () => {
     expect(t.el.textContent).toContain('轉帳帳號：0123-456-789');
   });
 
+  it('shows the proxy fee in the amount card between the goods and the shipping', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({
+        proxyFee: 18n,
+        summary: { payable: 618n, confirmedAmount: 0n, difference: 618n },
+      }),
+    });
+    const card = [...t.el.querySelectorAll('ui-summary')].find((s) =>
+      s.textContent?.includes('代購費'),
+    );
+    const words = card?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(words).toMatch(/商品 ?(NT\$)?600 ?代購費 ?(NT\$)?18 ?運費/);
+  });
+
   it('lists the domestic tracking numbers under 貨到哪了, each with a copy button', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });

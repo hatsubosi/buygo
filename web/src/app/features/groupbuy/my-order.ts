@@ -206,6 +206,7 @@ function plain(amount: bigint): string {
 /** The lines that make up what is payable, as the server sent them (PY-01). */
 export function amountRows(order: Order): AmountRow[] {
   const rows: AmountRow[] = [{ label: '商品', value: plain(order.goodsAmount) }];
+  if (order.proxyFee > 0n) rows.push({ label: '代購費', value: plain(order.proxyFee) });
   const type = order.pickup?.type ?? PickupType.UNSPECIFIED;
   if (type === PickupType.UNSPECIFIED) {
     rows.push({ label: '運費', sub: '選好取貨方式後才會算進來', value: '0' });

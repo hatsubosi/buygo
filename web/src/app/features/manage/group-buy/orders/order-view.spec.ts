@@ -90,6 +90,14 @@ describe('order view', () => {
     expect(amountLines(order).map((l) => l.value)).toEqual(['NT$1,350', 'NT$60', '-NT$50']);
   });
 
+  it('shows the proxy fee to the manager with the other lines of the amount', () => {
+    const order = create(OrderSchema, { goodsAmount: 5440n, proxyFee: 1164n });
+    expect(amountLines(order).map((l) => [l.label, l.value])).toContainEqual([
+      '代購費',
+      'NT$1,164',
+    ]);
+  });
+
   it('shows the payment state and what is owed, nothing when settled', () => {
     const o = (status: PaymentStatus, difference: bigint) =>
       create(OrderSchema, { summary: create(PaymentSummarySchema, { status, difference }) });

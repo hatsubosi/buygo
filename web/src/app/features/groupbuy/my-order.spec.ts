@@ -124,6 +124,24 @@ describe('my order', () => {
     expect(balance(order({ summary: { difference: 0n } })).difference.value).toBe('已付清');
   });
 
+  it('lists the proxy fee on a row of its own after the goods, only when there is one', () => {
+    const o = order({
+      goodsAmount: 5440n,
+      proxyFee: 164n,
+      shippingFee: 60n,
+      pickup: { type: PickupType.HOME },
+    });
+    expect(amountRows(o)).toEqual([
+      { label: '商品', value: '5,440' },
+      { label: '代購費', value: '164' },
+      { label: '運費（宅配）', value: '60' },
+    ]);
+    expect(amountRows(order({ goodsAmount: 920n, proxyFee: 0n })).map((r) => r.label)).toEqual([
+      '商品',
+      '運費',
+    ]);
+  });
+
   it('says where the pieces are on the route and what they have passed', () => {
     const on = (...items: ReturnType<typeof item>[]) => routeStops(order({ items }).items);
     const stops = on(
