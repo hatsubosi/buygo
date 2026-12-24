@@ -309,6 +309,7 @@
 | BD-09 | 成員在開放中的團購、商品設成「成員也可以開」時，用 `SaveMyOrder` 的 `open_bundles` 開一套並認領至少 1 個：他是主人，第幾套是這項商品最大的加 1。一次最多 10 套。只有經營者能開的商品回 `FailedPrecondition`，不是套組回 `InvalidArgument`，別的團購的商品回 `NotFound` | `TestRule_BD09_MemberOpensWithAPiece`、`TestRule_BD09_OnlyWhereMembersMay`、`TestRule_BD09_HandlerOpensAndClaims` |
 | BD-10 | 一套的 ID 由畫面產生：同一個請求送兩次只開一套、只認領一次；ID 已經是別人的或別的商品的回 `Aborted`（`CONFLICT`） | `TestRule_BD10_RetryOpensOnce`、`TestBundleSameIDsAcrossGroupBuys` |
 | BD-11 | 一項商品沒失敗的套數不超過最多幾套（`ResourceExhausted`，`BUNDLE_LIMIT`），同時開也一樣 | `TestRule_BD11_MaxBundlesUnderConcurrency` |
+| BD-12 | 經營者可以指定任何還在、沒停權的使用者（也可以是自己）當主人開一套（`OpenBundle`），不用對方先認領，兩種設定下都可以，只在實際開放中。對方沒有訂單時要帶聯絡方式（`InvalidArgument`），已有訂單時不覆蓋他的聯絡方式。停權回 `FailedPrecondition`，不存在或已刪除回 `NotFound`，不開放回 `NOT_OPEN`；同一個 ID、同一個人、同一項商品重送回原本那一套 | `TestRule_BD12_ManagerAppointsAnOwner`、`TestBundleDeleteProductAgainstOpen` |
 | BD-13 | 主人一定有這個團購的訂單 | `TestRule_BD13_OwnerAlwaysHasAnOrder` |
 | BD-14 | 主人的訂單用最壞情況檢查金額上限：訂單上的，加上每一套活著而且還沒下單的（結算了沒有都算）裡他沒拿著的子項目，用他現在的單價。成為主人時與之後每次增加明細時檢查（`InvalidArgument`） | `TestRule_BD14_WorstCaseWithinOrderCap`、`TestRule_BD14_WorstCaseCountsSettledUntilOrdered` |
 | BD-15 | 套組的子項目只能在某一套裡認領：子項目沒帶 `bundle_id`、或一般規格帶了都回 `InvalidArgument`。`bundle_id` 只在那個子項目自己的商品裡找：別的商品、別的團購的那一套，和不存在的 ID 回一樣的 `NotFound`。失敗的那一套回 `FailedPrecondition` | `TestRule_BD15_ClaimNamesItsBundle`、`TestRule_BD15_ForeignBundleLooksMissing` |
@@ -317,9 +318,15 @@
 | BD-18 | 結算之後那一套的認領不能改（`BUNDLE_SETTLED`）；送出和現在一樣的數量沒有影響。截止時刻起成員不能取消認領（`NOT_OPEN`） | `TestRule_BD18_NoChangeAfterSettle`、`TestRule_BD18_LateUnclaimAtTheDeadline` |
 | BD-19 | 認領的明細和一般明細一樣，定住加入那一刻這位成員的單價 | `TestRule_BD19_ClaimPriceLikeAnyLine` |
 | BD-20 | 自己開的那一套，主人至少要在裡面留 1 個（`BUNDLE_OWNER`），代為調整也一樣；被指定或換來的主人可以是 0 個 | `TestRule_BD20_SelfOpenedKeepsOne` |
+| BD-21 | 主人可以取消自己的一套（`CancelMyBundle`）：團購實際開放中（`NOT_OPEN`）、沒結算（`BUNDLE_SETTLED`）、沒有別人的非失敗認領（`BUNDLE_OWNER`）。那一套與他在裡面的認領一起刪除。訂單因此沒有任何明細、他也不是別套的主人時，視同取消訂單，套用 OR-12，不符就整個拒絕。不是主人的回 `PermissionDenied` | `TestRule_BD21_OwnerCancelsWhileAlone`、`TestRule_BD21_CancelAgainstClaim` |
 | BD-22 | 主人不能取消整張訂單（`BUNDLE_OWNER`），訂單清空了也留著 | `TestRule_BD22_OwnerCannotCancelOrder`、`TestRule_BD22_EmptyOwnerOrderIsKept` |
 | BD-37 | 依規格或依單筆明細的動作（`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems`、`FailOrderItem`）一律拒絕套組子項目（`FailedPrecondition`，「套組要整套處理」），整個請求什麼都不寫；照舊先檢查存在與權限。採購總表的列帶 `bundle`，讓畫面分得出來。以人為單位出貨（`MarkOrderDelivered`）不受影響 | `TestRule_BD37_PerSpecActionsRefuseBundles` |
 | BD-41 | 出貨照舊一次一張訂單，整筆明細一起走。任何抄寫明細的程式都保留是哪一套、是不是歸給主人的；依規格拆開明細的那一段走不到套組，照樣抄寫當作保險 | `TestRule_BD41_DeliverKeepsBundle`、`TestSplitCopiesBundleColumns`、`TestOrderItemCopiesBundleColumns` |
+| BD-40 | 代為調整訂單可以改套組的認領，但只在那一套沒結算（`BUNDLE_SETTLED`）、團購實際開放中（`NOT_OPEN`）；歸給主人的明細不算認領，不能這樣刪 | `TestRule_BD40_AdjustOnlyBeforeSettle` |
+| BD-43 | 主人與認領的人的名稱，登入而且讀得到團購的人都讀得到（`ListBundles`，不用有訂單）。只給名稱、是不是我、幾個；使用者 ID、訂單、狀態、單價只給經營者。刪除的人顯示「已刪除的使用者」 | `TestRule_BD43_NamesForSignedInReaders` |
+| BD-44 | `GetGroupBuy` 對任何人都只有每一套的號碼、每個子項目認領幾個、是否結算或失敗；沒有名稱、使用者 ID、「是不是我」 | `TestRule_BD44_PublicCountsOnly` |
+| BD-45 | 一套裡主人的三個金額（自己認領的、歸他的、合計）只給主人自己與經營者。別人看到的回應，主人是不是 VIP 都一樣 | `TestRule_BD45_AmountsOnlyForOwnerAndManagers` |
+| BD-46 | 每一支套組的 RPC 都從那一套查到商品、再查到團購，權限對那一個團購檢查；`ListBundles` 的 `product_id` 不是這個團購的套組回 `NotFound` | `TestRule_AZ01_ForeignIdsRejected_OpenedBundles`、`TestRule_BD46_BundleOfAnotherGroupBuy` |
 
 ## 活動報名
 

@@ -654,8 +654,17 @@ type Repository interface {
 	// specs and then the orders holding it, and when check returns nil lists
 	// it after the other listed products (PX-32).
 	ConvertProposedProduct(ctx context.Context, productID string, check func(gb *GroupBuy, p *Product) error) (*Product, error)
+	// LocateProduct is the group buy of a product; LocateBundle the product
+	// and group buy of an opened bundle. domainerr.ErrNotFound when there is
+	// none.
+	LocateProduct(ctx context.Context, productID string) (groupBuyID string, err error)
+	LocateBundle(ctx context.Context, bundleID string) (productID, groupBuyID string, err error)
+	// BundlePeople loads, in a fixed number of queries, the orders of the
+	// group buy that hold a line of one of the bundles or belong to the owner
+	// of one, and the display names of those owners by user ID.
+	BundlePeople(ctx context.Context, groupBuyID string, bundleIDs []string) (orders []*Order, ownerNames map[string]string, err error)
 	// SaveOrder runs an order save (a member's SaveMyOrder, a manager's
-	// AdjustOrder for userID) in one transaction, in the lock order of
+	// AdjustOrder for userID, opening or cancelling a bundle) in one transaction, in the lock order of
 	// algorithms.md: the group buy row FOR SHARE (loaded and passed to
 	// prepare, which checks it and returns the order row to create if userID
 	// has none, or nil to create none); then the specs in specIDs FOR UPDATE
@@ -948,6 +957,9 @@ type OrderWrite struct {
 	Insert  []*OrderItem
 	Changes []ItemChange
 	Delete  bool
+	// DeleteBundleID, when set, is a bundle of the order's member that is
+	// removed after Changes took its lines.
+	DeleteBundleID string
 	// Notices, when set, is recorded with the write (not with a Delete).
 	Notices OrderNotices
 }

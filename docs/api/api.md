@@ -134,7 +134,14 @@
     - [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest)
     - [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse)
     - [BatchItemError](#buygo-v1-BatchItemError)
+    - [Bundle](#buygo-v1-Bundle)
+    - [BundleCount](#buygo-v1-BundleCount)
     - [BundleInput](#buygo-v1-BundleInput)
+    - [BundlePerson](#buygo-v1-BundlePerson)
+    - [BundlePiece](#buygo-v1-BundlePiece)
+    - [BundleShare](#buygo-v1-BundleShare)
+    - [CancelMyBundleRequest](#buygo-v1-CancelMyBundleRequest)
+    - [CancelMyBundleResponse](#buygo-v1-CancelMyBundleResponse)
     - [CancelOrderRequest](#buygo-v1-CancelOrderRequest)
     - [CancelOrderResponse](#buygo-v1-CancelOrderResponse)
     - [ConfirmCostShareRequest](#buygo-v1-ConfirmCostShareRequest)
@@ -193,6 +200,8 @@
     - [GroupBuySettings](#buygo-v1-GroupBuySettings)
     - [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest)
     - [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse)
+    - [ListBundlesRequest](#buygo-v1-ListBundlesRequest)
+    - [ListBundlesResponse](#buygo-v1-ListBundlesResponse)
     - [ListCostsRequest](#buygo-v1-ListCostsRequest)
     - [ListCostsResponse](#buygo-v1-ListCostsResponse)
     - [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest)
@@ -218,6 +227,8 @@
     - [MarkOrderDeliveredRequest](#buygo-v1-MarkOrderDeliveredRequest)
     - [MarkOrderDeliveredResponse](#buygo-v1-MarkOrderDeliveredResponse)
     - [NewBundle](#buygo-v1-NewBundle)
+    - [OpenBundleRequest](#buygo-v1-OpenBundleRequest)
+    - [OpenBundleResponse](#buygo-v1-OpenBundleResponse)
     - [Order](#buygo-v1-Order)
     - [OrderAdjustment](#buygo-v1-OrderAdjustment)
     - [OrderCostShare](#buygo-v1-OrderCostShare)
@@ -227,6 +238,7 @@
     - [PastPiece](#buygo-v1-PastPiece)
     - [Pickup](#buygo-v1-Pickup)
     - [PickupOption](#buygo-v1-PickupOption)
+    - [PieceCount](#buygo-v1-PieceCount)
     - [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest)
     - [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse)
     - [PreviewCostShareRequest](#buygo-v1-PreviewCostShareRequest)
@@ -2520,6 +2532,52 @@ One order item&#39;s part of an allocation.
 
 
 
+<a name="buygo-v1-Bundle"></a>
+
+### Bundle
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| product_id | [string](#string) |  |  |
+| number | [int32](#int32) |  |  |
+| owner | [BundlePerson](#buygo-v1-BundlePerson) |  |  |
+| pieces | [BundlePiece](#buygo-v1-BundlePiece) | repeated | in the specs&#39; order |
+| unclaimed | [int32](#int32) |  | 0 once settled or failed |
+| settled_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| ordered_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| failed_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| fall_amount | [int64](#int64) | optional | 10, 12 and 13: the owner and managers only |
+| self_opened | [bool](#bool) |  |  |
+| claimed_amount | [int64](#int64) | optional |  |
+| owner_total | [int64](#int64) | optional | always claimed_amount &#43; fall_amount |
+
+
+
+
+
+
+<a name="buygo-v1-BundleCount"></a>
+
+### BundleCount
+What everyone sees of an opened bundle. No names: ListBundles has them (BD-44).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| number | [int32](#int32) |  |  |
+| pieces | [PieceCount](#buygo-v1-PieceCount) | repeated | in the specs&#39; order |
+| settled | [bool](#bool) |  | takes no more claims |
+| failed | [bool](#bool) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-BundleInput"></a>
 
 ### BundleInput
@@ -2530,6 +2588,94 @@ One order item&#39;s part of an allocation.
 | ----- | ---- | ----- | ----------- |
 | opening | [BundleOpening](#buygo-v1-BundleOpening) |  |  |
 | max_bundles | [int32](#int32) |  | The most bundles that may be open at once, 1 to 100. |
+
+
+
+
+
+
+<a name="buygo-v1-BundlePerson"></a>
+
+### BundlePerson
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| display_name | [string](#string) |  |  |
+| me | [bool](#bool) |  |  |
+| user_id | [string](#string) |  | managers only |
+| order_id | [string](#string) |  | managers only |
+
+
+
+
+
+
+<a name="buygo-v1-BundlePiece"></a>
+
+### BundlePiece
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| spec_id | [string](#string) |  |  |
+| total | [int32](#int32) |  |  |
+| unclaimed | [int32](#int32) |  |  |
+| shares | [BundleShare](#buygo-v1-BundleShare) | repeated | by ordered_at, then item ID |
+
+
+
+
+
+
+<a name="buygo-v1-BundleShare"></a>
+
+### BundleShare
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| person | [BundlePerson](#buygo-v1-BundlePerson) |  |  |
+| quantity | [int32](#int32) |  |  |
+| fallback | [bool](#bool) |  |  |
+| order_item_id | [string](#string) |  | managers only |
+| status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  | managers only |
+| unit_price | [int64](#int64) | optional | managers only; unset under whole-order pricing |
+| amount | [int64](#int64) | optional | the line&#39;s; as unit_price |
+
+
+
+
+
+
+<a name="buygo-v1-CancelMyBundleRequest"></a>
+
+### CancelMyBundleRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CancelMyBundleResponse"></a>
+
+### CancelMyBundleResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  | unset when the order went with it |
+| order_cancelled | [bool](#bool) |  |  |
 
 
 
@@ -3462,6 +3608,39 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+<a name="buygo-v1-ListBundlesRequest"></a>
+
+### ListBundlesRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| product_id | [string](#string) |  | empty: every bundle product |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListBundlesResponse"></a>
+
+### ListBundlesResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundles | [Bundle](#buygo-v1-Bundle) | repeated | by the product&#39;s place, then number |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-ListCostsRequest"></a>
 
 ### ListCostsRequest
@@ -3873,6 +4052,39 @@ A bundle a member opens and becomes the owner of.
 
 
 
+<a name="buygo-v1-OpenBundleRequest"></a>
+
+### OpenBundleRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  | made by the client, as in NewBundle |
+| product_id | [string](#string) |  |  |
+| user_id | [string](#string) |  |  |
+| contact | [Contact](#buygo-v1-Contact) |  | required when they have no order |
+
+
+
+
+
+
+<a name="buygo-v1-OpenBundleResponse"></a>
+
+### OpenBundleResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle | [Bundle](#buygo-v1-Bundle) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-Order"></a>
 
 ### Order
@@ -4088,6 +4300,22 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 
 
 
+<a name="buygo-v1-PieceCount"></a>
+
+### PieceCount
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| spec_id | [string](#string) |  |  |
+| claimed | [int32](#int32) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-PreviewAdvanceRequest"></a>
 
 ### PreviewAdvanceRequest
@@ -4195,6 +4423,7 @@ The bundle settings of a bundle product: bought whole and split into its specs.
 | max_bundles | [int32](#int32) |  |  |
 | price_total | [int64](#int64) |  | What one bundle costs in TWD: the pieces&#39; prices times their counts, added up (BD-07). |
 | vip_price_total | [int64](#int64) | optional | The same at the VIP prices; only where vip_price_final is given (VP-08). |
+| bundles | [BundleCount](#buygo-v1-BundleCount) | repeated | the opened ones, by number |
 
 
 
@@ -5529,6 +5758,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
 | DeleteProduct | [DeleteProductRequest](#buygo-v1-DeleteProductRequest) | [DeleteProductResponse](#buygo-v1-DeleteProductResponse) | DeleteProduct deletes a product that no order item references. Access: Authenticated (creator or manager) |
 | ListPastBundles | [ListPastBundlesRequest](#buygo-v1-ListPastBundlesRequest) | [ListPastBundlesResponse](#buygo-v1-ListPastBundlesResponse) | The bundle products of the group buys I run, latest first, to copy from (BD-08). Only those of group buys the caller created or manages, a sysadmin included. Access: Authenticated |
+| ListBundles | [ListBundlesRequest](#buygo-v1-ListBundlesRequest) | [ListBundlesResponse](#buygo-v1-ListBundlesResponse) | Every opened bundle of a group buy with its owner and who claimed what (BD-43). User IDs, orders, statuses and prices are for its managers only. Access: Authenticated |
+| CancelMyBundle | [CancelMyBundleRequest](#buygo-v1-CancelMyBundleRequest) | [CancelMyBundleResponse](#buygo-v1-CancelMyBundleResponse) | Gives up a bundle nobody else has claimed from (BD-21). Access: Authenticated (the bundle&#39;s owner) |
+| OpenBundle | [OpenBundleRequest](#buygo-v1-OpenBundleRequest) | [OpenBundleResponse](#buygo-v1-OpenBundleResponse) | Opens a bundle for the person who will own it (BD-12). Access: Authenticated (creator or manager) |
 | SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |

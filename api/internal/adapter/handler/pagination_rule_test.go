@@ -666,6 +666,32 @@ func TestRule_PG01_ListsArePaged(t *testing.T) {
 			}}
 	}
 
+	// Bundles go by their product's place, then by number: the numbers here
+	// run against the IDs, and the second product's come last.
+	cases["ListBundles"] = func(t *testing.T) pagedList {
+		db, h, ctx := newGBHandler(t)
+		gb := createGBProto(t, h, ctx, settingsProto())
+		owner := mkUser(t, db, uid(900), "owner", user.RoleUser)
+		var want []string
+		for place, productID := range []string{uid(802), uid(801)} {
+			exec(t, db, `INSERT INTO products (id, group_buy_id, name, price_original, price_final, bundle_opening, bundle_max, sort_order)
+				VALUES (?, ?, ?, 1, 1, 'members', 9, ?)`, productID, gb.Id, productID, place)
+			for n := 1; n <= 3; n++ {
+				id := uid(810 + place*10 + 4 - n)
+				exec(t, db, `INSERT INTO bundles (id, product_id, number, owner_id, self_opened, created_at) VALUES (?, ?, ?, ?, false, now())`, id, productID, n, owner.ID)
+				want = append(want, id)
+			}
+		}
+		return pagedList{name: "ListBundles", want: want,
+			read: func(p *v1.Page) ([]string, int32, error) {
+				r, err := h.ListBundles(ctx, connect.NewRequest(&v1.ListBundlesRequest{GroupBuyId: gb.Id, Page: p}))
+				if err != nil {
+					return nil, 0, err
+				}
+				return idList(r.Msg.Bundles, func(x *v1.Bundle) string { return x.Id }), r.Msg.PageInfo.GetTotal(), nil
+			}}
+	}
+
 	for _, name := range pgListRPCs() {
 		build, ok := cases[name]
 		if !assert.True(t, ok, "%s is a list RPC with no row in TestRule_PG01_ListsArePaged", name) {
@@ -752,5 +778,5 @@ func TestRule_PG01_EveryListRPCHasPageAndPageInfo(t *testing.T) {
 		}
 		return true
 	})
-	assert.Len(t, checked, 22, "the RPCs found: %v", checked)
+	assert.Len(t, checked, 23, "the RPCs found: %v", checked)
 }

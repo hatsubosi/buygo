@@ -261,7 +261,24 @@ func toProtoBundle(p *groupbuy.Product) *v1.ProductBundle {
 		opening = v1.BundleOpening_BUNDLE_OPENING_MEMBERS
 	}
 	total, vip := p.BundlePrice()
-	return &v1.ProductBundle{Opening: opening, MaxBundles: safeIntToInt32(p.BundleMax), PriceTotal: total, VipPriceTotal: vip}
+	return &v1.ProductBundle{Opening: opening, MaxBundles: safeIntToInt32(p.BundleMax), PriceTotal: total, VipPriceTotal: vip,
+		Bundles: toProtoBundleCounts(p)}
+}
+
+// toProtoBundleCounts is what everyone sees of the opened bundles: numbers
+// and counts, nobody (BD-44).
+func toProtoBundleCounts(p *groupbuy.Product) []*v1.BundleCount {
+	var out []*v1.BundleCount
+	for _, b := range p.Bundles {
+		c := &v1.BundleCount{Id: b.ID, Number: safeIntToInt32(b.Number), Settled: b.SettledAt != nil, Failed: b.FailedAt != nil}
+		for _, s := range p.Specs {
+			if s.BundleQuantity != nil {
+				c.Pieces = append(c.Pieces, &v1.PieceCount{SpecId: s.ID, Claimed: safeIntToInt32(b.Claimed[s.ID])})
+			}
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // fromProtoBundleInput keeps an opening that is neither as empty, which the

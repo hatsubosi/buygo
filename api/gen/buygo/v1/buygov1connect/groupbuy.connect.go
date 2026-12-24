@@ -105,6 +105,15 @@ const (
 	// GroupBuyServiceListPastBundlesProcedure is the fully-qualified name of the GroupBuyService's
 	// ListPastBundles RPC.
 	GroupBuyServiceListPastBundlesProcedure = "/buygo.v1.GroupBuyService/ListPastBundles"
+	// GroupBuyServiceListBundlesProcedure is the fully-qualified name of the GroupBuyService's
+	// ListBundles RPC.
+	GroupBuyServiceListBundlesProcedure = "/buygo.v1.GroupBuyService/ListBundles"
+	// GroupBuyServiceCancelMyBundleProcedure is the fully-qualified name of the GroupBuyService's
+	// CancelMyBundle RPC.
+	GroupBuyServiceCancelMyBundleProcedure = "/buygo.v1.GroupBuyService/CancelMyBundle"
+	// GroupBuyServiceOpenBundleProcedure is the fully-qualified name of the GroupBuyService's
+	// OpenBundle RPC.
+	GroupBuyServiceOpenBundleProcedure = "/buygo.v1.GroupBuyService/OpenBundle"
 	// GroupBuyServiceSaveMyOrderProcedure is the fully-qualified name of the GroupBuyService's
 	// SaveMyOrder RPC.
 	GroupBuyServiceSaveMyOrderProcedure = "/buygo.v1.GroupBuyService/SaveMyOrder"
@@ -373,6 +382,16 @@ type GroupBuyServiceClient interface {
 	// of group buys the caller created or manages, a sysadmin included.
 	// Access: Authenticated
 	ListPastBundles(context.Context, *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error)
+	// Every opened bundle of a group buy with its owner and who claimed what (BD-43). User IDs,
+	// orders, statuses and prices are for its managers only.
+	// Access: Authenticated
+	ListBundles(context.Context, *connect.Request[v1.ListBundlesRequest]) (*connect.Response[v1.ListBundlesResponse], error)
+	// Gives up a bundle nobody else has claimed from (BD-21).
+	// Access: Authenticated (the bundle's owner)
+	CancelMyBundle(context.Context, *connect.Request[v1.CancelMyBundleRequest]) (*connect.Response[v1.CancelMyBundleResponse], error)
+	// Opens a bundle for the person who will own it (BD-12).
+	// Access: Authenticated (creator or manager)
+	OpenBundle(context.Context, *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
 	// Send the total quantity wanted per spec; the server works out what to add or remove.
 	// Access: Authenticated
@@ -715,6 +734,24 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+GroupBuyServiceListPastBundlesProcedure,
 			connect.WithSchema(groupBuyServiceMethods.ByName("ListPastBundles")),
+			connect.WithClientOptions(opts...),
+		),
+		listBundles: connect.NewClient[v1.ListBundlesRequest, v1.ListBundlesResponse](
+			httpClient,
+			baseURL+GroupBuyServiceListBundlesProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListBundles")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelMyBundle: connect.NewClient[v1.CancelMyBundleRequest, v1.CancelMyBundleResponse](
+			httpClient,
+			baseURL+GroupBuyServiceCancelMyBundleProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("CancelMyBundle")),
+			connect.WithClientOptions(opts...),
+		),
+		openBundle: connect.NewClient[v1.OpenBundleRequest, v1.OpenBundleResponse](
+			httpClient,
+			baseURL+GroupBuyServiceOpenBundleProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("OpenBundle")),
 			connect.WithClientOptions(opts...),
 		),
 		saveMyOrder: connect.NewClient[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse](
@@ -1070,6 +1107,9 @@ type groupBuyServiceClient struct {
 	updateProduct                *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
 	deleteProduct                *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
 	listPastBundles              *connect.Client[v1.ListPastBundlesRequest, v1.ListPastBundlesResponse]
+	listBundles                  *connect.Client[v1.ListBundlesRequest, v1.ListBundlesResponse]
+	cancelMyBundle               *connect.Client[v1.CancelMyBundleRequest, v1.CancelMyBundleResponse]
+	openBundle                   *connect.Client[v1.OpenBundleRequest, v1.OpenBundleResponse]
 	saveMyOrder                  *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
 	getMyGroupBuyOrder           *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
 	getMyOrders                  *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
@@ -1244,6 +1284,21 @@ func (c *groupBuyServiceClient) DeleteProduct(ctx context.Context, req *connect.
 // ListPastBundles calls buygo.v1.GroupBuyService.ListPastBundles.
 func (c *groupBuyServiceClient) ListPastBundles(ctx context.Context, req *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error) {
 	return c.listPastBundles.CallUnary(ctx, req)
+}
+
+// ListBundles calls buygo.v1.GroupBuyService.ListBundles.
+func (c *groupBuyServiceClient) ListBundles(ctx context.Context, req *connect.Request[v1.ListBundlesRequest]) (*connect.Response[v1.ListBundlesResponse], error) {
+	return c.listBundles.CallUnary(ctx, req)
+}
+
+// CancelMyBundle calls buygo.v1.GroupBuyService.CancelMyBundle.
+func (c *groupBuyServiceClient) CancelMyBundle(ctx context.Context, req *connect.Request[v1.CancelMyBundleRequest]) (*connect.Response[v1.CancelMyBundleResponse], error) {
+	return c.cancelMyBundle.CallUnary(ctx, req)
+}
+
+// OpenBundle calls buygo.v1.GroupBuyService.OpenBundle.
+func (c *groupBuyServiceClient) OpenBundle(ctx context.Context, req *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error) {
+	return c.openBundle.CallUnary(ctx, req)
 }
 
 // SaveMyOrder calls buygo.v1.GroupBuyService.SaveMyOrder.
@@ -1621,6 +1676,16 @@ type GroupBuyServiceHandler interface {
 	// of group buys the caller created or manages, a sysadmin included.
 	// Access: Authenticated
 	ListPastBundles(context.Context, *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error)
+	// Every opened bundle of a group buy with its owner and who claimed what (BD-43). User IDs,
+	// orders, statuses and prices are for its managers only.
+	// Access: Authenticated
+	ListBundles(context.Context, *connect.Request[v1.ListBundlesRequest]) (*connect.Response[v1.ListBundlesResponse], error)
+	// Gives up a bundle nobody else has claimed from (BD-21).
+	// Access: Authenticated (the bundle's owner)
+	CancelMyBundle(context.Context, *connect.Request[v1.CancelMyBundleRequest]) (*connect.Response[v1.CancelMyBundleResponse], error)
+	// Opens a bundle for the person who will own it (BD-12).
+	// Access: Authenticated (creator or manager)
+	OpenBundle(context.Context, *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
 	// Send the total quantity wanted per spec; the server works out what to add or remove.
 	// Access: Authenticated
@@ -1959,6 +2024,24 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		GroupBuyServiceListPastBundlesProcedure,
 		svc.ListPastBundles,
 		connect.WithSchema(groupBuyServiceMethods.ByName("ListPastBundles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceListBundlesHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListBundlesProcedure,
+		svc.ListBundles,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListBundles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceCancelMyBundleHandler := connect.NewUnaryHandler(
+		GroupBuyServiceCancelMyBundleProcedure,
+		svc.CancelMyBundle,
+		connect.WithSchema(groupBuyServiceMethods.ByName("CancelMyBundle")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceOpenBundleHandler := connect.NewUnaryHandler(
+		GroupBuyServiceOpenBundleProcedure,
+		svc.OpenBundle,
+		connect.WithSchema(groupBuyServiceMethods.ByName("OpenBundle")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServiceSaveMyOrderHandler := connect.NewUnaryHandler(
@@ -2335,6 +2418,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceDeleteProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListPastBundlesProcedure:
 			groupBuyServiceListPastBundlesHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListBundlesProcedure:
+			groupBuyServiceListBundlesHandler.ServeHTTP(w, r)
+		case GroupBuyServiceCancelMyBundleProcedure:
+			groupBuyServiceCancelMyBundleHandler.ServeHTTP(w, r)
+		case GroupBuyServiceOpenBundleProcedure:
+			groupBuyServiceOpenBundleHandler.ServeHTTP(w, r)
 		case GroupBuyServiceSaveMyOrderProcedure:
 			groupBuyServiceSaveMyOrderHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetMyGroupBuyOrderProcedure:
@@ -2546,6 +2635,18 @@ func (UnimplementedGroupBuyServiceHandler) DeleteProduct(context.Context, *conne
 
 func (UnimplementedGroupBuyServiceHandler) ListPastBundles(context.Context, *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListPastBundles is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ListBundles(context.Context, *connect.Request[v1.ListBundlesRequest]) (*connect.Response[v1.ListBundlesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListBundles is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) CancelMyBundle(context.Context, *connect.Request[v1.CancelMyBundleRequest]) (*connect.Response[v1.CancelMyBundleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CancelMyBundle is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) OpenBundle(context.Context, *connect.Request[v1.OpenBundleRequest]) (*connect.Response[v1.OpenBundleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.OpenBundle is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) SaveMyOrder(context.Context, *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error) {

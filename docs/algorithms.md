@@ -1154,6 +1154,30 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 **還原資料庫是例外**：還原回來的資料可能引用已經在 `trash/` 的鍵；要是還沒有任何一次執行把它搬回，資料就又放掉它，這中間做的備份檔引用著一張在 `trash/` 裡已經放很久的圖片。所以還原資料庫之後，要先有一次成功的 `--apply`，再累積 15 天以上成功的備份，才可以傳 `--last-backup`；由主機腳本保證這件事（`deploy/prune-images.sh`，只有它傳 `--last-backup`；`restore.sh` 寫下 `prune-hold`，之後第一次成功的 `--apply` 記下時間）。腳本要 `backup.log` 在最後一次 `backup ok` 之後明白寫著清舊備份成功（不只是沒寫失敗），再列備份桶本身：那個備份檔在、沒有早它超過 14 天或時間在未來的備份檔，才傳 `--last-backup`。
 已知限制（接受）：用 R2 時，`trash/` 的圖片在 30 天內仍可從公開網址讀到（自己存圖片時網站不轉送 `trash/`）；開著超過 48 小時的表單要重新上傳；手動另外留著的備份檔不受保護；R2 尚未實測（Content-MD5、覆寫時 LastModified 是否更新）；用自己的儲存時，儲存服務和主機是同一個時鐘，時鐘跳動時 10 分鐘的比對看不出來。
 
+## A-23 套組的一套（ListBundles、CancelMyBundle、OpenBundle，BD-12、BD-21、BD-43 到 BD-46）
+
+三個寫入都走 `SaveMyOrder` 那一套鎖（團購 `FOR SHARE` → 這項商品的全部規格依 ID `FOR UPDATE` → 那個人的訂單 `FOR UPDATE`），鎖完重讀團購與那一套。
+
+```
+CancelMyBundle(bundle_id)
+  那一套查到商品與團購；不是主人 → 看不到團購 NotFound，看得到 PermissionDenied
+  團購實際沒有開放 → NOT_OPEN
+  鎖；重讀那一套：不見了 → NotFound；主人不是我 → CONFLICT；失敗 → FailedPrecondition；已結算 → BUNDLE_SETTLED
+  別人在那一套有非失敗明細 → BUNDLE_OWNER
+  刪我在那一套的 unordered 明細（列數要對）→ DELETE 那一套 WHERE owner_id 是我、沒結算、沒失敗（要剛好 1 列）
+  訂單沒有任何明細、也不是別套的主人 → 先過 OR-12 的條件（不符整筆不寫），再刪訂單
+
+OpenBundle(id, product_id, user_id, contact?)
+  商品查到團購；canManage（AZ-01）；不是實際開放中 → NOT_OPEN；使用者不存在 → NotFound
+  鎖；有帶聯絡方式就 INSERT 訂單 ON CONFLICT DO NOTHING；沒有訂單 → InvalidArgument
+  鎖到之後讀使用者：已刪除 → NotFound；停權 → FailedPrecondition。不是套組 → InvalidArgument
+  id 已存在：同一個主人、同一項商品 → 回那一套；否則 CONFLICT
+  滿了 → BUNDLE_LIMIT；INSERT bundles（self_opened = false）；沒有明細
+  最壞情況的金額上限（BD-14）
+```
+
+`ListBundles`：登入、讀得到團購（封存的只剩經營者與有訂單的人），依商品順序、第幾套排序後分頁；這一頁的訂單與名稱用固定次數的查詢讀。使用者 ID、訂單、明細、狀態、單價只填給經營者，主人的三個金額只填給主人與經營者，沒填的欄位不在回應裡。
+
 ## A-17 錯誤的回報方式
 
 - 用 Connect 的錯誤碼：輸入不合法 `InvalidArgument`；狀態不允許 `FailedPrecondition`；找不到或沒有權限看 `NotFound`；

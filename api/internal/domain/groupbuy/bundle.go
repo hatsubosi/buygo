@@ -193,7 +193,7 @@ func (g *GroupBuy) OwnerAmounts(o *Order, p *Product, b *Bundle) (claimed, fall,
 			own = append(own, it)
 		}
 	}
-	if b.SettledAt == nil {
+	if b.SettledAt == nil && b.FailedAt == nil {
 		fallen = g.unclaimedLines(o, p, b.Claimed)
 	}
 	var sums [3]int64

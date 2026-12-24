@@ -529,11 +529,24 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 		if o == nil {
 			return errors.New("SaveOrder: change wrote to an order that does not exist")
 		}
-		if w.Delete {
+		if w.Delete && w.DeleteBundleID == "" {
 			return tx.Exec(`DELETE FROM orders WHERE id = ?`, o.ID).Error
 		}
 		if err := writeOrder(tx, o.ID, w); err != nil {
 			return err
+		}
+		if w.DeleteBundleID != "" {
+			res := tx.Exec(`DELETE FROM bundles WHERE id = ? AND owner_id = ? AND settled_at IS NULL AND failed_at IS NULL`,
+				w.DeleteBundleID, o.UserID)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return conflict()
+			}
+			if w.Delete {
+				return tx.Exec(`DELETE FROM orders WHERE id = ?`, o.ID).Error
+			}
 		}
 		if stored, err = getOrder(tx, o.ID); err != nil {
 			return err

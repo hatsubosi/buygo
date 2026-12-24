@@ -191,3 +191,94 @@ func TestRule_BD09_HandlerOpensAndClaims(t *testing.T) {
 		assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), name)
 	}
 }
+
+// Everyone gets the same counts of opened bundles from GetGroupBuy, and
+// ListBundles carries names only to the signed in.
+func TestRule_BD44_PublicCountsOnly(t *testing.T) {
+	db, h, creator := newGBHandler(t)
+	gbID := createGBProto(t, h, creator, settingsProto()).Id
+	added, err := h.AddProduct(creator, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gbID,
+		Product: &v1.ProductInput{Name: "盒玩", PriceOriginal: "2500",
+			Bundle: &v1.BundleInput{Opening: v1.BundleOpening_BUNDLE_OPENING_MEMBERS, MaxBundles: 4},
+			Specs: []*v1.SpecInput{
+				{Name: "A", PriceOriginal: "1000", BundleQuantity: proto.Int32(2)},
+				{Name: "B", PriceOriginal: "500", BundleQuantity: proto.Int32(1)},
+			}}}))
+	require.NoError(t, err)
+	p := added.Msg.Product
+	a, b := p.Specs[0].Id, p.Specs[1].Id
+	setGBStatus(t, db, gbID, "open")
+	ownerUser := fixtures.User(t, db, "owner-name", user.RoleUser)
+	owner := fixtures.AuthContext(ownerUser)
+	stranger := fixtures.AuthContext(fixtures.User(t, db, "stranger-name", user.RoleUser))
+	bundle := uuid.NewString()
+	_, err = h.SaveMyOrder(owner, connect.NewRequest(&v1.SaveMyOrderRequest{GroupBuyId: gbID, NoticeAgreed: true,
+		Contact:     &v1.Contact{Platform: v1.ContactPlatform_CONTACT_PLATFORM_LINE, Handle: "@o"},
+		OpenBundles: []*v1.NewBundle{{Id: bundle, ProductId: p.Id, Pieces: []*v1.DesiredQuantity{{SpecId: a, Quantity: 1}}}}}))
+	require.NoError(t, err)
+
+	products := func(ctx context.Context) []byte {
+		res, err := h.GetGroupBuy(ctx, connect.NewRequest(&v1.GetGroupBuyRequest{Id: gbID}))
+		require.NoError(t, err)
+		got, err := proto.MarshalOptions{Deterministic: true}.Marshal(&v1.GetGroupBuyResponse{Products: res.Msg.Products})
+		require.NoError(t, err)
+		var back v1.GetGroupBuyResponse
+		require.NoError(t, proto.Unmarshal(got, &back))
+		var counts []*v1.BundleCount
+		for _, pr := range back.Products {
+			if pr.Id == p.Id {
+				counts = pr.Bundle.Bundles
+			}
+		}
+		require.Len(t, counts, 1)
+		assert.True(t, proto.Equal(&v1.BundleCount{Id: bundle, Number: 1,
+			Pieces: []*v1.PieceCount{{SpecId: a, Claimed: 1}, {SpecId: b}}}, counts[0]), "got %v", counts[0])
+		return got
+	}
+	guest := products(context.Background())
+	assert.Equal(t, guest, products(stranger))
+	assert.Equal(t, guest, products(owner))
+	assert.NotContains(t, string(guest), ownerUser.DisplayName)
+	assert.NotContains(t, string(guest), ownerUser.ID)
+
+	list := connect.NewRequest(&v1.ListBundlesRequest{GroupBuyId: gbID})
+	_, err = h.ListBundles(context.Background(), list)
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	res, err := h.ListBundles(stranger, list)
+	require.NoError(t, err)
+	require.Len(t, res.Msg.Bundles, 1)
+	// A member who is neither owner nor manager: names, "is it me" and counts.
+	want := &v1.Bundle{Id: bundle, ProductId: p.Id, Number: 1, SelfOpened: true, Unclaimed: 2,
+		Owner: &v1.BundlePerson{DisplayName: ownerUser.DisplayName},
+		Pieces: []*v1.BundlePiece{
+			{SpecId: a, Total: 2, Unclaimed: 1, Shares: []*v1.BundleShare{
+				{Person: &v1.BundlePerson{DisplayName: ownerUser.DisplayName}, Quantity: 1}}},
+			{SpecId: b, Total: 1, Unclaimed: 1},
+		}}
+	assert.True(t, proto.Equal(want, res.Msg.Bundles[0]), "got %v", res.Msg.Bundles[0])
+
+	mine, err := h.ListBundles(owner, list)
+	require.NoError(t, err)
+	got := mine.Msg.Bundles[0]
+	assert.True(t, got.Owner.Me)
+	assert.Equal(t, []any{int64(230), int64(340), int64(570)}, []any{got.GetClaimedAmount(), got.GetFallAmount(), got.GetOwnerTotal()})
+
+	opened, err := h.OpenBundle(creator, connect.NewRequest(&v1.OpenBundleRequest{Id: strings.ToUpper(uuid.NewString()),
+		ProductId: p.Id, UserId: ownerUser.ID}))
+	require.NoError(t, err)
+	assert.Equal(t, []any{int32(2), ownerUser.ID, false}, []any{opened.Msg.Bundle.Number, opened.Msg.Bundle.Owner.UserId, opened.Msg.Bundle.SelfOpened})
+
+	cancelled, err := h.CancelMyBundle(owner, connect.NewRequest(&v1.CancelMyBundleRequest{BundleId: opened.Msg.Bundle.Id}))
+	require.NoError(t, err)
+	require.NotNil(t, cancelled.Msg.Order)
+	assert.False(t, cancelled.Msg.OrderCancelled)
+	for _, bad := range []error{
+		second(h.CancelMyBundle(owner, connect.NewRequest(&v1.CancelMyBundleRequest{BundleId: "no"}))),
+		second(h.OpenBundle(creator, connect.NewRequest(&v1.OpenBundleRequest{Id: "no", ProductId: p.Id, UserId: ownerUser.ID}))),
+		second(h.ListBundles(owner, connect.NewRequest(&v1.ListBundlesRequest{GroupBuyId: gbID, ProductId: "no"}))),
+	} {
+		assert.Equal(t, connect.CodeNotFound, connect.CodeOf(bad))
+	}
+}
+
+func second[T any](_ T, err error) error { return err }

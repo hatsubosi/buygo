@@ -205,3 +205,57 @@ func checkWholeProducts(tx *gorm.DB, groupBuyID string, productIDs []string, loc
 	}
 	return nil
 }
+
+// LocateProduct: see groupbuy.Repository.
+func (r *GroupBuyRepository) LocateProduct(ctx context.Context, productID string) (string, error) {
+	var ids []string
+	if err := r.db.WithContext(ctx).Raw(`SELECT group_buy_id FROM products WHERE id = ?`, productID).Scan(&ids).Error; err != nil {
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", domainerr.ErrNotFound
+	}
+	return ids[0], nil
+}
+
+// LocateBundle: see groupbuy.Repository.
+func (r *GroupBuyRepository) LocateBundle(ctx context.Context, bundleID string) (string, string, error) {
+	var rows []struct{ ProductID, GroupBuyID string }
+	if err := r.db.WithContext(ctx).Raw(`SELECT b.product_id, p.group_buy_id FROM bundles b
+		JOIN products p ON p.id = b.product_id WHERE b.id = ?`, bundleID).Scan(&rows).Error; err != nil {
+		return "", "", err
+	}
+	if len(rows) == 0 {
+		return "", "", domainerr.ErrNotFound
+	}
+	return rows[0].ProductID, rows[0].GroupBuyID, nil
+}
+
+// BundlePeople: see groupbuy.Repository.
+func (r *GroupBuyRepository) BundlePeople(ctx context.Context, groupBuyID string, bundleIDs []string) ([]*groupbuy.Order, map[string]string, error) {
+	if len(bundleIDs) == 0 {
+		return nil, nil, nil
+	}
+	db := r.db.WithContext(ctx)
+	var models []*model.Order
+	if err := withOrderDetails(db).Where(`group_buy_id = ?
+		AND (id IN (SELECT order_id FROM order_items WHERE bundle_id IN ?)
+			OR user_id IN (SELECT owner_id FROM bundles WHERE id IN ?))`, groupBuyID, bundleIDs, bundleIDs).
+		Find(&models).Error; err != nil {
+		return nil, nil, err
+	}
+	orders, err := withPayments(db, models)
+	if err != nil {
+		return nil, nil, err
+	}
+	var owners []struct{ ID, DisplayName string }
+	if err := db.Raw(`SELECT id, display_name FROM users WHERE id IN (SELECT owner_id FROM bundles WHERE id IN ?)`,
+		bundleIDs).Scan(&owners).Error; err != nil {
+		return nil, nil, err
+	}
+	names := make(map[string]string, len(owners))
+	for _, u := range owners {
+		names[u.ID] = u.DisplayName
+	}
+	return orders, names, nil
+}
