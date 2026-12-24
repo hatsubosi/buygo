@@ -53,6 +53,9 @@ func (p *Product) IsBundle() bool { return p.BundleOpening != "" }
 func PiecesTotal(specs []*ProductSpec) decimal.Decimal {
 	var total decimal.Decimal
 	for _, s := range specs {
+		if s.BundleQuantity == nil || s.PriceOriginal == nil {
+			continue // no constraint rules such a row out
+		}
 		total = total.Add(s.PriceOriginal.Mul(decimal.NewFromInt(int64(*s.BundleQuantity))))
 	}
 	return total
@@ -66,6 +69,9 @@ func (p *Product) BundlePrice() (total int64, vip *int64) {
 	var vipTotal int64
 	allVIP := true
 	for _, s := range p.Specs {
+		if s.BundleQuantity == nil {
+			continue // as PiecesTotal
+		}
 		n := int64(*s.BundleQuantity)
 		total += s.PriceFinal * n
 		if s.VIPPriceFinal == nil {
