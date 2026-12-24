@@ -1054,6 +1054,23 @@ describe('ShopPageComponent with a product the member proposed', () => {
     expect(side?.textContent).toContain('NT$1,000');
   });
 
+  it("counts and prices them in the bar of another product's page", async () => {
+    const wholeOrder = order();
+    wholeOrder.items[1].unitPrice = undefined;
+    const t = await setup(ProductPageComponent, {
+      signedIn: true,
+      order: wholeOrder,
+      proposedProducts: [
+        create(ProductSchema, { id: 'px', specs: [{ id: 'px-s', priceFinal: 150n }] }),
+      ],
+    });
+    await t.click('增加 黑 M');
+    const bar = t.el.querySelector('.bar')?.textContent;
+    // 1 + 1 listed and 2 proposed; 320 + 280 + 2 × 150.
+    expect(bar).toContain('共 4 件 NT$900');
+    expect(bar).toContain('這項商品已選 1 件 · NT$280');
+  });
+
   it('says nothing about proposed products without one', async () => {
     const t = await setup(ShopPageComponent);
     expect(t.el.textContent).not.toContain('含你提出的商品');

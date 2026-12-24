@@ -133,6 +133,20 @@ describe('products the member proposed (design 9.2)', () => {
     expect(c.estimate()).toBe(75n + 100n);
   });
 
+  it("prices a VIP's whole-order line, row and estimate, at the VIP price", () => {
+    const vipProposed = [
+      create(ProductSchema, {
+        id: 'px',
+        specs: [{ id: 'x', priceFinal: 50n, vipPriceFinal: 40n }],
+      }),
+    ];
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', products, withMine(mine(2)), true, vipProposed);
+    expect(c.proposedLines()[0].amount).toBe(80n);
+    c.set('s', 3);
+    expect(c.estimate()).toBe(75n + 80n);
+  });
+
   it('does not put them back after signing in again', () => {
     const c = TestBed.inject(GroupBuyCart);
     c.start('gb', products, withMine(mine(2, OrderItemStatus.UNORDERED, 90n)), false, proposed);
