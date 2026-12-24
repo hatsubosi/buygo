@@ -61,3 +61,17 @@ func TestRule_PX25_FeeRounding(t *testing.T) {
 		assert.Nil(t, s.VIPProxyFeeFinal)
 	}
 }
+
+// Whole-order: the conversion is rounded to TWD first, then the percent of
+// that is rounded. ¥12,712 × 0.215 = 2,733.08 → 2,734; 3% = 82.02 → 83. One
+// rounding over the unrounded 2,733.08 would give 81.99 → 82.
+func TestRule_PX27_WholeOrderFeeRoundsTwice(t *testing.T) {
+	d := decimal.RequireFromString
+	p := groupbuy.Pricing{
+		Mode:     groupbuy.PricingModeWholeOrder,
+		Rate:     d("0.215"),
+		Rounding: &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil},
+		Fee:      groupbuy.ProxyFee{Kind: groupbuy.ProxyFeeKindPercent, Percent: d("3")},
+	}
+	assert.Equal(t, int64(83), p.ProxyFee(groupbuy.OrderTotals{ProposedAtOriginal: d("12712"), ProposedQuantity: 1}))
+}

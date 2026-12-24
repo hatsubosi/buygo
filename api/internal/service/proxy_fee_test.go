@@ -716,3 +716,48 @@ func TestRule_PX25_VIPFeeHiddenLikeVIPPrice(t *testing.T) {
 	price, fee = vip(e.orgCtx)
 	assert.Equal(t, []*int64{ptr[int64](2657), ptr[int64](80)}, []*int64{price, fee})
 }
+
+// Converting one product touches that product's lines only.
+func TestRule_PX32_ConvertLeavesOtherProductsFees(t *testing.T) {
+	fs := newFeeShop(t, groupbuy.PricingModePerItem, percentFee("3"))
+	_, first := fs.buyer(t)
+	_, second := fs.buyer(t)
+	converted, _ := fs.acceptYen(t, first, "12650", 2, "12650", 2)
+	_, theirs := fs.acceptYen(t, second, "12650", 2, "12650", 2)
+	payable := theirs.Amounts.Summary.Payable
+
+	_, err := fs.svc.ConvertProposedProduct(fs.orgCtx, converted.ProductID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2@2720/82 unordered"}, fs.feeLines(t, theirs.Order.ID))
+	assert.Equal(t, payable, fs.getOrder(t, theirs.Order.ID).Amounts.Summary.Payable)
+}
+
+// The VIP's fee goes with the other one, so a VIP ordering the listed
+// product pays none.
+func TestRule_PX32_ConvertDropsVIPFee(t *testing.T) {
+	e := newExample1(t)
+	_, _, err := e.svc.SetGroupBuyVipRate(e.orgCtx, e.gb.ID, "0.2")
+	require.NoError(t, err)
+	vipSet := `SELECT count(*) FROM product_specs WHERE id = ? AND vip_proxy_fee_final <> 0`
+	require.Equal(t, 1, e.scalar(t, vipSet, e.spec))
+
+	_, err = e.svc.ConvertProposedProduct(e.orgCtx, e.product)
+	require.NoError(t, err)
+	assert.Zero(t, e.scalar(t, vipSet, e.spec))
+
+	vip, ctx := e.buyer(t)
+	require.NoError(t, e.svc.AddGroupBuyVip(e.orgCtx, e.gb.ID, vip.ID))
+	theirs := e.save(t, ctx, e.order(service.DesiredQuantity{SpecID: e.spec, Quantity: 1}))
+	assert.Zero(t, theirs.Amounts.ProxyFee)
+}
+
+// A failed line loses its fee too: it is a line of a listed product.
+func TestRule_PX32_ConvertZeroesFailedLines(t *testing.T) {
+	e := newExample1(t)
+	e.setItemStatus(t, e.orderID, e.spec, "failed")
+	require.Equal(t, []string{"2@2720/82 failed"}, e.feeLines(t, e.orderID))
+
+	_, err := e.svc.ConvertProposedProduct(e.orgCtx, e.product)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2@2720/0 failed"}, e.feeLines(t, e.orderID))
+}

@@ -75,3 +75,23 @@ func TestRule_PX28_HandlerCarriesFee(t *testing.T) {
 	assert.Nil(t, order.Items[0].UnitProxyFee)
 	assert.Equal(t, int64(75), order.ProxyFee)
 }
+
+// A fee kind that does not exist is refused and leaves the stored fee, and a
+// group buy without a fee reads back as none, not as unspecified.
+func TestRule_PX24_HandlerFeeKinds(t *testing.T) {
+	_, h, ctx := newGBHandler(t)
+	plain := createGBProto(t, h, ctx, settingsProto())
+	require.NotNil(t, plain.Settings.Proxy)
+	assert.Equal(t, v1.ProxyFeeKind_PROXY_FEE_KIND_NONE, plain.Settings.Proxy.FeeKind)
+
+	s := settingsProto()
+	s.Proxy = &v1.ProxySettings{FeeKind: v1.ProxyFeeKind_PROXY_FEE_KIND_FIXED, FeeAmount: 25}
+	gb := createGBProto(t, h, ctx, s)
+	s.Proxy = &v1.ProxySettings{FeeKind: v1.ProxyFeeKind(99)}
+	_, err := h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{Id: gb.Id, Settings: s}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	got, err := h.GetGroupBuy(ctx, connect.NewRequest(&v1.GetGroupBuyRequest{Id: gb.Id}))
+	require.NoError(t, err)
+	assert.Equal(t, []any{v1.ProxyFeeKind_PROXY_FEE_KIND_FIXED, int64(25)},
+		[]any{got.Msg.GroupBuy.Settings.Proxy.FeeKind, got.Msg.GroupBuy.Settings.Proxy.FeeAmount})
+}
