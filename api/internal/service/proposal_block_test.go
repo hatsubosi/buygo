@@ -66,3 +66,42 @@ func TestRule_PX34_PendingProposalsBlock(t *testing.T) {
 		require.NoError(t, e.svc.DeleteGroupBuy(e.orgCtx, id), status)
 	}
 }
+
+// The lock a proposal takes on its group buy is what the refusals above rest
+// on: without it a proposal made while the currency changes, or while the
+// group buy goes back to draft, is stored under what no longer holds.
+func TestRule_PX34_ProposingWaitsForTheGroupBuy(t *testing.T) {
+	e := newGBEnv(t)
+	member := fixtures.AuthContext(fixtures.User(t, e.db, "member", user.RoleUser))
+	changes := map[string]func(id string) error{
+		"currency": func(id string) error {
+			_, _, err := e.update(id, func(in *service.GroupBuySettingsInput) { in.SourceCurrency = "KRW" })
+			return err
+		},
+		"back to draft": func(id string) error {
+			_, err := e.svc.UpdateGroupBuyStatus(e.orgCtx, id, groupbuy.GroupBuyStatusDraft, nil, false)
+			return err
+		},
+	}
+	for name, change := range changes {
+		for range 30 {
+			id := e.create(t, nil)
+			_, err := e.svc.AddProduct(e.orgCtx, id, service.ProductInput{Name: "抹茶", PriceOriginal: "300"})
+			require.NoError(t, err)
+			require.NoError(t, e.db.Exec(`UPDATE group_buys SET proposals_open = true WHERE id = ?`, id).Error)
+			e.setStatus(t, id, groupbuy.GroupBuyStatusActive)
+			contact := lineContact
+			// Either may be refused; which comes first is not fixed.
+			together(
+				func() error {
+					_, err := e.svc.ProposeProduct(member, service.ProposeInput{GroupBuyID: id, Proposal: thing(), Contact: &contact, NoticeAgreed: true})
+					return err
+				},
+				func() error { return change(id) })
+			var stale int
+			require.NoError(t, e.db.Raw(`SELECT count(*) FROM proposals p JOIN group_buys g ON g.id = p.group_buy_id
+				WHERE g.id = ? AND p.status = 'pending' AND (g.status = 'draft' OR g.source_currency <> p.source_currency)`, id).Scan(&stale).Error)
+			require.Zero(t, stale, "%s: a proposal slipped in", name)
+		}
+	}
+}

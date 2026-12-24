@@ -278,7 +278,7 @@
 | PX-23 | 上架商品的 `sort_order` 不因為有代購商品而跳號：新增上架商品時的下一個號碼只看上架商品。清單（團購的商品、到貨進度）的順序是上架商品在前，代購商品依建立時間 | `TestRule_PX23_SortOrderHasNoGap` |
 | PX-32 | 經營者可以把代購商品轉成上架商品（團購沒封存時）：`proposed_by` 變 NULL、排到上架商品的最後。它的明細的單價、數量、狀態不變。已經是上架商品 → `FailedPrecondition`。不能轉回去 | `TestRule_PX32_ConvertDropsFeeKeepsLine`、`TestRule_PX32_ConvertWaitsForOrderSaves` |
 | PX-33 | 轉成上架商品之後任何成員都能訂，提出的人也能自己加量。提出讀出來帶 `converted = true` | `TestRule_PX33_ConvertedIsOrdinary` |
-| PX-34 | 有待審核的提出時，不能改計價方式與來源幣別、不能改回草稿、不能刪除團購（`FailedPrecondition`）。封存可以；已接受、已拒絕的不算 | `TestRule_PX34_PendingProposalsBlock` |
+| PX-34 | 有待審核的提出時，不能改計價方式與來源幣別、不能改回草稿、不能刪除團購（`FailedPrecondition`）。封存可以；已接受、已拒絕的不算 | `TestRule_PX34_PendingProposalsBlock`、`TestRule_PX34_ProposingWaitsForTheGroupBuy` |
 | PX-37 | 封存滿 90 天，清掉提出的網址與備註、仍是代購商品的 `source_url` 與它各規格的 `source_url`，並刪除沒有待審核提出的人的 `proposers` 列（聯絡方式）。提出的名稱、價格、狀態、原因與訂單不動。還原後待審核的還在 | `TestRule_PX37_ArchivedProposalDataCleared`、`TestRule_PX37_EachLeftoverIsDue`、`TestRule_PX37_ContactKeptOnlyWhilePending` |
 | PX-38 | 刪除自己：待審核與已拒絕的提出刪除；已接受的留著但清掉網址與備註；自己的代購商品與它各規格清掉 `source_url`；`proposers` 的列刪除。待審核的提出不擋刪除；有提出或留過聯絡方式的團購在刪除時一起鎖住 | `TestRule_PX38_DeleteMeAndProposals`、`TestRule_PX38_DeleteMeLocksProposedGroupBuys`、`TestRule_PX38_ProposedGroupBuyMustBeLocked` |
 
