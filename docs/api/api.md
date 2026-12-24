@@ -5817,6 +5817,7 @@ A user as seen by a sysadmin.
 | creator_display_name | [string](#string) |  |  |
 | deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | item_count | [int32](#int32) |  | Number of products (group buy) or items (event). |
+| takes_proposals | [bool](#bool) |  | Members may propose products in this group buy (PX-01); false for an event. |
 
 
 

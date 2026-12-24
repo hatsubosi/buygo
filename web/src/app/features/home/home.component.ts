@@ -141,12 +141,7 @@ export class HomeComponent {
   protected readonly hero = computed(() => {
     const f = this.featured();
     if (!f || this.case() !== 'featured') return null;
-    // The featured answer has no settings: the open ones head the list.
-    return hero(
-      f,
-      this.now(),
-      this.list().find((gb) => gb.id === f.groupBuyId),
-    );
+    return hero(f, this.now());
   });
   protected readonly cards = computed(() => {
     const featuredId = this.featured()?.groupBuyId ?? '';

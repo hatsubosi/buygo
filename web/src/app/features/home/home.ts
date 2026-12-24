@@ -76,14 +76,13 @@ function leftWords(left: string, isEvent: boolean): string {
   return `${left}${isEvent ? '截止報名' : '截止'}`;
 }
 
-/** The featured group buy (or event, when no group buy is open). */
 /** No product listed, but members may propose some now: said instead of 「0 項」. */
 function proposalsOnly(count: number, gb: GroupBuy | undefined, now: Date): boolean {
   return count === 0 && !!gb && !!gb.settings?.proxy?.proposalsOpen && isOpenNow(gb, now);
 }
 
-/** The featured group buy's card; `gb` is the same one as the list has it. */
-export function hero(f: GetHomeFeaturedResponse, now: Date, gb?: GroupBuy): Hero {
+/** The featured group buy (or event, when no group buy is open). */
+export function hero(f: GetHomeFeaturedResponse, now: Date): Hero {
   const isEvent = !f.groupBuyId;
   const facts: Fact[] = [
     { label: '主辦', value: f.creatorDisplayName },
@@ -91,7 +90,8 @@ export function hero(f: GetHomeFeaturedResponse, now: Date, gb?: GroupBuy): Hero
       ? { label: '項目', value: `${f.itemCount} 個` }
       : {
           label: '商品',
-          value: proposalsOnly(f.itemCount, gb, now) ? '可提出商品' : `${f.itemCount} 項`,
+          // What is featured is open, so the switch alone says it.
+          value: f.itemCount === 0 && f.takesProposals ? '可提出商品' : `${f.itemCount} 項`,
         },
   ];
   let countdown = '不限時間';

@@ -458,6 +458,8 @@ message GetHomeFeaturedResponse {
   google.protobuf.Timestamp deadline = 6;
   // Number of products (group buy) or items (event).
   int32 item_count = 7;
+  // Members may propose products in this group buy (PX-01); false for an event.
+  bool takes_proposals = 8;
 }
 
 enum TodoKind {

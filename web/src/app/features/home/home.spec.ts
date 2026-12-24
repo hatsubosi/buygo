@@ -283,12 +283,16 @@ describe('a group buy with nothing listed that takes proposals', () => {
       creator: { displayName: '小安' },
       settings: { title: '大阪藥妝', proxy: { proposalsOpen: open } },
     });
-  const featured = create(GetHomeFeaturedResponseSchema, { groupBuyId: 'g1', itemCount: 0 });
+  const featured = create(GetHomeFeaturedResponseSchema, {
+    groupBuyId: 'g1',
+    itemCount: 0,
+    takesProposals: true,
+  });
 
   it('says 可提出商品 instead of 0 項, on the list and on the featured card', () => {
     const list = taking(LifecycleStatus.OPEN);
     expect(card(list, undefined, NOW).meta).toBe('小安 主辦，可提出商品');
-    expect(hero(featured, NOW, list).facts).toContainEqual({ label: '商品', value: '可提出商品' });
+    expect(hero(featured, NOW).facts).toContainEqual({ label: '商品', value: '可提出商品' });
   });
 
   it.each([
@@ -299,7 +303,14 @@ describe('a group buy with nothing listed that takes proposals', () => {
     expect(card(list, undefined, NOW).meta).toBe(`小安 主辦，${words}商品`);
   });
 
-  it('keeps the count on a featured card whose group buy is not in the list', () => {
-    expect(hero(featured, NOW).facts).toContainEqual({ label: '商品', value: '0 項' });
+  it('keeps the count on a featured card that takes no proposals, or has a product', () => {
+    const none = create(GetHomeFeaturedResponseSchema, { groupBuyId: 'g1', itemCount: 0 });
+    expect(hero(none, NOW).facts).toContainEqual({ label: '商品', value: '0 項' });
+    const listed = create(GetHomeFeaturedResponseSchema, {
+      groupBuyId: 'g1',
+      itemCount: 2,
+      takesProposals: true,
+    });
+    expect(hero(listed, NOW).facts).toContainEqual({ label: '商品', value: '2 項' });
   });
 });

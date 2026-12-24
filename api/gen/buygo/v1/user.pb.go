@@ -2624,9 +2624,11 @@ type GetHomeFeaturedResponse struct {
 	CreatorDisplayName string                 `protobuf:"bytes,5,opt,name=creator_display_name,json=creatorDisplayName,proto3" json:"creator_display_name,omitempty"`
 	Deadline           *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=deadline,proto3" json:"deadline,omitempty"`
 	// Number of products (group buy) or items (event).
-	ItemCount     int32 `protobuf:"varint,7,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ItemCount int32 `protobuf:"varint,7,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
+	// Members may propose products in this group buy (PX-01); false for an event.
+	TakesProposals bool `protobuf:"varint,8,opt,name=takes_proposals,json=takesProposals,proto3" json:"takes_proposals,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetHomeFeaturedResponse) Reset() {
@@ -2706,6 +2708,13 @@ func (x *GetHomeFeaturedResponse) GetItemCount() int32 {
 		return x.ItemCount
 	}
 	return 0
+}
+
+func (x *GetHomeFeaturedResponse) GetTakesProposals() bool {
+	if x != nil {
+		return x.TakesProposals
+	}
+	return false
 }
 
 type Todo struct {
@@ -3969,7 +3978,7 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\";\n" +
 	"\x12LookupUserResponse\x12%\n" +
 	"\x04user\x18\x01 \x01(\v2\x11.buygo.v1.UserRefR\x04user\"\x18\n" +
-	"\x16GetHomeFeaturedRequest\"\x9d\x02\n" +
+	"\x16GetHomeFeaturedRequest\"\xc6\x02\n" +
 	"\x17GetHomeFeaturedResponse\x12 \n" +
 	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
 	"groupBuyId\x12\x19\n" +
@@ -3979,7 +3988,8 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x14creator_display_name\x18\x05 \x01(\tR\x12creatorDisplayName\x126\n" +
 	"\bdeadline\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\x12\x1d\n" +
 	"\n" +
-	"item_count\x18\a \x01(\x05R\titemCount\"\xaf\x01\n" +
+	"item_count\x18\a \x01(\x05R\titemCount\x12'\n" +
+	"\x0ftakes_proposals\x18\b \x01(\bR\x0etakesProposals\"\xaf\x01\n" +
 	"\x04Todo\x12&\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x12.buygo.v1.TodoKindR\x04kind\x12 \n" +
 	"\fgroup_buy_id\x18\x02 \x01(\tR\n" +

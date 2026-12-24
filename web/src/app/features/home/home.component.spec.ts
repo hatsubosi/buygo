@@ -365,17 +365,14 @@ describe('HomeComponent', () => {
     expect(covers.map((c) => c.style.background)).toEqual([coverColour('g2'), coverColour('e9')]);
   });
 
-  it('says 可提出商品 on the featured one, from its settings in the list', async () => {
+  it('says 可提出商品 on the featured one, which the list need not hold', async () => {
     const f = await setup({
-      featured: { ...featured(new Date(+NOW + 2 * DAY)), itemCount: 0 },
-      list: [
-        create(GroupBuySchema, {
-          id: 'g1',
-          status: LifecycleStatus.OPEN,
-          effectiveStatus: LifecycleStatus.OPEN,
-          settings: { title: '今晚截止的零食團', proxy: { proposalsOpen: true } },
-        }),
-      ],
+      featured: {
+        ...featured(new Date(+NOW + 2 * DAY)),
+        itemCount: 0,
+        takesProposals: true,
+      },
+      list: [],
     });
     f.detectChanges();
     expect(

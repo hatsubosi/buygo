@@ -18,6 +18,8 @@ type Featured struct {
 	Deadline           *time.Time
 	// ItemCount is the number of products (group buy) or items (event).
 	ItemCount int
+	// TakesProposals: members may propose products in the group buy.
+	TakesProposals bool
 }
 
 // EventHomeSource is what the home page takes from events (A-15): the
@@ -68,7 +70,7 @@ func (s *HomeService) GetHomeFeatured(ctx context.Context) (*Featured, error) {
 	}
 	if gb != nil {
 		f := &Featured{GroupBuyID: gb.ID, Title: gb.Title, CoverImageKey: gb.CoverImageKey,
-			Deadline: gb.Deadline, ItemCount: len(gb.ListedProducts())}
+			Deadline: gb.Deadline, ItemCount: len(gb.ListedProducts()), TakesProposals: gb.ProposalsOpen}
 		if gb.Creator != nil {
 			f.CreatorDisplayName = gb.Creator.DisplayName
 		}

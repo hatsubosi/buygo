@@ -493,6 +493,7 @@ func (h *UserHandler) GetHomeFeatured(ctx context.Context, _ *connect.Request[v1
 			out.Deadline = timestamppb.New(*f.Deadline)
 		}
 		out.ItemCount = safeIntToInt32(f.ItemCount)
+		out.TakesProposals = f.TakesProposals
 	}
 	return connect.NewResponse(out), nil
 }

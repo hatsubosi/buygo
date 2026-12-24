@@ -263,3 +263,20 @@ func TestRule_HM02_TodosOnlyOwnAndActionable(t *testing.T) {
 		assert.ErrorIs(t, err, domainerr.ErrUnauthorized)
 	})
 }
+
+// The home page's card says so when members may propose, since it may have no
+// listed product to count (PX-01).
+func TestRule_PX01_FeaturedSaysItTakesProposals(t *testing.T) {
+	db := pgtest.New(t)
+	sh := newShopIn(t, db, "taking")
+	setGroupBuy(t, db, sh.gb, "open", at(time.Hour), orderT0)
+	home := service.NewHomeService(sh.svc, nil)
+
+	for _, open := range []bool{false, true} {
+		require.NoError(t, db.Exec(`UPDATE group_buys SET proposals_open = ? WHERE id = ?`, open, sh.gb.ID).Error)
+		got, err := home.GetHomeFeatured(context.Background())
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		assert.Equal(t, open, got.TakesProposals)
+	}
+}
