@@ -215,4 +215,12 @@ func TestReviewHandler(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, order.Msg.Order.Items, 1)
 	assert.False(t, order.Msg.Order.Items[0].MemberProposed)
+
+	// With the line gone from their order the proposal reads cancelled (PX-17).
+	require.NoError(t, db.Exec(`DELETE FROM order_items`).Error)
+	mine, err = h.ListMyProposals(a, connect.NewRequest(&v1.ListMyProposalsRequest{GroupBuyId: gb.Id}))
+	require.NoError(t, err)
+	for _, m := range mine.Msg.Proposals {
+		assert.Equal(t, m.Id == p.Id, m.Cancelled, m.Name)
+	}
 }

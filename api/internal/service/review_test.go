@@ -55,10 +55,16 @@ func (sh *shop) reviewData(t *testing.T) string {
 // waitBlocked waits until something waits for a lock.
 func (sh *shop) waitBlocked(t *testing.T) {
 	t.Helper()
+	sh.waitBlockedBy(t, 1)
+}
+
+// waitBlockedBy waits until n lock requests wait.
+func (sh *shop) waitBlockedBy(t *testing.T, n int) {
+	t.Helper()
 	require.Eventually(t, func() bool {
 		var waiting int
 		return sh.db.Raw(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
-			WHERE NOT l.granted AND a.datname = current_database()`).Scan(&waiting).Error == nil && waiting > 0
+			WHERE NOT l.granted AND a.datname = current_database()`).Scan(&waiting).Error == nil && waiting >= n
 	}, 10*time.Second, 5*time.Millisecond, "something waits for a lock")
 }
 
