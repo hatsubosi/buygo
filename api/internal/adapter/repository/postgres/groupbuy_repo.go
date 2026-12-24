@@ -459,7 +459,7 @@ func (l lifecycleTx) HasBundles() (bool, error) {
 }
 
 func (l lifecycleTx) SettleBundles(at, now time.Time) ([]groupbuy.SettledBundle, error) {
-	return settle(l.tx, l.id, nil, at, now)
+	return settleAll(l.tx, l.id, at, now)
 }
 
 func (l lifecycleTx) TakeBackFallen(now time.Time) error {

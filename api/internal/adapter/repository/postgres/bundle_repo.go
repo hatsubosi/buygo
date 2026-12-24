@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -329,7 +330,7 @@ func (r *GroupBuyRepository) SettleDue(ctx context.Context, groupBuyID string, n
 		if !due {
 			return nil // reopened meanwhile
 		}
-		out, err = settle(tx, groupBuyID, nil, at, now)
+		out, err = settleAll(tx, groupBuyID, at, now)
 		return err
 	})
 	if err != nil {
@@ -371,8 +372,35 @@ func lockOrdersOf(tx *gorm.DB, groupBuyID string, userIDs []string) (map[string]
 	return out, nil
 }
 
-// settle settles the live, unsettled bundles of the group buy, those of only
-// when it names some (A-23): every piece nobody claimed becomes a line of the
+// settleAll settles every live, unsettled bundle of the group buy; see
+// settle.
+func settleAll(tx *gorm.DB, groupBuyID string, at, now time.Time) ([]groupbuy.SettledBundle, error) {
+	return settle(tx, groupBuyID, nil, at, now)
+}
+
+// settleOnly settles those of the named bundles that are live and unsettled;
+// see settle. No ids is nothing to do. The answer lists the ones it settled,
+// for the caller to compare with what it asked for.
+func settleOnly(tx *gorm.DB, groupBuyID string, ids []string, at, now time.Time) ([]groupbuy.SettledBundle, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	only := make([]string, len(ids))
+	for i, id := range ids {
+		only[i] = strings.ToLower(id)
+	}
+	return settle(tx, groupBuyID, only, at, now)
+}
+
+// settle is A-23's steps for the live, unsettled bundles of the group buy,
+// those in only unless it is nil; call it through settleAll or settleOnly.
+// It locks all specs of their products in one statement by ID, then their
+// owners' orders in one statement by ID. A caller that will touch other
+// orders in the same transaction first locks all those specs in one statement
+// by ID and then every order it will touch, the owners' included, in one
+// statement by ID, FOR UPDATE; otherwise it takes orders in two batches and
+// can deadlock with ConfirmCostShare, which locks orders and no spec. Every
+// piece nobody claimed becomes a line of the
 // owner's order. The caller holds the group buy row and has decided that they
 // are to be settled. Running it again, or twice at once, changes nothing:
 // what is left to do is read again under the spec locks. No limit of the
@@ -381,7 +409,7 @@ func settle(tx *gorm.DB, groupBuyID string, only []string, at, now time.Time) ([
 	query := `SELECT DISTINCT b.product_id FROM bundles b JOIN products p ON p.id = b.product_id
 		WHERE p.group_buy_id = @gb AND b.settled_at IS NULL AND b.failed_at IS NULL`
 	args := map[string]any{"gb": groupBuyID}
-	if len(only) > 0 {
+	if only != nil {
 		query += ` AND b.id IN @only`
 		args["only"] = only
 	}
@@ -409,7 +437,7 @@ func settle(tx *gorm.DB, groupBuyID string, only []string, at, now time.Time) ([
 			continue
 		}
 		for _, b := range p.Bundles {
-			if b.SettledAt == nil && b.FailedAt == nil && (len(only) == 0 || slices.Contains(only, b.ID)) {
+			if b.SettledAt == nil && b.FailedAt == nil && (only == nil || slices.Contains(only, b.ID)) {
 				due = append(due, unsettled{p, b})
 				owners = append(owners, b.OwnerID)
 				bundleIDs = append(bundleIDs, b.ID)
