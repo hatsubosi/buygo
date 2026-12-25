@@ -24,6 +24,12 @@
         </div>
       }
     </ui-page-header>
+    @if (listShown()) {
+      <p class="ways" data-testid="ways">
+        替別人報名：對方有帳號，填他的使用者
+        ID；已經報過名的，改他那一筆。現場報名：對方沒有帳號，只記名字、項目與備註。
+      </p>
+    }
   }
 
   @if (loading()) {

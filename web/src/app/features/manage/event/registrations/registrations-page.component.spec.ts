@@ -223,6 +223,15 @@ describe('RegistrationsPageComponent', () => {
     expect(el.querySelector('app-scan-panel')).toBeNull();
   });
 
+  it('says under the two buttons how 替別人報名 and 現場報名 differ', async () => {
+    const { el } = await setup();
+    const hint = el.querySelector('[data-testid="ways"]');
+    expect(text(hint)).toBe(
+      '替別人報名：對方有帳號，填他的使用者 ID；已經報過名的，改他那一筆。現場報名：對方沒有帳號，只記名字、項目與備註。',
+    );
+    expect(hint?.previousElementSibling?.matches('ui-page-header')).toBe(true);
+  });
+
   it('offers 替別人報名 only once the roster is on screen', async () => {
     const byText = (el: HTMLElement) =>
       Array.from(el.querySelectorAll('button')).filter((b) => text(b) === '替別人報名');
