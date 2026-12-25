@@ -193,6 +193,8 @@ func main() {
 		ProviderOrder: providerOrder,
 	})
 
+	registerPreviewRoutes(mux, database, cfg)
+
 	// 9. Health Check
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		sqlDB, err := database.DB()

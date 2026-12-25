@@ -10,7 +10,7 @@ A deployment has three long-running parts and, optionally, a fourth:
 
 - **Caddy** (image `buygo-web`) serves the built Angular files and forwards other requests. It is the only part the
   browser talks to. In production it also gets and renews the TLS certificate.
-- **API** (`api/`, a Go program). It serves the ConnectRPC services, the plain HTTP auth routes and `GET /health`.
+- **API** (`api/`, a Go program). It serves the ConnectRPC services, the plain HTTP auth routes, `GET /preview/{kind}/{id}` (the tags of a link preview) and `GET /health`.
 - **PostgreSQL 19** holds all state that must survive a restart.
 - **Image storage** (optional): Cloudflare R2, or a SeaweedFS container on the same host. Local development uses SeaweedFS.
 

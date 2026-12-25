@@ -457,6 +457,12 @@
 
 | 編號  | 規則 | 測試名稱 |
 | ----- | ---- | -------- |
+| PV-01 | 連結預覽：訪客讀得到的團購與活動（開放中或已截止、所有人看得到，含過了截止時間的）才有自己的卡片（名稱、一行小字、一張圖）。讀得到讀不到照 `GetGroupBuy`、`GetEvent` 對訪客的判斷（GB-05、GB-06、GB-25、EV-07），不另外判斷狀態與可見範圍（→ A-16e） | `TestRule_PV01_GuestReadableHasACard` |
+| PV-02 | 訪客讀不到的（草稿、已封存、已刪除、不存在、只給登入的人、不是 uuid 的 ID）與出錯、超過 1.5 秒的，回答完全相同：204、沒有 `X-Buygo-Preview`、沒有本文、其他標頭相同。出錯只在紀錄寫路徑與錯誤，不寫名稱 | `TestRule_PV02_HiddenAnswersAreIdentical` |
+| PV-03 | 呼叫者是誰不影響回答：帶著創建者或系統管理員的 session 也和訪客一樣 | `TestRule_PV03_SessionIsIgnored` |
+| PV-04 | 標題是名稱（清成一行後是空的寫 `BuyGo`）。團購的小字是創建者的顯示名稱，有截止時間再加 ` · YYYY/MM/DD 截止`（網站的預設時區）；活動的小字是 `YYYY/MM/DD · 地點`（活動自己的時區），跨日寫 `YYYY/MM/DD–YYYY/MM/DD`，沒有地點只寫日期 | `TestRule_PV04_Words` |
+| PV-05 | 名稱、顯示名稱與地點清成一行（去掉換行、控制字元與雙向控制字元），再做 HTML 跳脫放進雙引號的屬性；片段只有 `meta` 元素，整段 base64 放在標頭 | `TestRule_PV05_NamesAreEscaped` |
+| PV-06 | 圖：有封面、`image_previews` 有那一列、圖片的公開網址不是空的 → 封面的 JPEG 副本與它的寬高；否則品牌圖 `<網站網址>/social-card.png`（PNG，1200×630） | `TestRule_PV06_ImageChoice` |
 | PV-07 | 上傳封面（不是商品或規格圖）時，除了 WebP 另存一份同名的 `.jpg` 副本（長邊 1200 以內、不放大不裁切、透明處墊白、JPEG 品質 85、非 sRGB 的色彩描述檔保留），寬高記在 `image_previews`。順序是 WebP → 副本 → 資料列，後兩步共用 5 秒的期限；副本做不出來、存不進去或寫不了列，上傳照樣成功（WebP 存不進去則照舊失敗）。一次上傳只算一次每日次數；副本的鍵不能掛到任何地方（→ A-16b） | `TestRule_PV07_CoverGetsACopy`、`TestRule_PV07_ProductHasNone`、`TestRule_PV07_FailedCopyKeepsTheUpload`、`TestRule_PV07_CopyKeyCannotBeAttached` |
 | PV-08 | 封面的 JPEG 副本（鍵是原圖的鍵把 `.webp` 換成 `.jpg`）在清圖片時跟著原圖走：原圖還在原處，副本不搬；原圖還在原處或 `trash/`，副本不永久刪除。每一步都先做完全部原圖才做副本；原圖的某一步失敗時，原處與 `trash/` 都算還在。原圖在這次移進 `trash/` 的，副本同一次跟著移，不看副本的 48 小時；原圖早就不在原處的，副本滿 48 小時才移（`--max-move` 的 N 不算這些）。引用一律用原圖的鍵問：原圖被引用時，`trash/` 裡的副本搬回（→ A-16c） | `TestRule_PV08_CopyFollowsItsPicture`、`TestRule_PV08_MaxMoveDoesNotSplitThePair`、`TestRule_PV08_CopyOutlivesThePictureInTrash`、`TestRule_PV08_FailedMoveKeepsTheCopy`、`TestRule_PV08_ReattachedPictureKeepsItsCopy` |
 | PV-09 | 副本不影響清圖片對原圖的判斷：20% 的分子與分母、報告的原處與 `trash/` 張數、`--max-move` 的 N 都只數原圖，副本的數目另列一行 `preview copies`。搬回時原處已有副本就留著原處的，大小不同不算失敗；副本移進 `trash/` 時蓋掉那裡的舊副本（副本可以重做）。`image_previews` 的列不算引用 | `TestRule_PV09_CopiesAreNotCountedInTheFifth`、`TestRule_PV09_CopyOfAnotherSizeIsNoFailure`、`TestRule_PV09_RowIsNoReference` |
