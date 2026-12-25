@@ -694,7 +694,7 @@ describe('the VIP panel of a group buy', () => {
   ])('says by the currency what a VIP rate holds (creator: %s)', async (isCreator, way) => {
     const t = await setup({ gb: groupBuy({ isCreator, vipExchangeRate: '0.2' }) });
     expect(currencyHint(t.el)).toBe(
-      `設了 VIP 匯率時不能改來源幣別，也不能套用匯率進位模板；${way}`,
+      `設了 VIP 匯率時不能改來源幣別，也不能套用匯率進位模板；${way}已經有人下單或有待審核的提出時，清掉也不能改來源幣別。`,
     );
   });
 
