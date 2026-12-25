@@ -46,7 +46,8 @@ import {
   type ProductEditorData,
 } from './product-editor';
 import { productRows } from './product-rows';
-import { feeDropped, pricerOf } from '../proposals/review-view';
+import { pricerOf } from '../../../../core/groupbuy/proposal-price';
+import { feeDropped } from '../proposals/review-view';
 
 /** Orders read per page while looking for the proposer's. */
 const LOOKUP_PAGE = 100;

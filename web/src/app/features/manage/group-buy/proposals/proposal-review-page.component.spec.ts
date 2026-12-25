@@ -246,12 +246,15 @@ describe('ProposalReviewPageComponent', () => {
       '12800',
       '3',
     ]);
-    expect(t.preview()).toBe('單價 NT$2,752、代購費 NT$83，共 NT$8,505');
+    expect(t.preview()).toBe('單價 NT$2,752＋代購費 NT$83，× 3 共 NT$8,505');
     expect(t.dialog()?.textContent).not.toContain('和成員填的不同');
     await t.type('price', '12650');
     await t.type('quantity', '2');
-    expect(t.preview()).toBe('單價 NT$2,720、代購費 NT$82，共 NT$5,604');
+    expect(t.preview()).toBe('單價 NT$2,720＋代購費 NT$82，× 2 共 NT$5,604');
     expect(t.dialog()?.textContent).toContain('和成員填的不同；接受後直接成立，不用他同意。');
+    const typed = t.dialog()?.querySelector('[data-testid="typed"]');
+    expect(typed?.textContent?.trim()).toBe('成員填的：¥12,800 × 3');
+    expect(typed?.nextElementSibling?.classList).toContain('differs');
     await t.submit('接受');
     expect(t.groupBuys.acceptProposal).toHaveBeenCalledWith({
       proposalId: 'p1',
@@ -389,7 +392,7 @@ describe('ProposalReviewPageComponent, who and when', () => {
     // 12,800 × 0.2 = 2,560; 3% up is 77.
     expect(t.el.querySelector('[data-proposal="p1"]')?.textContent).toContain('單價 NT$2,560');
     await t.open('接受 玩偶 p1');
-    expect(t.preview()).toBe('單價 NT$2,560、代購費 NT$77，共 NT$7,911');
+    expect(t.preview()).toBe('單價 NT$2,560＋代購費 NT$77，× 3 共 NT$7,911');
   });
 
   it('still reviews after the group buy closed', async () => {
@@ -426,6 +429,14 @@ describe('ProposalReviewPageComponent, who and when', () => {
     expect(t.dialog()?.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(
       '這一筆已經不在了',
     );
+  });
+
+  it('does not repeat the member’s price when only the name differs', async () => {
+    const t = await setup();
+    await t.open('接受 玩偶 p1');
+    await t.type('name', '別的名字');
+    expect(t.dialog()?.textContent).toContain('和成員填的不同');
+    expect(t.dialog()?.querySelector('[data-testid="typed"]')).toBeNull();
   });
 
   it('warns when only the quantity differs from what was typed', async () => {

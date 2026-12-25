@@ -77,6 +77,9 @@
               (blur)="leave('quantity')"
             />
           </ui-field>
+          @if (estimate()) {
+            <p class="hint" data-testid="estimate">{{ estimate() }}</p>
+          }
           <ui-field label="備註" optional [error]="error('note')">
             <textarea
               uiInput
@@ -89,6 +92,9 @@
           @if (fee()) {
             <p class="hint">{{ fee() }}</p>
           }
+          <p class="hint" data-testid="accept-note">
+            主辦人接受後會直接加進你的訂單，價格與數量以主辦人接受時為準。
+          </p>
         </div>
       </ui-sheet>
 

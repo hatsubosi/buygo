@@ -16,7 +16,9 @@ import { ProposalStatus, type Order, type Proposal } from '../../core/api/gen/bu
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { contactInit, type ContactDraft } from '../../core/groupbuy/order-draft';
+import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { orderErrorDetail } from '../../core/groupbuy/order-error';
+import { pricerOf, unitOf } from '../../core/groupbuy/proposal-price';
 import { pageSubject } from '../../core/layout/page-title';
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
@@ -155,6 +157,26 @@ export class ProposalFormPageComponent {
   protected readonly fee = computed(() => {
     const gb = this.shop.groupBuy();
     return gb ? proxyFeeSentence(gb) : '';
+  });
+  /**
+   * What the typed price and quantity come to in NT$, converted as the
+   * manager's accept dialog converts them. Empty under whole-order pricing
+   * and while either cannot be read.
+   */
+  protected readonly estimate = computed(() => {
+    const gb = this.shop.groupBuy();
+    const errors = this.errors();
+    if (!gb || errors.price || errors.quantity) return '';
+    const pricer = pricerOf(gb);
+    if (pricer.wholeOrder) return '';
+    const { priceOriginal, quantity } = toProposalInput(this.draft());
+    const one = unitOf(pricer, priceOriginal, gb.viewerIsVip);
+    if (!one) return '';
+    const times = `× ${groupDigits(String(quantity))}`;
+    const each = quantity > 1 ? ` ${times}` : '';
+    const fee = one.fee > 0n ? `＋代購費 ${formatTwd(one.fee)}${each}` : '';
+    const total = (one.unit + one.fee) * BigInt(quantity);
+    return `約 ${formatTwd(one.unit)} ${times}${fee}，共約 ${formatTwd(total)}（估計）`;
   });
   private generation = 0;
 

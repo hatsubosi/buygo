@@ -174,7 +174,7 @@ for (const width of [390, 1360]) {
     await accept.getByLabel('原始價格（JPY）').fill('12650');
     await accept.getByLabel('數量').fill('2');
     await expect(accept.getByTestId('accept-preview')).toHaveText(
-      '單價 NT$2,783、代購費 NT$83，共 NT$5,732',
+      '單價 NT$2,783＋代購費 NT$83，× 2 共 NT$5,732',
     );
     await expect(accept.getByText('和成員填的不同；接受後直接成立，不用他同意。')).toBeVisible();
     expect(await seriousViolations(host)).toEqual([]);

@@ -49,7 +49,8 @@ import {
   type RejectProposalData,
   type RejectResult,
 } from './reject-proposal-dialog';
-import { acceptPreview, pricerOf, unitOf } from './review-view';
+import { pricerOf, unitOf } from '../../../../core/groupbuy/proposal-price';
+import { acceptPreview } from './review-view';
 
 export const CONFLICT_TEXT = '成員剛改過這一筆，請看過新的內容再決定';
 

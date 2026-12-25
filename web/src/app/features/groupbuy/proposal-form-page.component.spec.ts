@@ -12,6 +12,7 @@ import {
 } from '../../core/api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
+  PricingMode,
   ProposalSchema,
   ProposalStatus,
   ProxyFeeKind,
@@ -49,6 +50,8 @@ async function setup(
     noticeAgreed?: boolean;
     proposalId?: string;
     proposals?: Proposal[];
+    pricingMode?: PricingMode;
+    vip?: boolean;
   } = {},
 ) {
   const status = o.status ?? LifecycleStatus.OPEN;
@@ -58,9 +61,13 @@ async function setup(
         id: 'g1',
         status,
         effectiveStatus: status,
+        viewerIsVip: !!o.vip,
+        vipExchangeRate: o.vip ? '0.05' : '',
         settings: {
           title: '東京代購',
           sourceCurrency: 'JPY',
+          exchangeRate: '0.055',
+          pricingMode: o.pricingMode ?? PricingMode.PER_ITEM,
           noticeText: o.notice ?? '',
           proxy: {
             proposalsOpen: o.open ?? true,
@@ -344,5 +351,40 @@ describe('ProposalFormPageComponent, editing', () => {
     t.groupBuys.updateMyProposal.mockRejectedValue(new ConnectError('x', Code.NotFound));
     await t.send();
     expect(t.el.querySelector('ui-alert')?.textContent?.trim()).toBe('這一筆已經不在了');
+  });
+});
+
+describe('what a proposal would cost', () => {
+  const line = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.el.querySelector('[data-testid="estimate"]')?.textContent?.trim();
+
+  it('says how accepting works, whatever is typed', async () => {
+    const t = await setup();
+    expect(t.el.querySelector('[data-testid="accept-note"]')?.textContent?.trim()).toBe(
+      '主辦人接受後會直接加進你的訂單，價格與數量以主辦人接受時為準。',
+    );
+  });
+
+  it('estimates NT$ and the fee once the price can be read', async () => {
+    const t = await setup();
+    expect(line(t)).toBeUndefined();
+    await t.type('price', '12800');
+    expect(line(t)).toBe('約 NT$704 × 1＋代購費 NT$21，共約 NT$725（估計）');
+    await t.type('quantity', '2');
+    expect(line(t)).toBe('約 NT$704 × 2＋代購費 NT$21 × 2，共約 NT$1,450（估計）');
+    await t.type('quantity', '0');
+    expect(line(t)).toBeUndefined();
+  });
+
+  it('uses the VIP rate for a VIP', async () => {
+    const t = await setup({ vip: true });
+    await t.type('price', '12800');
+    expect(line(t)).toBe('約 NT$640 × 1＋代購費 NT$19，共約 NT$659（估計）');
+  });
+
+  it('writes no estimate under whole-order pricing', async () => {
+    const t = await setup({ pricingMode: PricingMode.WHOLE_ORDER });
+    await t.type('price', '12800');
+    expect(line(t)).toBeUndefined();
   });
 });

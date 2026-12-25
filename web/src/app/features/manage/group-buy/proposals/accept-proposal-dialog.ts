@@ -10,6 +10,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import type { Proposal } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { formatPrice, groupDigits } from '../../../../core/groupbuy/money-format';
 import type { UploadedImage } from '../../../../core/upload/image-upload.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
@@ -91,6 +92,9 @@ function cents(price: string): string {
         <p class="preview" aria-live="polite" data-testid="accept-preview">
           {{ preview() || '—' }}
         </p>
+        @if (repriced()) {
+          <p class="typed" data-testid="typed">成員填的：{{ typed }}</p>
+        }
         @if (differs()) {
           <p class="differs" role="status">和成員填的不同；接受後直接成立，不用他同意。</p>
         }
@@ -124,6 +128,12 @@ function cents(price: string): string {
     .preview {
       margin: 0;
       font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    .typed {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
       overflow-wrap: anywhere;
     }
     .differs {
@@ -170,16 +180,26 @@ export class AcceptProposalDialog {
     return this.data.preview(v.price, parseWholeNumber(v.quantity));
   });
 
-  protected readonly differs = computed(() => {
+  /** What the member typed, written as the review list writes it. */
+  protected readonly typed = `${formatPrice(
+    this.data.proposal.sourceCurrency,
+    this.data.proposal.priceOriginal,
+  )} × ${groupDigits(String(this.data.proposal.quantity))}`;
+
+  /** The price or the quantity entered is not the member's. */
+  protected readonly repriced = computed(() => {
     const v = this.fields();
     const p = this.data.proposal;
     const price = parsePrice(v.price);
     return (
-      v.name.trim() !== p.name ||
       parseWholeNumber(v.quantity) !== p.quantity ||
       (price !== null && cents(price) !== cents(p.priceOriginal))
     );
   });
+
+  protected readonly differs = computed(
+    () => this.fields().name.trim() !== this.data.proposal.name || this.repriced(),
+  );
 
   protected errorOf(field: 'name' | 'price' | 'quantity'): string {
     return this.submitted() ? (this.errors()[field] ?? '') : '';
