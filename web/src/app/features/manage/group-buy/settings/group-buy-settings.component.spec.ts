@@ -85,6 +85,10 @@ interface Options {
   favoriteVips?: UserRef[];
   /** ListFavoriteVips fails. */
   favoriteVipsFail?: boolean;
+  /** The group buy's VIP list. */
+  vips?: UserRef[];
+  /** ListGroupBuyVips fails. */
+  vipsFail?: boolean;
   state?: unknown;
   dialogResult?: unknown;
   /** The signed-in user's display name. */
@@ -105,8 +109,9 @@ async function setup(o: Options = {}) {
     setDiscordWebhook: vi.fn().mockResolvedValue(undefined),
     deleteGroupBuy: vi.fn().mockResolvedValue(undefined),
     listRateRoundingTemplates: vi.fn().mockResolvedValue([]),
-    listVips: vi.fn().mockResolvedValue([]),
+    listVips: vi.fn().mockResolvedValue(o.vips ?? []),
   };
+  if (o.vipsFail) groupBuys.listVips.mockRejectedValue(new Error('down'));
   const uploads = { upload: vi.fn() };
   const opened: { component: unknown; data: unknown }[] = [];
   const dialog = {
@@ -618,7 +623,7 @@ describe('GroupBuySettingsComponent', () => {
 });
 
 describe('常用 VIP on a new group buy (VP-12)', () => {
-  const hint = (el: HTMLElement) => el.querySelector('#price [data-testid="new-vips-hint"]');
+  const hint = (el: HTMLElement) => el.querySelector('#vip [data-testid="new-vips-hint"]');
 
   it('says how many will be copied', async () => {
     const t = await setup({ id: null, favoriteVips: [MIA] });
@@ -642,6 +647,72 @@ describe('常用 VIP on a new group buy (VP-12)', () => {
     const t = await setup({ favoriteVips: [MIA] });
     expect(hint(t.el)).toBeNull();
   });
+
+  it('sums up its panel as how many will be copied', async () => {
+    const t = await setup({ id: null, favoriteVips: [MIA] });
+    expect(t.el.querySelector('#vip summary .now')?.textContent).toBe('建立後帶入常用 VIP 1 位');
+  });
+
+  it('has no VIP panel when the list is empty', async () => {
+    const t = await setup({ id: null });
+    expect(t.el.querySelector('#vip')).toBeNull();
+  });
+});
+
+describe('the VIP panel of a group buy', () => {
+  const now = (el: HTMLElement) => el.querySelector('#vip summary .now')?.textContent;
+  const currencyHint = (el: HTMLElement) =>
+    el.querySelector('#price [data-testid="vip-currency-hint"]')?.textContent?.trim();
+
+  it('holds the VIP section, outside 價格換算', async () => {
+    const t = await setup();
+    expect(t.el.querySelector('#vip app-vips-section')).not.toBeNull();
+    expect(t.el.querySelector('#price app-vips-section')).toBeNull();
+  });
+
+  it.each([
+    ['0.2', 1, 'VIP 匯率 0.2，1 人'],
+    ['0.2', 0, 'VIP 匯率 0.2，名單沒有人'],
+    ['', 1, '沒有設 VIP 匯率，名單 1 人'],
+    ['', 0, '還沒設定'],
+  ])('sums up a rate of "%s" and %i people', async (vipExchangeRate, people, line) => {
+    const t = await setup({ gb: groupBuy({ vipExchangeRate }), vips: people ? [MIA] : [] });
+    await t.settle();
+    expect(now(t.el)).toBe(line);
+  });
+
+  it('says the list could not be read', async () => {
+    const t = await setup({ gb: groupBuy({ vipExchangeRate: '0.2' }), vipsFail: true });
+    await t.settle();
+    expect(now(t.el)).toBe('VIP 匯率 0.2，名單讀取失敗');
+  });
+
+  it.each([
+    [true, '要改請先到「VIP」清掉 VIP 匯率。'],
+    [false, '要改請創建者先到「VIP」清掉 VIP 匯率。'],
+  ])('says by the currency what a VIP rate holds (creator: %s)', async (isCreator, way) => {
+    const t = await setup({ gb: groupBuy({ isCreator, vipExchangeRate: '0.2' }) });
+    expect(currencyHint(t.el)).toBe(
+      `設了 VIP 匯率時不能改來源幣別，也不能套用匯率進位模板；${way}`,
+    );
+  });
+
+  it('says nothing by the currency without a VIP rate', async () => {
+    const t = await setup();
+    expect(currencyHint(t.el)).toBeUndefined();
+  });
+
+  it('is read only for a manager', async () => {
+    const t = await setup({
+      gb: groupBuy({ isCreator: false, vipExchangeRate: '0.2' }),
+      vips: [MIA],
+    });
+    await t.settle();
+    const panel = must(t.el.querySelector('#vip'));
+    expect(panel.querySelector('[data-testid="vip-rate-text"]')?.textContent).toContain('0.2');
+    expect(panel.querySelector('[data-testid="vip-row"]')?.textContent).toContain('Mia');
+    expect(panel.querySelectorAll('button, input')).toHaveLength(0);
+  });
 });
 
 describe('the frame of the group buy settings page', () => {
@@ -655,10 +726,10 @@ describe('the frame of the group buy settings page', () => {
     expect(t.el.querySelector('#status h3')?.textContent).toBe('狀態與截止');
     expect(t.el.querySelector('#status details')).toBeNull();
     expect(
-      ['basic', 'visibility', 'contacts', 'price', 'payment', 'pickup', 'managers'].map(
+      ['basic', 'visibility', 'contacts', 'price', 'vip', 'payment', 'pickup', 'managers'].map(
         (id) => fold(t.el, id).open,
       ),
-    ).toEqual([true, false, false, false, false, false, false]);
+    ).toEqual([true, false, false, false, false, false, false, false]);
     const now = (id: string) => t.el.querySelector(`#${id} summary .now`)?.textContent;
     expect(now('visibility')).toBe('所有人，會出現在首頁');
     expect(now('contacts')).toBe('還沒有。成員只會看到主辦人的名字');
@@ -735,6 +806,7 @@ describe('the frame of the group buy settings page', () => {
       '誰看得到',
       '主辦人聯絡方式',
       '價格換算',
+      'VIP',
       '代購',
       '收款',
       '取貨方式與國內運費',

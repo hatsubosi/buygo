@@ -107,6 +107,7 @@ type Part =
   | 'visibility'
   | 'contacts'
   | 'price'
+  | 'vip'
   | 'proxy'
   | 'payment'
   | 'pickup'
@@ -121,6 +122,7 @@ const PART_NAMES: Record<Part | 'status', string> = {
   visibility: '誰看得到',
   contacts: '主辦人聯絡方式',
   price: '價格換算',
+  vip: 'VIP',
   proxy: '代購',
   payment: '收款',
   pickup: '取貨方式與國內運費',
@@ -218,6 +220,12 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly favoritesFailed = signal(false);
   /** /manage/g/new: how many 常用 VIP CreateGroupBuy will copy (VP-12). */
   protected readonly favoriteVipCount = signal(0);
+  /** The VIP list's length as its section last read it; null until it has. */
+  protected readonly vipCount = signal<number | 'failed' | null>(null);
+  /** The VIP panel: a group buy has one, a new one only when there are 常用 VIP to copy. */
+  protected readonly showVip = computed(() =>
+    this.isNew ? this.favoriteVipCount() > 0 : !!this.groupBuy(),
+  );
   /** /manage/g/new: favourites ticked to become managers after CreateGroupBuy. */
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
@@ -331,6 +339,9 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       price: rate
         ? `${currency?.label ?? v.sourceCurrency}，報價匯率 ${rate}，${describeRounding(v.roundingMethod, v.roundingDigit)}`
         : '還沒填報價匯率',
+      vip: this.isNew
+        ? `建立後帶入常用 VIP ${this.favoriteVipCount()} 位`
+        : vipSummary(gb?.vipExchangeRate ?? '', this.vipCount()),
       proxy: [
         v.proxyProposalsOpen
           ? `成員可以提出商品，每人待審核上限 ${v.proxyPendingLimit}`
@@ -381,7 +392,13 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     });
     groups.push({
       name: '錢與取貨',
-      items: [line('price'), line('proxy'), line('payment'), line('pickup')],
+      items: [
+        line('price'),
+        ...(this.showVip() ? [line('vip')] : []),
+        line('proxy'),
+        line('payment'),
+        line('pickup'),
+      ],
     });
     if (this.showDiscord()) groups.push({ name: '通知', items: [line('discord')] });
     if (!this.isNew) groups.push({ name: '誰能管', items: [line('managers')] });
@@ -422,6 +439,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
         return [c.paymentTiming, c.cash, c.transfer, c.transferInstructions];
       case 'pickup':
         return [c.pickupTiming, c.self, c.store, c.home, c.storeInfoMode, c.storeExternalUrl];
+      case 'vip':
       case 'managers':
       case 'discord':
         return [];
@@ -741,6 +759,15 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       void this.router.navigateByUrl('/manage');
     });
   }
+}
+
+/** The VIP panel's line: the stored rate and how many are on the list. */
+function vipSummary(rate: string, count: number | 'failed' | null): string {
+  const rateText = rate ? `VIP 匯率 ${rate}` : '沒有設 VIP 匯率';
+  if (count === null) return rate ? rateText : '';
+  if (count === 'failed') return `${rateText}，名單讀取失敗`;
+  if (count > 0) return `${rateText}，${rate ? '' : '名單 '}${count} 人`;
+  return rate ? `${rateText}，名單沒有人` : '還沒設定';
 }
 
 /** The confirm dialog's words for a status change (A-1's table). */

@@ -77,7 +77,7 @@ test('flow 9: a VIP rate, a VIP, another member and a manager', async ({ browser
   // The creator sets the VIP rate and adds the member.
   const settings = creator.page;
   await settings.goto(`/manage/g/${id}/settings`);
-  await settings.locator('#price summary').click();
+  await settings.locator('#vip summary').click();
   await settings.getByTestId('vip-rate').fill('0.2');
   const rated = answered(settings, 'SetGroupBuyVipRate');
   await settings.getByRole('button', { name: '儲存 VIP 匯率' }).click();
@@ -121,7 +121,7 @@ test('flow 9: a VIP rate, a VIP, another member and a manager', async ({ browser
 
   // A manager reads the rate and the list, and can edit neither.
   await manager.page.goto(`/manage/g/${id}/settings`);
-  await manager.page.locator('#price summary').click();
+  await manager.page.locator('#vip summary').click();
   await expect(manager.page.getByTestId('vip-rate-text')).toContainText('0.2');
   const row = manager.page.getByTestId('vip-row');
   await expect(row).toContainText(`vip-${run}`);
@@ -131,11 +131,12 @@ test('flow 9: a VIP rate, a VIP, another member and a manager', async ({ browser
 
   // A starred VIP is on every group buy the creator opens afterwards (VP-12).
   await settings.goto(`/manage/g/${id}/settings`);
-  await settings.locator('#price summary').click();
+  await settings.locator('#vip summary').click();
   const starred = answered(settings, 'AddFavoriteVip');
   await settings.getByRole('button', { name: `把 vip-${run} 記進常用 VIP` }).click();
   await starred;
   await settings.goto('/manage/g/new');
+  await settings.locator('#vip summary').click();
   await expect(settings.getByTestId('new-vips-hint')).toContainText('常用 VIP（1 位）');
   await settings.getByLabel('標題').fill(`流程 9 第二團 ${run}`);
   await settings.getByLabel('報價匯率').fill('0.215');
@@ -143,7 +144,7 @@ test('flow 9: a VIP rate, a VIP, another member and a manager', async ({ browser
   await settings.getByRole('button', { name: '建立團購' }).click();
   await created;
   await expect(settings).toHaveURL(/\/manage\/g\/[0-9a-f-]+\/settings$/);
-  await settings.locator('#price summary').click();
+  await settings.locator('#vip summary').click();
   await expect(settings.getByTestId('vip-row')).toContainText(`vip-${run}`);
 
   for (const who of [creator, vip, other, manager]) await who.context.close();

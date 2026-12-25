@@ -40,7 +40,6 @@ const NO_SUCH_USER = '找不到這位使用者，請確認 ID 是否完整';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, UiButton, UiField, UiIcon, UiInput],
   template: `
-    <h4 class="head">VIP</h4>
     <p class="hint">
       名單上的人用 VIP
       匯率算價格，其他成員看不到。改了之後，逐項定價的已下單明細單價不變（要套用請在「費用與獲利」重新計價），整單結算的訂單金額會跟著改。
@@ -147,6 +146,8 @@ export class VipsSectionComponent implements OnInit {
   readonly groupBuy = input.required<GroupBuy>();
   /** Read GetGroupBuy again (the VIP rate changed). */
   readonly changed = output<void>();
+  /** How many are on the list after a read of it, or that the read failed. */
+  readonly listed = output<number | 'failed'>();
 
   protected readonly editable = computed(
     () => this.groupBuy().isCreator && this.groupBuy().effectiveStatus !== LifecycleStatus.ARCHIVED,
@@ -186,8 +187,10 @@ export class VipsSectionComponent implements OnInit {
     try {
       this.vips.set(await this.groupBuys.listVips(this.groupBuy().id));
       this.loaded.set(true);
+      this.listed.emit(this.vips().length);
     } catch {
       this.failed.set(true);
+      this.listed.emit('failed');
     }
   }
 

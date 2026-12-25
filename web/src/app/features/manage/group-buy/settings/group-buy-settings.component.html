@@ -200,6 +200,13 @@
                   套用匯率進位模板
                 </button>
               </div>
+              @if (groupBuy()?.vipExchangeRate) {
+                <p class="hint" data-testid="vip-currency-hint">
+                  設了 VIP 匯率時不能改來源幣別，也不能套用匯率進位模板；要改請{{
+                    isCreator() ? '' : '創建者'
+                  }}先到「VIP」清掉 VIP 匯率。
+                </p>
+              }
               <div class="pair">
                 <ui-field label="來源幣別" [hint]="bundleOpened() ? currencyFixed : ''">
                   <select uiInput formControlName="sourceCurrency">
@@ -244,16 +251,33 @@
               </div>
               <p class="hint">試算，實際價格以儲存後商品頁顯示的為準。</p>
               <p class="hint">計價方式、實際結匯匯率與重新計價在「費用與獲利」分頁。</p>
-              @if (!isNew && groupBuy(); as gb) {
-                <app-vips-section [groupBuy]="gb" (changed)="refresh()" />
-              }
-              @if (favoriteVipCount() > 0) {
-                <p class="hint" data-testid="new-vips-hint">
-                  建立後會帶入你的常用 VIP（{{ favoriteVipCount() }} 位），之後可以在這裡調整。
-                </p>
-              }
             </div>
           </ui-fold>
+
+          @if (showVip()) {
+            <ui-fold
+              id="vip"
+              heading="VIP"
+              closedOnly
+              [summary]="summary().vip"
+              [open]="parts.isOpen('vip')"
+              (openChange)="parts.setOpen('vip', $event)"
+            >
+              <div class="part">
+                @if (!isNew && groupBuy(); as gb) {
+                  <app-vips-section
+                    [groupBuy]="gb"
+                    (changed)="refresh()"
+                    (listed)="vipCount.set($event)"
+                  />
+                } @else {
+                  <p class="hint" data-testid="new-vips-hint">
+                    建立後會帶入你的常用 VIP（{{ favoriteVipCount() }} 位），之後可以在這裡調整。
+                  </p>
+                }
+              </div>
+            </ui-fold>
+          }
 
           <ui-fold
             id="proxy"
