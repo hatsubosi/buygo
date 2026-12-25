@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import type { Product } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { claimedOfSpecInOrder, GroupBuyCart } from '../../core/groupbuy/cart';
+import { UiKeptTextComponent } from '../../shared/ui/kept-text/kept-text';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { ProductImageComponent } from './product-image';
 import { PriceLabelComponent } from './price-label';
@@ -34,6 +35,7 @@ import { StockNoteComponent } from './stock-note';
   selector: 'app-product-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UiKeptTextComponent,
     RouterLink,
     PriceLabelComponent,
     ProductImageComponent,
@@ -78,7 +80,7 @@ import { StockNoteComponent } from './stock-note';
     </p>
     @if (plain()) {
       @for (note of held(); track note) {
-        <p class="held">{{ note }}</p>
+        <p class="held"><ui-kept-text [text]="note" /></p>
       }
     }
     @if (plain()) {
@@ -102,7 +104,7 @@ import { StockNoteComponent } from './stock-note';
         }
       </div>
       @for (note of held(); track note) {
-        <p class="held">{{ note }}</p>
+        <p class="held"><ui-kept-text [text]="note" /></p>
       }
     }
   `,

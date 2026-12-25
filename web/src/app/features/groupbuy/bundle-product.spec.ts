@@ -304,6 +304,10 @@ describe('a bundle on its product page', () => {
     expect(t.text(t.bundle().querySelector('[data-testid="tally"]'))).toBe('已認領 9 / 12');
     expect(t.text(t.bundle().querySelector('[data-testid="owner"]'))).toBe('主人 小美');
     expect(t.text(t.piece('A'))).toBe('A 款 NT$220 小美');
+    // The price, with its 「VIP 價」 for a VIP, stays on one line.
+    expect(getComputedStyle(must(t.piece('A').querySelector('.piece .muted'))).whiteSpace).toBe(
+      'nowrap',
+    );
     expect(t.text(t.piece('C'))).toBe('C 款 NT$220 小華');
     expect(t.text(t.piece('D'))).toBe('D 款 NT$220 你認領了 取消認領');
     expect(t.text(t.piece('J'))).toBe('J 款 NT$220 認領');

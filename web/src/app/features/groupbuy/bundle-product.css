@@ -53,6 +53,11 @@ li {
   gap: 4px 8px;
 }
 
+/* 「VIP 價」 and its amount, on one line. */
+.piece .muted {
+  white-space: nowrap;
+}
+
 .who {
   display: flex;
   flex-wrap: wrap;

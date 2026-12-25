@@ -7,7 +7,9 @@ describe('UiKeptTextComponent', () => {
     ['公仔盒・A 款・第 1 套 ×1', '第 1 套 ×1'],
     ['公仔盒・第 12 套', '第 12 套'],
     ['HEATTECH・黑 M ×2', ''],
-  ])('keeps the bundle and its count of %s together', async (text, kept) => {
+    ['已訂的 2 件照下單時的單價', '下單時的單價'],
+    ['黑 S：已訂的 2 件照下單時的單價', '下單時的單價'],
+  ])('keeps the tail of %s together', async (text, kept) => {
     const fixture = TestBed.createComponent(UiKeptTextComponent);
     fixture.componentRef.setInput('text', text);
     await fixture.whenStable();

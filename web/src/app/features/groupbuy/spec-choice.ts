@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import type { Product, ProductSpec } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyCart, memberPrice } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
+import { UiKeptTextComponent } from '../../shared/ui/kept-text/kept-text';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiStepper } from '../../shared/ui/stepper/stepper';
 import { externalLink, heldNote, maxReasonText, vipLead } from './shop';
@@ -22,7 +23,7 @@ import { StockNoteComponent } from './stock-note';
 @Component({
   selector: 'app-spec-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiStepper, UiIcon, StockNoteComponent],
+  imports: [UiStepper, UiIcon, UiKeptTextComponent, StockNoteComponent],
   host: {
     class: 'spec',
     '[class.is-lit]': 'shown() > 0 && (named() || detailed())',
@@ -41,7 +42,7 @@ import { StockNoteComponent } from './stock-note';
             <app-stock-note [spec]="spec()" [lead]="lead()" [quiet]="closed()" />
           </span>
           @if (detailed() && held()) {
-            <span class="note">{{ held() }}</span>
+            <span class="note"><ui-kept-text [text]="held()" /></span>
           }
           @if (detailed() && source(); as link) {
             <a class="source" [href]="link.href" target="_blank" rel="noopener noreferrer">

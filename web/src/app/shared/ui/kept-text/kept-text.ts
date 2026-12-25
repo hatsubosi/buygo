@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-/** 「第 1 套」 at the end of a line's name, with its 「 ×2」 when there is one. */
-const TAIL = /第 \d+ 套(?: ×\d+)?$/;
+/**
+ * What ends a text and stays on one line: 「第 1 套」 with its 「 ×2」 when there is
+ * one, or the 「下單時的單價」 of the note about held pieces.
+ */
+const TAIL = /(?:第 \d+ 套(?: ×\d+)?|下單時的單價)$/;
 
 /**
- * An order line's name. A bundle claim ends in 「第 N 套 ×N」, which is kept on
- * one line; the text itself is unchanged.
+ * An order line's name, or the note about held pieces. The end that `TAIL`
+ * matches is kept on one line; the text itself is unchanged.
  * `<ui-kept-text [text]="row.name + ' ×' + row.quantity" />`
  */
 @Component({

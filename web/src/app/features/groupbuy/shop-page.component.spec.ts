@@ -908,6 +908,10 @@ describe('held pieces at another price than today', () => {
           signedIn: true,
         });
         expect(t.el.textContent?.split(note)).toHaveLength(2);
+        // 「單價」 does not break in two on a narrow phone.
+        expect([...t.el.querySelectorAll('.kept')].map((e) => e.textContent)).toContain(
+          '下單時的單價',
+        );
         TestBed.resetTestingModule();
       }
     });
