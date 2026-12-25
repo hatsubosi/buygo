@@ -25,7 +25,7 @@ test('the home page answers 200 and shows its heading', async ({ page }) => {
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle('首頁・BuyGo');
   // Shown only once the group buys and events have loaded from the API.
-  await expect(page.getByRole('heading', { level: 1, name: /開放中/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /現在開放|沒有開放中/ })).toBeVisible();
 });
 
 test(`the logins are ${logins.join(', ')} and the fake login is off`, async ({ request }) => {
