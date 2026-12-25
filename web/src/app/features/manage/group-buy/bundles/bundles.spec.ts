@@ -606,6 +606,15 @@ describe('a user ID edited after its lookup', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['移給別人, where empty means the owner', MoveDialogComponent, moveData(), ''],
+    ['換主人, which needs an ID', OwnerDialogComponent, ownerData(), '請貼上使用者 ID'],
+  ] as const)('查詢 on an empty field: %s', async (_, component, data, words) => {
+    const t = await render(component as Type<unknown>, data);
+    await t.find('');
+    expect(t.el.querySelector('.ui-field__error')?.textContent ?? '').toBe(words);
+  });
+
   it('移給別人 previews the owner again once the field is emptied', async () => {
     const data = moveData();
     const t = await render(MoveDialogComponent, data);

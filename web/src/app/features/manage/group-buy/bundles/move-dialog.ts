@@ -100,6 +100,7 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
             </p>
             <app-find-user
               label="移給誰（使用者 ID，不填就是主人）"
+              emptyAllowed
               [lookup]="data.lookupUser"
               (picked)="pick($event)"
               (edited)="edit($event)"

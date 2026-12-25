@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -52,6 +53,8 @@ export class FindUserComponent {
   private readonly ref = inject(UiDialogRef);
   readonly label = input.required<string>();
   readonly lookup = input.required<(id: string) => Promise<UserRef | undefined>>();
+  /** An empty field is an answer of its own, so 查詢 on it says nothing. */
+  readonly emptyAllowed = input(false, { transform: booleanAttribute });
   /** Disables the field and 查詢. */
   readonly locked = input(false);
   readonly picked = output<PickedUser>();
@@ -77,7 +80,7 @@ export class FindUserComponent {
     const typed = () => field.value.trim().toLowerCase();
     const id = typed();
     if (!id) {
-      this.error.set('請貼上使用者 ID');
+      this.error.set(this.emptyAllowed() ? '' : '請貼上使用者 ID');
       return;
     }
     this.error.set('');
