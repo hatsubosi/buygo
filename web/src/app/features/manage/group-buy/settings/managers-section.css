@@ -8,6 +8,12 @@ p {
   margin: 0;
 }
 
+/* The VIP section's heading. The host's 12px gap less 6px leaves the text
+   under it 6px away, the gap inside a ui-field. */
+.head {
+  margin: 0 0 -6px;
+}
+
 /* Who manages, one row each, then the links waiting to be used: one frame. */
 .list {
   border: 1px solid var(--line);

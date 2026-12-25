@@ -92,6 +92,11 @@ afterEach(() => TestBed.resetTestingModule());
 
 // VP-07: the creator edits, a manager only reads.
 describe('VipsSectionComponent', () => {
+  it('marks its heading with the class that sets the space under it', async () => {
+    const { el } = await setup();
+    expect(el.querySelector('h4')?.classList).toContain('head');
+  });
+
   it('runs the sentence about repricing on without a space before 「費用與獲利」', async () => {
     const { el } = await setup();
     expect(el.querySelector('p.hint')?.textContent).toContain(
