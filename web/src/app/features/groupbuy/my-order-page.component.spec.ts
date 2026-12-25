@@ -995,10 +995,18 @@ describe('a bundle I own, on my order', () => {
   });
 
   it('disables 取消訂單 and says what to do first', async () => {
-    const t = await setup(MyOrderPageComponent, { order: mine() });
+    const t = await setup(MyOrderPageComponent, { order: mine({ canCancel: true }) });
     expect(t.button('取消訂單')?.disabled).toBe(true);
     expect(flat(t.el.querySelector('[data-testid="locked"]'))).toBe(
       '你是第 1 套的主人。請先取消那一套，或請主辦人換主人。',
+    );
+  });
+
+  it('does not tell an owner to cancel a set the server says they cannot cancel', async () => {
+    const t = await setup(MyOrderPageComponent, { order: mine() });
+    expect(t.button('取消訂單')?.disabled).toBe(true);
+    expect(flat(t.el.querySelector('[data-testid="locked"]'))).toBe(
+      '你是第 1 套的主人，現在不能取消那一套。請聯絡主辦人。',
     );
   });
 
@@ -1092,7 +1100,7 @@ describe('取消訂單 while owning a bundle that is settled', () => {
   );
 
   it('still names the one of several that can be cancelled', async () => {
-    expect(await note([bundle(1, { settled: true }), bundle(2)])).toBe(
+    expect(await note([bundle(1, { settled: true }), bundle(2, { canCancel: true })])).toBe(
       '你是第 2 套的主人。請先取消那一套，或請主辦人換主人。',
     );
   });
