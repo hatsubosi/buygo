@@ -56,16 +56,23 @@ p {
   max-width: 560px;
 }
 
+/* Aligned from the top, so an error under the input does not move the button. */
 .lookup__row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 10px;
   margin-top: 12px;
 }
 
 .lookup__row ui-field {
   flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Down by the label (14px at 1.4) and the field's 6px gap, then 2px to centre
+   the 44px button on the 48px input. */
+.lookup__row button {
+  margin-top: calc(14px * 1.4 + 6px + 2px);
 }
 
 .stack {

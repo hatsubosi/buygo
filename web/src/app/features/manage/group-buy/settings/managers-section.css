@@ -115,6 +115,22 @@ p {
 /* Narrow enough that the widest button still sits beside it on a phone. */
 .adds ui-field {
   flex: 1 1 160px;
+  min-width: 0;
+}
+
+/* A field and its button, on a line of their own. Aligned from the top, so an
+   error under the input does not move the button. */
+.field-row {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Down by the label (14px at 1.4) and the field's 6px gap, then 2px to centre
+   the 44px button on the 48px input. */
+.field-row button {
+  margin-top: calc(14px * 1.4 + 6px + 2px);
 }
 
 .favs-failed {

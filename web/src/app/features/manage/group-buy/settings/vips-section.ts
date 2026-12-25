@@ -44,19 +44,26 @@ const NO_SUCH_USER = '找不到這位使用者，請確認 ID 是否完整';
 
     @if (editable()) {
       <div class="adds">
-        <ui-field label="VIP 匯率（空白是不設）" [error]="rateError()">
-          <input
-            uiInput
-            inputmode="decimal"
-            autocomplete="off"
-            data-testid="vip-rate"
-            [formControl]="rate"
-            (keydown.enter)="$event.preventDefault(); saveRate()"
-          />
-        </ui-field>
-        <button uiButton="secondary" type="button" [submitting]="savingRate()" (click)="saveRate()">
-          儲存 VIP 匯率
-        </button>
+        <div class="field-row">
+          <ui-field label="VIP 匯率（空白是不設）" [error]="rateError()">
+            <input
+              uiInput
+              inputmode="decimal"
+              autocomplete="off"
+              data-testid="vip-rate"
+              [formControl]="rate"
+              (keydown.enter)="$event.preventDefault(); saveRate()"
+            />
+          </ui-field>
+          <button
+            uiButton="secondary"
+            type="button"
+            [submitting]="savingRate()"
+            (click)="saveRate()"
+          >
+            儲存 VIP 匯率
+          </button>
+        </div>
       </div>
     } @else {
       <p data-testid="vip-rate-text">VIP 匯率：{{ groupBuy().vipExchangeRate || '沒有設定' }}</p>
@@ -108,18 +115,20 @@ const NO_SUCH_USER = '找不到這位使用者，請確認 ID 是否完整';
     @if (editable()) {
       <p class="hint">對方在「個人」頁看得到自己的使用者 ID。</p>
       <div class="adds">
-        <ui-field label="加入 VIP（使用者 ID）" [error]="addError()">
-          <input
-            uiInput
-            autocomplete="off"
-            data-testid="vip-user-id"
-            [formControl]="userId"
-            (keydown.enter)="$event.preventDefault(); add()"
-          />
-        </ui-field>
-        <button uiButton="secondary" type="button" [submitting]="adding()" (click)="add()">
-          加入
-        </button>
+        <div class="field-row">
+          <ui-field label="加入 VIP（使用者 ID）" [error]="addError()">
+            <input
+              uiInput
+              autocomplete="off"
+              data-testid="vip-user-id"
+              [formControl]="userId"
+              (keydown.enter)="$event.preventDefault(); add()"
+            />
+          </ui-field>
+          <button uiButton="secondary" type="button" [submitting]="adding()" (click)="add()">
+            加入
+          </button>
+        </div>
         @if (favorites().length > 0) {
           <button uiButton="secondary" type="button" (click)="addFromFavorites()">
             從常用 VIP 加入

@@ -16,6 +16,12 @@ import type { UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog'
 const MIA = create(UserRefSchema, { id: 'u-mia', displayName: 'Mia' });
 const HUA = create(UserRefSchema, { id: 'u-hua', displayName: '阿華' });
 
+/** The value, or a failed test when it is missing. */
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing');
+  return value;
+}
+
 async function setup(
   extra: MessageInitShape<typeof GroupBuySchema> = {},
   vips: ListedVip[] = [MIA],
@@ -153,14 +159,15 @@ describe('VipsSectionComponent', () => {
     expect(rows).toEqual([2, 0]);
   });
 
-  it('lines each button up with the bottom of its input', async () => {
+  it('keeps each button level with its input when an error shows under it', async () => {
     const t = await setup();
-    const rows = [...t.el.querySelectorAll<HTMLElement>('.adds')];
+    const rows = [...t.el.querySelectorAll<HTMLElement>('.adds > .field-row')];
     expect(rows).toHaveLength(2);
     for (const row of rows) {
-      expect(getComputedStyle(row).alignItems).toBe('flex-end');
-      // Nothing under the input inside the field, or "bottom" is not the input's.
-      expect(row.querySelector('.ui-field__hint')).toBeNull();
+      // From the top, so a line under the input does not move the button.
+      expect(getComputedStyle(row).alignItems).toBe('flex-start');
+      const button = must(row.querySelector('button'));
+      expect(getComputedStyle(button).marginTop).toBe('27.6px');
     }
     expect(t.el.textContent).toContain('對方在「個人」頁看得到自己的使用者 ID。');
   });

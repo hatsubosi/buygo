@@ -662,6 +662,14 @@ describe('AdjustOrderPageComponent', () => {
   });
 
   describe('/orders/new', () => {
+    it('keeps 查詢 level with the field when an error shows under it', async () => {
+      const { el } = await setup({ orderId: null });
+      const row = el.querySelector('.lookup__row') as HTMLElement;
+      // From the top, so a line under the input does not move the button.
+      expect(getComputedStyle(row).alignItems).toBe('flex-start');
+      expect(getComputedStyle(button(el, '查詢')).marginTop).toBe('27.6px');
+    });
+
     it('opens the order of someone who already has one', async () => {
       const { el, manager, favorites, toast, navigate, settle } = await setup({ orderId: null });
       expect(text(el)).toContain('請對方在個人頁複製使用者 ID 給你');
