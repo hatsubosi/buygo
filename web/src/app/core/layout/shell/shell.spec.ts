@@ -115,6 +115,7 @@ describe('Shell', () => {
           { path: '', component: Blank },
           { path: 'manage', component: Blank },
           { path: 'checkin/:code', component: Blank },
+          { path: 'pickup/:code', component: Blank },
           { path: 'sub', component: Blank, data: { bottomNav: false } },
         ]),
       ],
@@ -176,7 +177,7 @@ describe('Shell', () => {
     expect(home?.getAttribute('aria-current')).toBe('page');
   });
 
-  it('marks 我經營的 current on /manage and on the check-in page, and only it', async () => {
+  it('marks 我經營的 current on /manage, the check-in page and the pickup page, and only it', async () => {
     auth.user.set(user(UserRole.USER, '小明', true));
     const router = TestBed.inject(Router);
     const current = () =>
@@ -188,7 +189,7 @@ describe('Shell', () => {
               `${a.textContent?.trim()}:${a.classList.contains('active')}:${a.getAttribute('aria-current')}`,
           ),
       );
-    for (const url of ['/manage', '/checkin/abc?x=1']) {
+    for (const url of ['/manage', '/checkin/abc?x=1', '/pickup/abc']) {
       await router.navigateByUrl(url);
       fixture.detectChanges();
       await fixture.whenStable();

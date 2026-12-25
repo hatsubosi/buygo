@@ -8,8 +8,8 @@ export interface NavItem {
   link: string;
   /** routerLinkActive exact match */
   exact: boolean;
-  /** Another path that belongs to this item (the check-in page is part of 我經營的). */
-  alsoUnder?: string;
+  /** Other paths that belong to this item (the check-in and pickup pages are 我經營的). */
+  alsoUnder?: readonly string[];
 }
 
 /**
@@ -32,7 +32,7 @@ export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem
       icon: 'manage',
       link: '/manage',
       exact: false,
-      alsoUnder: '/checkin',
+      alsoUnder: ['/checkin', '/pickup'],
     });
   }
   if (user?.role === UserRole.SYSADMIN) {

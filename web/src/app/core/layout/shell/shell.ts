@@ -96,7 +96,7 @@ export class Shell {
   /**
    * Whether the item is the current one: its own link (exact for 首頁, else the link or
    * anything under it, as routerLinkActive does), or a path it owns besides (the check-in
-   * page is part of 我經營的).
+   * and pickup pages are part of 我經營的).
    */
   protected isCurrent(item: NavItem): boolean {
     const path = this.url().split(/[?#]/)[0];
@@ -106,8 +106,8 @@ export class Shell {
       fragment: 'ignored',
       matrixParams: 'ignored',
     });
-    const base = item.alsoUnder;
-    return own || (!!base && (path === base || path.startsWith(base + '/')));
+    const also = item.alsoUnder ?? [];
+    return own || also.some((base) => path === base || path.startsWith(base + '/'));
   }
 
   protected loginQuery(): { redirect: string } {
