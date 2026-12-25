@@ -99,6 +99,32 @@ describe('VipsSectionComponent', () => {
     );
   });
 
+  const intro = (el: HTMLElement) =>
+    el.querySelector('p.hint')?.textContent?.replace(/\s+/g, ' ').trim();
+  const WHO = '名單上的人用 VIP 匯率算價格，其他成員看不到。';
+
+  it.each([
+    [
+      'the creator',
+      {},
+      '改了之後，逐項定價的已下單明細單價不變（要套用請在「費用與獲利」重新計價），整單結算的訂單金額會跟著改。',
+    ],
+    ['a manager', { isCreator: false }, 'VIP 匯率與名單只有創建者能改。'],
+    [
+      'the creator of an archived group buy',
+      { effectiveStatus: LifecycleStatus.ARCHIVED },
+      '已封存。要再修改就先在「狀態與截止」還原成已截止。',
+    ],
+    [
+      'a manager of an archived group buy',
+      { isCreator: false, effectiveStatus: LifecycleStatus.ARCHIVED },
+      'VIP 匯率與名單只有創建者能改。',
+    ],
+  ])('tells %s what a change does, or why none can be made', async (_, gb, second) => {
+    const { el } = await setup(gb);
+    expect(intro(el)).toBe(WHO + second);
+  });
+
   it('lets a manager read the rate and the list, with nothing to edit', async () => {
     const t = await setup({ isCreator: false });
     expect(t.el.querySelector('[data-testid="vip-rate-text"]')?.textContent).toContain('0.2');

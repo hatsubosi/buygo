@@ -40,10 +40,7 @@ const NO_SUCH_USER = '找不到這位使用者，請確認 ID 是否完整';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, UiButton, UiField, UiIcon, UiInput],
   template: `
-    <p class="hint">
-      名單上的人用 VIP
-      匯率算價格，其他成員看不到。改了之後，逐項定價的已下單明細單價不變（要套用請在「費用與獲利」重新計價），整單結算的訂單金額會跟著改。
-    </p>
+    <p class="hint">名單上的人用 VIP 匯率算價格，其他成員看不到。{{ note() }}</p>
 
     @if (editable()) {
       <div class="adds">
@@ -152,6 +149,15 @@ export class VipsSectionComponent implements OnInit {
   protected readonly editable = computed(
     () => this.groupBuy().isCreator && this.groupBuy().effectiveStatus !== LifecycleStatus.ARCHIVED,
   );
+  /** After the first sentence: what a change does, or why this reader can make none. */
+  protected readonly note = computed(() => {
+    if (this.editable()) {
+      return '改了之後，逐項定價的已下單明細單價不變（要套用請在「費用與獲利」重新計價），整單結算的訂單金額會跟著改。';
+    }
+    return this.groupBuy().isCreator
+      ? '已封存。要再修改就先在「狀態與截止」還原成已截止。'
+      : 'VIP 匯率與名單只有創建者能改。';
+  });
   protected readonly vips = signal<ListedVip[]>([]);
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
