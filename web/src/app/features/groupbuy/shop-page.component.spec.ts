@@ -871,6 +871,20 @@ describe('an unsaved choice once the group buy has closed', () => {
 
 // The estimate counts held pieces at their own price, so a card that shows
 // another price says why.
+describe('the product list under 360px', () => {
+  it('puts each named spec on a row of its own and the stepper under the price', async () => {
+    await setup(ShopPageComponent);
+    // jsdom applies no media query: read the rules inside it.
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+    const start = css.indexOf('@media (max-width: 359px)');
+    expect(start).toBeGreaterThan(-1);
+    const rules = css.slice(start).replace(/\[[^\]]*\]|\s+/g, '');
+    expect(rules).toContain('.specs{grid-template-columns:minmax(0,1fr);}');
+    expect(rules).toContain('.meta{grid-column:2/-1;}');
+    expect(rules).toContain('.end{grid-row:3;grid-column:2/-1;');
+  });
+});
+
 describe('held pieces at another price than today', () => {
   const tee = (priceFinal: bigint, vipPriceFinal?: bigint, isDefault = false) => [
     create(ProductSchema, {

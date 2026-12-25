@@ -161,3 +161,26 @@
     grid-column: 2 / -1;
   }
 }
+
+/* Under 360px (16px gutter, 1px frame and 14px padding a side leave the row
+   the screen less 62px). Two spec cells would each have (screen - 70px) / 2,
+   less 18px of padding and border, under the stepper's 131px (44 + 40 + 44
+   and 3px of frame): one spec a row. A product without specs has 64px of
+   picture and two 12px gaps beside the price and the stepper: the stepper
+   goes under the price's line. */
+@media (max-width: 359px) {
+  .specs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :host(.plain) .meta {
+    grid-column: 2 / -1;
+  }
+
+  :host(.plain) .end {
+    grid-row: 3;
+    grid-column: 2 / -1;
+    justify-self: end;
+    margin-top: 8px;
+  }
+}
