@@ -235,7 +235,7 @@ test('flow 8: registering someone at the door who has no account', async ({ page
   // Money was taken: refunded first, then the registration can be removed (RG-10).
   await renamed.getByRole('button', { name: '付款紀錄 現場小美' }).click();
   await dialog.getByRole('button', { name: '記一筆收款' }).click();
-  await dialog.getByLabel('退款（退錢給成員）').check();
+  await dialog.getByLabel('退款（退錢給對方）').check();
   await dialog.getByTestId('pay-amount').fill('300');
   const refunded = answered('AddRegistrationPayment');
   await dialog.getByRole('button', { name: '記下退款' }).click();
