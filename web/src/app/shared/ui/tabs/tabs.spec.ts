@@ -210,20 +210,26 @@ describe('UiTabs', () => {
       fixture.detectChanges();
       return [nav.classList.contains('more-left'), nav.classList.contains('more-right')];
     };
+    /** The widths the mask reads; '' for a side that sets none. */
+    const widths = () =>
+      ['--fade-left', '--fade-right'].map((p) => getComputedStyle(nav).getPropertyValue(p).trim());
 
     await TestBed.inject(Router).navigateByUrl('/m/payments');
     await TestBed.inject(Router).navigateByUrl('/m/settings');
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fades()).toEqual([true, false]);
+    expect(widths()).toEqual(['32px', '']);
 
     nav.scrollLeft = 0;
     nav.dispatchEvent(new Event('scroll'));
     expect(fades()).toEqual([false, true]);
+    expect(widths()).toEqual(['', '32px']);
 
     nav.scrollLeft = 200;
     nav.dispatchEvent(new Event('scroll'));
     expect(fades()).toEqual([true, true]);
+    expect(widths()).toEqual(['32px', '32px']);
   });
 
   it('fades at the right only while the row can still scroll that way', async () => {
