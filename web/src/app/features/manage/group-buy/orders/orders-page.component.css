@@ -2,6 +2,15 @@
   display: block;
 }
 
+/* 替別人建單 is the header's action (uiPageActions). At 320px the header's
+   row is 288px (two 16px gutters). With its 8em default (160px) the heading,
+   the 16px gap and the button (five 15px characters, 18px padding and 1.5px
+   border a side: 114px) come to 290px, so the button goes under 訂單. At 3em
+   (60px at 20px; 訂單 takes 40px) they come to 190px. */
+ui-page-header {
+  --ui-page-heading-basis: 3em;
+}
+
 .desk {
   display: none;
 }

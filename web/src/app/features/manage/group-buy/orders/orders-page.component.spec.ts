@@ -256,6 +256,13 @@ describe('OrdersPageComponent', () => {
     expect(chips()[0]).toBe('全部 23');
   });
 
+  it('narrows the heading in the header that holds 替別人建單', async () => {
+    const { el } = await setup();
+    const header = el.querySelector('ui-page-header')!;
+    expect(header.querySelector('[uiPageActions]')?.textContent?.trim()).toBe('替別人建單');
+    expect(getComputedStyle(header).getPropertyValue('--ui-page-heading-basis').trim()).toBe('3em');
+  });
+
   it('offers no search or filter for a group buy that is not there', async () => {
     const { el, manager, fixture } = await setup();
     manager.listGroupBuyOrders.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
