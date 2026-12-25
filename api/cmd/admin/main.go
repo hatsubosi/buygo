@@ -6,10 +6,12 @@
 //	admin check-config                   check the settings the server needs, start nothing
 //	admin prune-images [--apply] [--last-backup <RFC 3339>] [--max-move N]
 //	                                     report, and with --apply remove, pictures no row refers to
+//	admin make-previews [--apply]        report, and with --apply make, the JPEG copies of covers that have none
 //
 // prune-images (prune_images.go) reports on standard error and prints nothing
 // on standard output. Without --apply it changes nothing. It exits 1 when it
-// refused to run, stopped, or could not process something.
+// refused to run, stopped, or could not process something. make-previews
+// (make_previews.go) reports and exits in the same way.
 //
 // The first sysadmin has to come from here: the API only lets an existing
 // sysadmin change roles, and no HTTP route does this (AU-10). The user ID is
@@ -57,7 +59,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
-const usage = "usage: admin promote <user ID> | admin delete-user [<user ID>... | -] | admin check-config | admin prune-images [--apply] [--last-backup <time>] [--max-move N]"
+const usage = "usage: admin promote <user ID> | admin delete-user [<user ID>... | -] | admin check-config | admin prune-images [--apply] [--last-backup <time>] [--max-move N] | admin make-previews [--apply]"
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
@@ -88,7 +90,7 @@ func runAll(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	if err != nil {
 		return err
 	}
-	if args[0] == "prune-images" {
+	if args[0] == "prune-images" || args[0] == "make-previews" {
 		database, err := openPruneDB(cfg)
 		if err != nil {
 			return err
@@ -98,6 +100,9 @@ func runAll(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 			return err
 		}
 		defer pool.Close()
+		if args[0] == "make-previews" {
+			return makePreviews(ctx, database, os.Getenv, time.Now, args, stderr)
+		}
 		return pruneImages(ctx, database, os.Getenv, time.Now, args, stderr)
 	}
 	cfg.LogLevel, err = db.LogLevelFromEnv()
@@ -133,6 +138,9 @@ func checkArgs(args []string) error {
 		return nil
 	case "prune-images":
 		_, err := parsePruneArgs(args[1:])
+		return err
+	case "make-previews":
+		_, err := parsePreviewArgs(args[1:])
 		return err
 	case "promote":
 	default:

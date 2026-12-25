@@ -880,6 +880,7 @@ func TestRule_UP06_ReportSaysTheShareIsAboveAFifthWithMaxMove(t *testing.T) {
 		rep, err := p.Prune(context.Background(), o)
 		require.NoError(t, err)
 		assert.Contains(t, rep.Text(), "more than 20%")
+		assert.Contains(t, rep.Text(), "--max-move N counts pictures; a copy whose picture is already gone is moved in addition to them")
 		store.add(newKey(), 100*day)
 	}
 }

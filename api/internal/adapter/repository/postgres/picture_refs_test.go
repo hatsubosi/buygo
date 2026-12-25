@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -341,4 +343,33 @@ func TestRule_PV09_RowIsNoReference(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, []int{800, 400}, []int{got[0].Width, got[0].Height})
 	assert.True(t, got[0].CreatedAt.Equal(at.Add(time.Hour)))
+}
+
+// make-previews writes its rows on the connection that holds the lock: once
+// it is gone, so may the lock be, and the writes fail.
+func TestPictureRefs_CopyRowsAreWrittenOnTheLockConnection(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewPictureRefRepository(db)
+	ctx := context.Background()
+	release, ok, err := repo.Lock(ctx)
+	require.NoError(t, err)
+	require.True(t, ok)
+	id := uuid.NewString()
+	require.NoError(t, repo.SaveCopy(ctx, id, 10, 20, time.Now()))
+	require.NoError(t, repo.SaveCopy(ctx, id, 30, 40, time.Now()), "written over")
+	ids, err := repo.PreviewFileIDs(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{id}, ids)
+
+	var ended []bool
+	require.NoError(t, db.Raw(`SELECT pg_terminate_backend(pid, 5000) FROM pg_locks WHERE locktype = 'advisory' AND granted`).Scan(&ended).Error)
+	require.Equal(t, []bool{true}, ended)
+	assert.Error(t, repo.SaveCopy(ctx, uuid.NewString(), 1, 1, time.Now()))
+	assert.Error(t, repo.DeleteCopy(ctx, id))
+	release()
+
+	require.NoError(t, repo.DeleteCopy(ctx, id))
+	ids, err = repo.PreviewFileIDs(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, ids)
 }

@@ -22,7 +22,11 @@ func NewImagePreviewRepository(db *gorm.DB) *ImagePreviewRepository {
 // statement of its own, which takes no lock in the lock order
 // (docs/algorithms.md).
 func (r *ImagePreviewRepository) SaveCopy(ctx context.Context, fileID string, width, height int, at time.Time) error {
-	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+	return saveCopy(r.db.WithContext(ctx), fileID, width, height, at)
+}
+
+func saveCopy(db *gorm.DB, fileID string, width, height int, at time.Time) error {
+	return db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "file_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{"width", "height", "created_at"}),
 	}).Create(&model.ImagePreview{FileID: fileID, Width: width, Height: height, CreatedAt: at}).Error

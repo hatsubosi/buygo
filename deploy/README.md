@@ -368,6 +368,7 @@ systemctl --user show buygo-api -p NRestarts
 | 部署時指名的映像（digest） | 不需要：本機與 CI 的端對端自己建映像，不經過登錄庫 | `.github/workflows/images.yml`（輸出 digest）、`deploy.yml`（傳給主機）、`ci-entry.sh`（檢查格式）、`deploy.sh`（拉、比對）、`rehearsal/up.sh`（演練） |
 | 寄通知信（`BUYGO_SMTP_*`、`BUYGO_MAIL_*`） | `.env.example`（本機預設不寄） | `.env.production.example`、`lib.sh` 的 `KNOWN_SETTINGS`；`restore.sh` 把備份裡沒寄的通知標成不寄 |
 | 備份完成的通知（`BUYGO_BACKUP_PING_URL`） | 不需要：本機不跑備份 | `.env.production.example`、`lib.sh` 的 `KNOWN_SETTINGS` 與 `backup_ping`；`write_env` 不把 `BUYGO_BACKUP_*` 傳進 `api` |
+| 補做封面的 JPEG 副本（`admin make-previews`） | `docker compose -f deploy/docker-compose.yml exec api admin make-previews` | `podman exec buygo-api admin make-previews`（沒有包裝的腳本） |
 | 清掉沒人用的圖片（`admin prune-images`） | 沒有包裝的腳本：`docker compose -f deploy/docker-compose.yml exec api admin prune-images`（本機沒有備份，不要加 `--last-backup`） | `prune-images.sh`、`lib.sh` 的 `prune_last_backup`；`restore.sh` 寫 `prune-hold` |
 | 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
 
@@ -553,6 +554,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 專案只規定已提交的遷移不改、新的遷移保留資料；**舊程式能不能照常用新的結構，沒有用真的資料試過**（演練的資料庫是空的），這裡不保證。
 所以：從現在這一版到要退回的那一版之間，只要有提交動過 `api/migrations/`（`git log <要退回的雜湊>..<現在的雜湊> -- api/migrations`），退回到它之前就**不支援**，除非先還原備份
 （〈[備份與還原](#備份與還原)〉；備份之後的資料會不見）。沒有動過遷移的版本之間，退回只是換映像。
+加上連結預覽的那個遷移（`00032_image_previews.sql`）也一樣：退回到它之前**不支援**，除非先還原備份。
 
 `.env` 改了之後也是用同一個標籤再跑一次 `deploy.sh`。**改完 `.env`、挑時間部署之前，先檢查**（`sudo -iu deploy`；它什麼都不改，也不留檔案）：
 
@@ -688,7 +690,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
   是它又自己重啟過了（被記憶體上限殺掉、健康檢查失敗、當掉）。原因在那一節的 `journalctl --user -u buygo-api --since -30d | grep -E 'OOM killer|restart counter'`。
   沒有人手動重啟、也沒有重開機卻看到大於 0，就是出過事，ATTENTION 會一直在，直到下一次部署或重啟把它歸零；歸零之前先看過原因。
 - **`pictures stored` 是怎麼來的、到了怎麼辦**：圖片上傳之後不會自己被刪。換掉封面、刪掉團購或商品，原來的圖片還留在桶裡（網址知道的人仍讀得到），
-  所以沒有清的話數字只會增加。R2 免費額度是 10 GB，這裡在 5 GB 就提醒，留出時間。**到了 ATTENTION 沒有東西壞了、也沒有東西會丟**：多放的圖片只多花一點儲存費
+  所以沒有清的話數字只會增加。每張封面在桶裡是兩個物件（原圖與連結預覽用的 JPEG 副本）。R2 免費額度是 10 GB，這裡在 5 GB 就提醒，留出時間。**到了 ATTENTION 沒有東西壞了、也沒有東西會丟**：多放的圖片只多花一點儲存費
   （超過免費額度之後，R2 每 GB 每月約 0.0185 美元，[官方價目](https://developers.cloudflare.com/r2/pricing/)，2026-12-18 讀到的），等一下沒關係。
   要清就照〈[清掉沒人用的圖片](#清掉沒人用的圖片)〉做；不要自己進桶裡刪（不知道哪些還有資料引用）。搬進 `trash/` 的圖片仍算在這個數字裡，真的刪掉之後才會下降。
   每週列一次的費用可以忽略：每 1,000 個物件約一個請求（S3 的規則，R2 的頁大小沒有查證），2 萬個物件約 20 個，遠低於 R2 每月免費的 100 萬個 Class A 請求。
@@ -761,6 +763,24 @@ echo "pending $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /opt/buygo/deploy/prune-hold
 自己存圖片時，`restore-images.sh` 會把備份裡的每一張圖片都放回原處，包括早就沒人用的。複製進來 48 小時內的不會被搬，但算在原處圖片的總數裡。
 所以放進空的儲存（換主機）後馬上 `--apply`，看到的都是新圖片：結束狀態 0，暫停記下這次的時間。兩天後沒人用的那些才算可搬，超過 20% 就停下（結束狀態不是 0），
 已記下的時間照樣有效（那次執行已經把還原後資料用到的圖片都放回來了）。儲存裡原本就有舊圖片時，可能第一次就停下，這時沒有記下時間。停下時看過報告後加 `--max-move` 再跑。
+
+### 補做連結預覽的圖
+
+貼團購或活動的連結時，聊天服務顯示的圖是封面的 JPEG 副本（PV-07、PV-10、`docs/algorithms.md` A-16d）。上傳封面時會自己做；
+`admin make-previews` 替沒有副本的封面補做。什麼時候跑：
+
+- 這個功能第一次部署之後，跑一次（之前上傳的封面沒有副本）。
+- 還原**較舊的**備份之後：先 `prune-images.sh --apply`（把 `trash/` 裡用得到的圖片搬回），再跑這個。
+- 換了圖片儲存服務之後。
+
+```bash
+podman exec buygo-api admin make-previews            # 只看
+podman exec buygo-api admin make-previews --apply    # 做
+```
+
+網站開著就可以跑。它在 `buygo-api` 容器裡是另一個行程，和 API 共用那個容器的記憶體上限（〈[記憶體](#記憶體)〉），挑沒什麼人上傳的時候跑。
+它和清圖片用同一把鎖：一個在跑時另一個拒絕執行。這時跑 `prune-images.sh` 會以非 0 結束，`status.sh` 的 `pictures clean-up` 是 ATTENTION，直到下一次成功的執行。
+報告最後列最多 20 個鍵；`missing` 是資料用到、但桶裡沒有原圖的封面，`failed` 是做不出來或存不進去的，看過原因後可以再跑一次。
 
 ### 備份與還原
 
@@ -846,6 +866,8 @@ tail -n 20 /opt/buygo/deploy/backup.log
    ```bash
    /opt/buygo/deploy/prune-images.sh --apply
    ```
+
+   還原的是較舊的備份時，接著跑 `podman exec buygo-api admin make-previews --apply`（〈[補做連結預覽的圖](#補做連結預覽的圖)〉）。
 4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
 
 #### 主機以外要留一份的東西
@@ -887,7 +909,7 @@ tail -n 20 /opt/buygo/deploy/backup.log
 7. 還原：（deploy）`/opt/buygo/deploy/restore.sh /home/deploy/buygo-<時間>.dump`，輸入 `RESTORE`。它會停掉 API，存下現在（空的）資料庫，再匯入。
 8. 照它最後一行的提示執行 `deploy.sh <雜湊>`（雜湊是第 5 步部署的那一版）。
 9. 自己存圖片的話先跑 `/opt/buygo/deploy/restore-images.sh`（〈[自己存圖片](#自己存圖片)〉）。然後（兩種都要）`/opt/buygo/deploy/prune-images.sh --apply`
-   （〈[還原資料庫之後](#還原資料庫之後)〉）。在它成功之前，`status.sh` 的 `pictures clean-up` 是 ATTENTION，下一步不會出現 `all ok`。
+   （〈[還原資料庫之後](#還原資料庫之後)〉）。在它成功之前，`status.sh` 的 `pictures clean-up` 是 ATTENTION，下一步不會出現 `all ok`。然後 `podman exec buygo-api admin make-previews --apply`（〈[補做連結預覽的圖](#補做連結預覽的圖)〉）。
 10. 備份：設好 crontab（清單第 9 節）並手動跑一次 `/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`，讓桶裡有新主機自己的備份。
     跑 `/opt/buygo/deploy/status.sh`：**在這次備份之前**，`last backup` 一項是 ATTENTION（新主機的 `backup.log` 是空的），其他都是 OK；跑完備份後最後一行是 `all ok`。
 11. 刪掉主機上的 `.dump`（有個人資料）。

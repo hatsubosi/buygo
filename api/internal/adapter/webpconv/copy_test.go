@@ -187,5 +187,40 @@ func TestConvert_PeakMemoryStaysWithinNeed(t *testing.T) {
 			t.Logf("%s, %s: peak %d MiB, need %d MiB", name, kind, got>>20, src.need()>>20)
 			assert.LessOrEqual(t, got, src.need(), "%s, %s", name, kind)
 		}
+		// make-previews reads what is stored for the same pictures.
+		stored, err := c.Convert(context.Background(), in)
+		require.NoError(t, err)
+		of, err := inspect(stored)
+		require.NoError(t, err)
+		again := func() {
+			_, err := c.CopyOf(context.Background(), stored)
+			require.NoError(t, err)
+		}
+		again()
+		got := peak(again)
+		t.Logf("%s, CopyOf: peak %d MiB, need %d MiB", name, got>>20, of.need()>>20)
+		assert.LessOrEqual(t, got, of.need(), "%s, CopyOf", name)
 	}
+}
+
+// The copy made from what is stored is the copy the upload would have made of
+// it, and a picture longer than what is stored is refused from its header.
+func TestCopyOf(t *testing.T) {
+	stored, copied, _ := cover(t, testPNG(t, 1600, 800))
+	again, err := New().CopyOf(context.Background(), stored)
+	require.NoError(t, err)
+	assert.Equal(t, [2]int{copied.Width, copied.Height}, [2]int{again.Width, again.Height})
+	assert.Equal(t, []byte{0xff, 0xd8}, again.Data[:2])
+
+	_, err = New().CopyOf(context.Background(), testPNG(t, 1601, 2))
+	assert.ErrorIs(t, err, domain.ErrTooLarge)
+	_, err = New().CopyOf(context.Background(), []byte("not a picture"))
+	assert.ErrorIs(t, err, domain.ErrUnreadable)
+}
+
+func testPNG(t *testing.T, width, height int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	require.NoError(t, png.Encode(&b, image.NewNRGBA(image.Rect(0, 0, width, height))))
+	return b.Bytes()
 }

@@ -38,6 +38,9 @@ const (
 	pruneMaxSkew = 10 * time.Minute
 	// pruneReportKeys caps how many keys of one kind the report names.
 	pruneReportKeys = 20
+	// picturesBusy is why prune-images and make-previews refuse when the lock
+	// is taken.
+	picturesBusy = "another prune-images is running, or make-previews"
 )
 
 // What makes a run of the pruning command fail.
@@ -125,6 +128,7 @@ type PruneReport struct {
 	// OverFifth says that more than 20% of the live pictures are
 	// unreferenced, also when --max-move lets the run go on.
 	OverFifth bool
+	MaxMove   int // as given to the run
 	// NoExpire says why deleting from trash/ did not run; "" when it ran.
 	NoExpire string
 	// Notes are what else the person should know, such as why a run stopped.
@@ -168,6 +172,9 @@ func (r *PruneReport) Text() string {
 			"A run without --apply lists them. Find out why; then --max-move N moves the N oldest\n")
 	} else if r.OverFifth {
 		b.WriteString("more than 20% of the live pictures are unreferenced: --max-move moves only the N oldest of them\n")
+	}
+	if r.SafetyStop || r.MaxMove > 0 {
+		b.WriteString("--max-move N counts pictures; a copy whose picture is already gone is moved in addition to them\n")
 	}
 	switch {
 	case r.NoExpire != "":
@@ -243,7 +250,7 @@ func (p *ImagePruner) Prune(ctx context.Context, opts PruneOptions) (*PruneRepor
 	if p.store == nil {
 		return nil, refuse("image storage is not set up")
 	}
-	run := &pruneRun{ImagePruner: p, opts: opts, report: &PruneReport{Apply: opts.Apply}, now: p.now().UTC(),
+	run := &pruneRun{ImagePruner: p, opts: opts, report: &PruneReport{Apply: opts.Apply, MaxMove: opts.MaxMove}, now: p.now().UTC(),
 		isLive: map[string]bool{}, touched: map[string]bool{},
 		inPlace: map[string]bool{}, inTrash: map[string]bool{}, moved: map[string]bool{}}
 	if opts.MaxMove < 0 {
@@ -257,7 +264,7 @@ func (p *ImagePruner) Prune(ctx context.Context, opts PruneOptions) (*PruneRepor
 		return nil, refuse("cannot take the lock: %s", describeDB(err))
 	}
 	if !ok {
-		return nil, refuse("another prune-images is running")
+		return nil, refuse("%s", picturesBusy)
 	}
 	defer release()
 	if err := run.look(ctx); err != nil {

@@ -5,6 +5,7 @@ package webpconv
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -71,6 +72,43 @@ func (c *Converter) Convert(ctx context.Context, file []byte) ([]byte, error) {
 // is encoded, within the same share of the memory budget.
 func (c *Converter) ConvertCover(ctx context.Context, file []byte) ([]byte, *domain.Copy, error) {
 	return c.convert(ctx, file, true)
+}
+
+// CopyOf makes the JPEG copy of a cover from the picture stored for it, for
+// admin make-previews. The size is read from the header first: a long edge
+// over maxLongEdge is not one this converter stores, and is refused as too
+// large.
+func (c *Converter) CopyOf(ctx context.Context, stored []byte) (*domain.Copy, error) {
+	src, err := inspect(stored)
+	if err != nil {
+		return nil, err
+	}
+	if src.width <= 0 || src.height <= 0 {
+		return nil, domain.ErrUnreadable
+	}
+	if max(src.width, src.height) > maxLongEdge {
+		return nil, domain.ErrTooLarge
+	}
+	need := src.need()
+	if need > memoryBudget {
+		return nil, domain.ErrTooLarge
+	}
+	if err := c.memory.Acquire(ctx, need); err != nil {
+		return nil, err
+	}
+	defer c.memory.Release(need)
+	m, err := src.decode()
+	if err != nil {
+		return nil, unreadable(err)
+	}
+	if m.Bounds().Size() != image.Pt(src.width, src.height) {
+		return nil, unreadable(fmt.Errorf("header says %dx%d, pixels are %v", src.width, src.height, m.Bounds().Size()))
+	}
+	copied := makeCopy(turn(shrink(m, maxLongEdge), src.orientation), src.profile)
+	if copied == nil {
+		return nil, errors.New("image: the JPEG copy could not be made")
+	}
+	return copied, nil
 }
 
 func (c *Converter) convert(ctx context.Context, file []byte, cover bool) ([]byte, *domain.Copy, error) {

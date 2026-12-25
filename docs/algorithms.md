@@ -28,7 +28,7 @@
 
 不需要某一層就跳過，但不可以倒著拿。
 
-`image_previews`（PV-07）不在這個順序裡：它只由一句獨立的 `INSERT … ON CONFLICT (file_id) DO UPDATE` 寫入，不在別的交易裡，也不拿順序裡的任何鎖。
+`image_previews`（PV-07）不在這個順序裡：它只由獨立的單句寫入（上傳與 `make-previews` 的 `INSERT … ON CONFLICT (file_id) DO UPDATE`、`make-previews` 的 `DELETE`），不和別的寫入放在同一個交易裡，也不拿順序裡的任何鎖。
 
 `bundles` 的列本身不是一層：只在握著團購列、而且**這項商品的每一個規格列**都 `FOR UPDATE` 時寫入（和別的規格一起依 ID 鎖；鎖住之後多出沒鎖到的規格就回 `CONFLICT`），指定主人時另外握著主人的訂單列。所以開一套與改這項商品、開滿套數的另一個人都排隊；認領只鎖自己要的規格，和同一個子項目的其他認領排隊。`bundles` 指向商品而不是團購，寫它的交易握著訂單鎖也不會回頭拿團購列。結算（A-23）是團購列、那幾項商品的全部規格（一次，依 ID）、主人的訂單（一次，依 ID）、明細。經營者對套組的寫入（A-23）是團購列 `FOR SHARE`、那幾項商品的全部規格、**一次**鎖住它會碰的全部訂單（主人與認領的人）。
 
@@ -1147,7 +1147,7 @@ UploadImage(purpose, image)：
 `admin prune-images [--apply] [--last-backup <RFC 3339>] [--max-move N]`（UP-05～07），在 API 容器裡手動執行，報告寫到標準錯誤。刪掉的圖片救不回來，所以先搬進 `trash/`，「什麼時候搬的」就是 `trash/` 物件自己的 LastModified，兩次執行之間不記任何狀態。
 
 ```
-取 PostgreSQL advisory lock（整個執行期間占一條連線）；被占走 → 拒絕
+取 PostgreSQL advisory lock（整個執行期間占一條連線；和 A-16d 同一把）；被占走 → 拒絕
 REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目前 schema 每個文字、JSON（含陣列）欄位裡所有 uuid 樣子的字串
    K 被引用 ＝ 某個鍵欄位等於 K，或 K 的檔案 uuid 在那些字串裡；單一鍵的再次詢問用同一條規則、一句 SQL
 列出整個桶（列不完整就拒絕）
@@ -1176,6 +1176,27 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 為什麼 `M + 15 天 < T`：14 天前的備份檔在新的備份成功之後才刪，T 比移入晚超過 14 天，移入之前的備份檔就都刪掉了。K 移走之後不能再用鍵欄位掛回去（掛上時的 HEAD 會找不到），所以移入之後的備份檔平常也不引用 K。
 **還原資料庫是例外**：還原回來的資料可能引用已經在 `trash/` 的鍵；要是還沒有任何一次執行把它搬回，資料就又放掉它，這中間做的備份檔引用著一張在 `trash/` 裡已經放很久的圖片。所以還原資料庫之後，要先有一次成功的 `--apply`，再累積 15 天以上成功的備份，才可以傳 `--last-backup`；由主機腳本保證這件事（`deploy/prune-images.sh`，只有它傳 `--last-backup`；`restore.sh` 寫下 `prune-hold`，之後第一次成功的 `--apply` 記下時間）。腳本要 `backup.log` 在最後一次 `backup ok` 之後明白寫著清舊備份成功（不只是沒寫失敗），再列備份桶本身：那個備份檔在、沒有早它超過 14 天或時間在未來的備份檔，才傳 `--last-backup`。
 已知限制（接受）：用 R2 時，`trash/` 的圖片在 30 天內仍可從公開網址讀到（自己存圖片時網站不轉送 `trash/`）；開著超過 48 小時的表單要重新上傳；手動另外留著的備份檔不受保護；R2 尚未實測（Content-MD5、覆寫時 LastModified 是否更新）；用自己的儲存時，儲存服務和主機是同一個時鐘，時鐘跳動時 10 分鐘的比對看不出來。
+
+### A-16d 補做封面的 JPEG 副本
+
+`admin make-previews [--apply]`（PV-10），在 API 容器裡手動執行，報告寫到標準錯誤；Go 的軟性記憶體上限設 128 MiB。
+
+```
+取和 A-16c 同一把 advisory lock；被占走 → 拒絕
+先讀資料庫：group_buys 與 events 的 cover_image_key（任何狀態）、image_previews 的全部 file_id
+再列出整個桶（列不完整就拒絕）。先讀後列：上傳是物件先存好、才寫列與回傳鍵，所以讀到的列與鍵，物件在清單裡
+資料列：這個檔案 uuid 的原圖與副本在清單裡（含 trash/）都沒有 → DELETE（只在 --apply；沒加時只報數目）
+封面鍵（去重複、是封面原圖的格式）：
+   有列而且副本在原處 → 已經有了
+   原圖不在原處 → missing（在 trash/ 的由 prune-images --apply 搬回後再跑）
+   其他 → 要做
+--apply，一次一張：Get 原圖 → 先看檔頭，長邊超過 1600 算失敗 → 做副本（同 A-16b）→ Put → HEAD 比大小 → 寫 image_previews
+   Get 時原圖已經不在 → missing；其他失敗記下、繼續下一張
+資料列的寫入與刪除用拿著鎖的那條連線；連線沒了就寫不進去
+結束狀態：有任何失敗或拒絕 → 非零
+```
+
+中斷在 Put 之後、寫列之前：下次那張沒有列，重做並蓋掉副本。
 
 ## A-23 套組的一套（ListBundles、CancelMyBundle、OpenBundle，BD-12、BD-21、BD-43 到 BD-46）
 

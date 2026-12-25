@@ -24,15 +24,16 @@ var imageKeyColumns = []pictureColumn{
 	{"events", "cover_image_key"},
 }
 
-// pruneLockKey is the advisory lock a run of admin prune-images holds; the
-// number means nothing beyond being this command's.
+// pruneLockKey is the advisory lock a run of admin prune-images or
+// make-previews holds; the number means nothing beyond that.
 const pruneLockKey int64 = 7_309_150_214_001
 
 // unlockTimeout bounds giving the lock back.
 const unlockTimeout = 5 * time.Second
 
 // PictureRefRepository answers what rows refer to which pictures, for the
-// command that deletes pictures nothing refers to (UP-05). The rule, the
+// command that deletes pictures nothing refers to (UP-05); picture_copies.go
+// adds what make-previews asks and writes. The rule, the
 // same for the whole set and for one key: a key column holds the key, or the
 // key's file uuid is written, whatever its case, in any text, varchar or
 // jsonb column (arrays included) of the current schema.

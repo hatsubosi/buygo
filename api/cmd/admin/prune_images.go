@@ -55,7 +55,17 @@ func parsePruneArgs(args []string) (service.PruneOptions, error) {
 	return o, nil
 }
 
-// openPruneDB connects for prune-images. Its report is all the command says,
+// reportSettings prints the problems of the settings, one per line.
+func reportSettings(errs []error, stderr io.Writer) error {
+	for _, e := range errs {
+		if _, werr := fmt.Fprintln(stderr, e); werr != nil {
+			return werr
+		}
+	}
+	return &settingsError{count: len(errs)}
+}
+
+// openPruneDB connects for prune-images and make-previews. Its report is all the command says,
 // so GORM logs nothing: the default logger writes to standard output, and a
 // failed connection's words hold the connection's settings.
 func openPruneDB(cfg db.Config) (*gorm.DB, error) {
@@ -83,12 +93,7 @@ func pruneImages(ctx context.Context, database *gorm.DB, getenv func(string) str
 	}
 	s, errs := settings.Load(getenv)
 	if len(errs) > 0 {
-		for _, e := range errs {
-			if _, werr := fmt.Fprintln(stderr, e); werr != nil {
-				return werr
-			}
-		}
-		return &settingsError{count: len(errs)}
+		return reportSettings(errs, stderr)
 	}
 	var store service.PictureStore // stays nil when uploads are off
 	if s.UploadsOn {
