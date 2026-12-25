@@ -23,6 +23,8 @@ run from `web/`.
 - E2E: `npm run e2e` (Playwright, installed Chrome; needs the deploy stack and `npm start` running). Read
   `e2e/README.md` before the first run: which project hits which server, the variables for another port, a
   second stack or a deployed site, and the `E2E_SEED_RESET` the writing flows fail without.
+- A changed user-facing string: `command grep -rn '<old text>' e2e` too. The flows and `e2e/smoke.spec.ts` find
+  things by their text, and the smoke project runs against a deployed site, so no local check sees a stale one.
 
 ## Conventions
 
