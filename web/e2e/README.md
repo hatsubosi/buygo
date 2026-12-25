@@ -32,11 +32,17 @@ Playwright with the installed Chrome (no browser download). Commands run from `w
 
 ## Seed reset
 
-The specs that write (`flow-2`, `-3`, `-4`, `-8`, `-10`, `-11`, `-12` and the three `*-pages` specs) first reset the database by running
+The specs that write (`flow-2`, `-3`, `-4`, `-8`, `-10`, `-11`, `-12`, `-13` and the three `*-pages` specs) first reset the database by running
 the shell command in `E2E_SEED_RESET` from the repo root, e.g.
 `docker compose -p <project> --env-file <file> -f deploy/docker-compose.yml run --rm api seed -reset`; unset, they
 fail. The config runs one worker so no test overlaps a reset; for the same reason, run one Playwright process per
 stack at a time.
+
+## Link previews (`flow-13`)
+
+The web server fills the preview tags into the page, so `flow-13` signs in, writes and reads all on
+`E2E_STACK_URL` (the other flows use `E2E_DEV_URL`), and is skipped when that address is `ng serve`. The stack's
+`BUYGO_SITE_ORIGIN` must be that address, and `E2E_SEED_RESET` must reset that stack.
 
 ## Letters and channel messages (`flow-10`)
 

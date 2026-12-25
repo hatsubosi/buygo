@@ -169,7 +169,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | 第 4 節：新增 A 記錄 | 在你的 DNS 服務新增，直接指到主機的 IP；`dig +short <網域>` 要回傳主機的 IP。DNS 在 Cloudflare 的話選「僅 DNS」 |
 | 第 8 節：確認憑證 | 不會有 `cf-ray` 這一行；憑證還沒好時是連線錯誤，不是 525／526 |
 | 第 8 節：確認繞過 Cloudflare 連不到主機 | 80 與 443 會開著；8080、8443、5432 仍然不能開 |
-| 第 9 節：上線檢查 | 不加 `SITE_PROXY=cloudflare`；最後一行是 `8 passed` |
+| 第 9 節：上線檢查 | 不加 `SITE_PROXY=cloudflare`；最後一行是 `9 passed` |
 
 **隱私權政策要跟著改**：`/privacy` 寫的是經過 Cloudflare 的代理（建議的做法）。不經過它時，連線不再由 Cloudflare 代理，要改那幾句
 （`web/src/app/features/legal/privacy-page.component.html`）；清單開頭的「依實際部署核對隱私權政策」逐項列出要對照的東西。

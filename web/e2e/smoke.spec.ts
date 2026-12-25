@@ -50,6 +50,13 @@ for (const provider of logins) {
   });
 }
 
+// The web server fills the link preview tags into the page (deploy/site.conf).
+test('a shared link has a preview picture', async ({ request }) => {
+  const response = await request.get(`/g/${crypto.randomUUID()}`);
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+"/);
+});
+
 if (proxy) {
   // Only Cloudflare adds this header.
   test('the answers come through Cloudflare', async ({ request }) => {

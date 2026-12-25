@@ -342,9 +342,9 @@
 
 ## 9. 上線後確認與第一位系統管理員
 
-- [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭、回應經過 Cloudflare。
+- [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭、分享連結的預覽圖標籤、回應經過 Cloudflare。
   - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`。
-  - 確認：最後一行是 `9 passed`。把輸出留著。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
+  - 確認：最後一行是 `10 passed`。把輸出留著。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
 
 - [ ] **確認登入設定與假登入已關閉。**
   - 你的電腦：`curl -s https://<網域>/auth/providers`，再 `curl -s -o /dev/null -w "%{http_code}\n" https://<網域>/auth/dev/login`。
@@ -394,7 +394,7 @@
 
 - [ ] **煙霧檢查通過。** 不登入、不寫入資料。
   - 你的電腦（`web/` 底下，第一次先 `npm ci`）：`SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`；沒經過 Cloudflare 就不加 `SITE_PROXY`，沒開三家登入就加 `LOGINS=google` 這類。細節見 `web/AGENTS.md`。
-  - 確認：首頁回 200 而且畫得出標題；`/auth/providers` 回 `"dev_login":false` 並列出已開的登入方式；`/auth/dev/login` 回 404；每一家的 `/auth/{provider}/start` 都 302 到該家的授權網域；回應有 HSTS 與 `Referrer-Policy: same-origin`；經過 Cloudflare 時回應帶 `cf-ray`。全部通過。
+  - 確認：首頁回 200 而且畫得出標題；`/auth/providers` 回 `"dev_login":false` 並列出已開的登入方式；`/auth/dev/login` 回 404；每一家的 `/auth/{provider}/start` 都 302 到該家的授權網域；回應有 HSTS 與 `Referrer-Policy: same-origin`；分享連結的頁面有網址完整的 `og:image`；經過 Cloudflare 時回應帶 `cf-ray`。全部通過。
 - [ ] **每一家有開的登入方式都登入成功一次。**
   - 去哪裡：瀏覽器開 `https://<網域>/login`，三家各用一個帳號登入，再登出。
   - 確認：每一家都回到網站、個人頁 `/me` 顯示你的名稱。
@@ -402,6 +402,12 @@
   - 去哪裡：步驟在 [deploy/README.md](README.md#備份與還原)。還原會取代整個資料庫，所以趁網站裡還沒有真的資料時做。
     先讀那一節開頭：備份之後刪除自己的帳號，還原後會回來，要由你再刪一次；演練時也照第 2a 步列一次，熟悉做法。
   - 確認：還原後網站打得開、登入正常、剛才的備份檔與還原紀錄沒有錯誤；第 2a 步的指令都跑完，`deleted-since-backup.txt` 是空的（演練時沒有人刪除帳號），或裡面的帳號已經照第 3a 步刪掉。
+- [ ] **連結預覽（第一次部署之後）。**
+  - 先補做舊封面的預覽圖一次（deploy）：`podman exec buygo-api admin make-previews --apply`。新的主機沒有舊封面時，它什麼都不用做。
+  - 貼四種連結到 LINE、Discord，Facebook 用 [Sharing Debugger](https://developers.facebook.com/tools/debug/)：有封面的團購、沒封面的團購、活動、「只限登入的人」的團購。
+  - 確認：前三種顯示名稱與一行小字（有封面的顯示封面，沒封面的顯示品牌圖）；「只限登入的人」的只顯示通用的 BuyGo 卡片。
+  - 經過 Cloudflare 時，看它有沒有擋掉這三家的爬蟲：網站的網域與圖片的網域都要看（卡片出不來或沒有圖，Sharing Debugger 會寫它拿到的狀態碼；Cloudflare 儀表板的 Security → Events 看被擋的請求）。
+
 - [ ] **部署的那個提交，CI 的端對端工作是通過的。**
   - 去哪裡：GitHub → Actions → 該提交的 End-to-end。
   - 確認：綠的；記下連結。
