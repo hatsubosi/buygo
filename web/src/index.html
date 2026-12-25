@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <title>BuyGo</title>
     <base href="/" />
+    <meta property="og:site_name" content="BuyGo" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Link preview tags, filled in by the web server (deploy/site.conf). -->
+    <!--% with placeholder "http.reverse_proxy.header.X-Buygo-Preview" %-->
+    <!--% b64dec . %-->
+    <!--% else %-->
+    <meta property="og:title" content="BuyGo" />
+    <meta property="og:description" content="代購團購與活動報名平台" />
+    <!--% printf `<meta property="og:image" content="%s/social-card.png" /><meta property="og:image:type" content="image/png" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />` (env "BUYGO_SITE_ORIGIN") %-->
+    <!--% end %-->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />

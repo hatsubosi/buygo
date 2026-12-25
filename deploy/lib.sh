@@ -734,6 +734,15 @@ judge_site() {
   fi
 }
 
+# judge_preview <origin> <home page's HTML>: its og:image must be an address of
+# the site, which the web server writes into index.html (site.conf).
+judge_preview() {
+  case "$2" in
+    *"property=\"og:image\" content=\"$1/"*) say_ok "preview tags: $1/ has its og:image" ;;
+    *) say_attention "preview tags: $1/ has no og:image under this address (the page's template is not applied)" ;;
+  esac
+}
+
 # size_text <bytes>: "850 B", "12.3 KB", "4.5 MB", "6.1 GB" (powers of 1000, as R2 counts).
 size_text() {
   local b="$1"

@@ -14,6 +14,7 @@
 | `cloudflare-ips-update.sh`、`cloudflare-ips-check.py`、`systemd/` | 主機每週以 root 更新 Cloudflare 的位址清單，見〈[Cloudflare 的位址](#cloudflare-的位址)〉 |
 | `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去；`second-host.sh` 再演練還原到全新的主機 |
 | `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
+| `test-preview-page.sh` | 測試 `site.conf` 把連結預覽的標籤填進 `index.html`，以及 API 沒回標籤、停掉、不回應或樣板失敗時訪客拿到什麼（要 Docker，不需要主機）：`bash deploy/test-preview-page.sh`；`BUYGO_PREVIEW_PAGE` 可指定建置好的那一頁。CI 同樣會跑 |
 | `test-status.sh` | 測試 `status.sh` 從紀錄檔判斷什麼算正常、什麼要注意（不需要主機）：`bash deploy/test-status.sh`。CI 同樣會跑 |
 | `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
 | `test-backup-ping.sh` | 測試 `backup.sh` 的備份通知（`BUYGO_BACKUP_PING_URL`）：沒設就不連網、成功與失敗各連哪個網址、對方連不上或回 500 時備份照常結束、網址不會印出來（要 `python3` 與 `curl`，不需要主機）：`bash deploy/test-backup-ping.sh`。CI 同樣會跑 |
@@ -30,6 +31,11 @@
 | `/auth/*` | API，路徑不變 |
 | `/images/*` | 圖片儲存，只讀、只認 API 給的檔名（正式環境用 R2 時沒有這一條） |
 | 其他 | 前端的靜態檔；找不到的路徑回 `index.html`，讓前端路由處理 |
+
+**連結預覽**：凡是以 `GET` 拿到 `index.html` 的頁面（首頁、前端路由、分享的連結）都經過 Caddy 的樣板填入 Open Graph 標籤（`site.conf`）。
+網址是一筆團購或活動時（`/g/<uuid>`、`/g/<uuid>/p/…`、`/e/<uuid>`），Caddy 先問 API 的 `GET /preview/{g|e}/<uuid>`（不帶 Cookie 與 Authorization），
+API 給了標籤就填那一份，否則填通用的卡片（`BUYGO_SITE_ORIGIN` 底下的 `social-card.png`）。API 停掉或不回應時頁面照樣打得開：
+分享的團購與活動連結送出磁碟上原本的 `index.html`（通用的標題與說明，沒有圖），其他頁面照常是通用的卡片。
 
 選「反向代理去掉前綴」的原因：API 不需要知道自己被掛在哪裡；`ng serve` 的代理（`web/proxy.conf.json`）用同樣的規則，
 開發與正式的網址一致。
@@ -240,7 +246,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - **部署不會動它**：`deploy.sh` 只在資料夾不存在時建立它，放一個只有註解的 `README.caddy`（資料夾裡一個 `*.caddy` 都沒有時，Caddy 每次啟動會記一行
   `No files matching import glob pattern` 的警告，網站照常；2026-12-18 在 Caddy 2.11.9 上確認）。不要刪掉資料夾：`buygo-web` 少了它會啟動不了，下一次部署才會再建。
 - **全域設定也適用於它們**：`Caddyfile.prod` 開頭的設定（只相信 Cloudflare 說的訪客位址、只開 HTTP/1.1 與 HTTP/2、憑證從 80 埠驗證）對額外的網站一樣有效。
-  檔案裡**不能**有自己的全域設定區塊（沒有網址的 `{ … }`），Caddy 會拒絕；片段名稱 `site`、`api` 已經用掉。也**不要**寫 BuyGo 自己的網域或 `:443`
+  檔案裡**不能**有自己的全域設定區塊（沒有網址的 `{ … }`），Caddy 會拒絕；片段名稱 `site`、`api`、`page_headers`、`page_request`、`preview_page`、`log_server_errors` 已經用掉。也**不要**寫 BuyGo 自己的網域或 `:443`
   這類全部接收的網址：Caddy 接受它們（不會報錯），可能搶走 BuyGo 的請求。
 
 **它怎麼連到服務**（2026-12-18 在演練的 AlmaLinux 10、Podman 6.1、`pasta` 上試過）：從 pod 裡面用 `host.containers.internal`（`169.254.1.2`）。
@@ -256,6 +262,15 @@ other.example.com {
 ```
 
 （演練每次都放一份一樣的檔案，網域是 `other.localhost`、埠是 9090。）
+
+**要讓它的 5xx 留在紀錄裡**：BuyGo 的網站有自己的 `handle_errors`，同一個 Caddy 上別的網站因此只用 DEBUG 記錄 5xx（例如服務沒開時的 502），
+`journalctl` 裡看不到。在那個網站的區塊裡加上：
+
+```
+	handle_errors {
+		import log_server_errors
+	}
+```
 
 **主機外面要做的**：那個網域的 DNS 指到主機。防火牆是 `cloudflare` 模式時只有 Cloudflare 連得進來，所以它也要在 Cloudflare 而且「已代理」，
 加密模式同樣是「完全（嚴格）」、Always Use HTTPS 同樣要關（清單第 4 節）；`direct` 模式就直接指到主機。80 與 443 已經轉給 Caddy，
@@ -359,7 +374,7 @@ systemctl --user show buygo-api -p NRestarts
 | API 的啟動指令與健康檢查 | `docker-compose.yml` 的 `api` | `quadlet/buygo-api.container` |
 | 健康檢查失敗時重啟 API（`HealthOnFailure=kill`） | 沒有對應的設定：compose 的 `api` 沒有健康檢查、沒有 `restart` | `quadlet/buygo-api.container` |
 | API 的環境變數 | `.env.example`、`docker-compose.yml` | `.env.production.example`、`lib.sh` 的 `write_env`（與 `KNOWN_SETTINGS`） |
-| Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `lib.sh` 的 `write_env` |
+| Caddy 的環境變數（圖片網址與儲存桶、連結預覽用的網站網址 `BUYGO_SITE_ORIGIN`） | `docker-compose.yml` 的 `proxy` | `lib.sh` 的 `write_env` |
 | 啟動前檢查設定（`admin check-config`） | 不需要：本機的設定是開發者自己改的，API 起不來時馬上看得到；API 啟動時照樣做同一個檢查 | `deploy.sh`、`check-settings.sh` |
 | 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket` |
 | 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
@@ -681,6 +696,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 | `unit` | `systemctl --user` 的 `ActiveState` 與 `NRestarts`（`buygo-pod`、各容器的單元） | 不是 `active`，或重啟次數大於 0 |
 | `disk` | `/opt/buygo` 與 Podman 的 volume 所在的檔案系統用了幾 % | 80% 以上 |
 | `pictures stored` | 圖片桶裡有幾個物件、共多大（用 `backup.sh` 同一個 aws-cli 映像、圖片桶自己的 `BUYGO_S3_*` 設定列出；滿 60 秒就停掉那個容器，再多花不到一兩秒收掉它，不會等到 aws-cli 自己放棄） | 5 GB 或 20,000 個物件以上；列不出來（沒網路、金鑰或桶不對、映像還沒拉過、超過 60 秒）時也是，行裡用幾個字說原因，不印任何密鑰或桶名 |
+| `preview tags` | 打網站的首頁，看 HTML 裡有沒有 `og:image`、網址在 `BUYGO_SITE_ORIGIN` 底下（連結預覽的樣板有沒有套用；手動看：`curl -s https://<網域>/ \| grep og:image`） | 沒有（樣板失敗時 Caddy 只用 DEBUG 記錄），或首頁拿不到 |
 | `site` | 用網站的網址（`BUYGO_SITE_ORIGIN`）打 `/api/health`（反向代理去掉 `/api`，到 API 的 `/health`，`site.conf`），要回 200 | 不是 200 |
 | `certificate` | Caddy 的憑證（在這台主機上連 8443，用網站的網域）還剩幾天 | 不到 14 天，或讀不到。網站網址不是 https 時沒有這一項 |
 

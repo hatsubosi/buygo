@@ -113,6 +113,8 @@ services:
       BUYGO_IMAGE_PUBLIC_BASE_URL: ${BUYGO_SITE_ORIGIN}/images
       # Caddy answers /images/ from this bucket of the storage service.
       BUYGO_IMAGE_BUCKET: ${BUYGO_S3_BUCKET}
+      # The address in the link preview tags of the pages (site.conf).
+      BUYGO_SITE_ORIGIN: ${BUYGO_SITE_ORIGIN}
     ports:
       - "${BUYGO_SITE_PORT:-8000}:80"
     volumes:

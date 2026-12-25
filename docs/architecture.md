@@ -24,6 +24,10 @@ The browser sees one origin. `deploy/site.conf` is shared by the local and the p
 | `/images/<key>`                 | the image storage, read-only and only for keys the API creates; present only when images are kept on the host |
 | anything else                   | the static web files; unknown paths fall back to `index.html` for the Angular router                          |
 
+Every page served as `index.html` to a `GET` goes through a Caddy template that fills in its link preview (Open Graph)
+tags; for a group buy or event link Caddy asks the API for them first (`/preview/{g|e}/{id}`), with none from the API the general
+card is filled in, and when the API does not answer the file is sent as it is on disk.
+
 Caddy also sets the security headers (a Content-Security-Policy that allows scripts only from the site itself) and passes the
 visitor's address to the API in `X-Forwarded-For`.
 

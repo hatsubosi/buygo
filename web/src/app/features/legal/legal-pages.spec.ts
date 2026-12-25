@@ -80,6 +80,13 @@ describe('privacy and terms pages', () => {
     expect(text).toContain('刪除自己的資料時不會跟著刪除，仍留到那次清理');
   });
 
+  it('隱私權政策: says what a chat service reads for a link preview, and that it may keep a copy', () => {
+    const text = (render(PrivacyPageComponent, FORM).textContent ?? '').replace(/\s+/g, '');
+    expect(text).toContain('LINE、Facebook、Discord這類服務貼上團購或活動的連結時');
+    expect(text).toContain('所有人都看得到的名稱、主辦人名稱、日期、地點與封面圖');
+    expect(text).toContain('並可能自己留一份；之後改了或刪了，它那一份不一定會跟著變');
+  });
+
   it('隱私權政策: says what goes to a Discord channel, and that its address is cleared with the rest', () => {
     const text = (render(PrivacyPageComponent, FORM).textContent ?? '').replace(/\s+/g, '');
     expect(text).toContain('它的名稱和頁面連結會發到那個頻道');

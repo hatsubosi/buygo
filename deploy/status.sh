@@ -81,6 +81,9 @@ connect=()
 if [ -n "${BUYGO_STATUS_CONNECT_TO:-}" ]; then connect=(--connect-to "::$BUYGO_STATUS_CONNECT_TO"); fi
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 ${connect[@]+"${connect[@]}"} "$origin/api/health" 2>/dev/null || true)"
 judge_site "$origin" "$code" | emit
+# The home page, with the link preview tags the web server fills in.
+home="$(curl -s --max-time 10 ${connect[@]+"${connect[@]}"} "$origin/" 2>/dev/null || true)"
+judge_preview "$origin" "$home" | emit
 
 # The certificate Caddy itself holds, asked on this machine (8443, the port
 # the firewall forwards 443 to): the one in front of the origin is

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests what status.sh judges from the log files (lib.sh: judge_deployed,
 # judge_backup, judge_prune, judge_cloudflare) and from the numbers it reads from the host
-# (judge_container, judge_unit, judge_disk, judge_site, judge_certificate).
+# (judge_container, judge_unit, judge_disk, judge_site, judge_preview,
+# judge_certificate).
 # Needs only bash 3.2 or later and awk; no host, no podman, no network, and it
 # never calls date.
 #
@@ -235,6 +236,14 @@ check "disk unreadable" "ATTENTION" "$(judge_disk /opt/buygo '' | awk '{ print $
 check "site 200" "OK         site: https://example.org/api/health answers 200" "$(judge_site https://example.org 200)"
 check "site 502" "ATTENTION  site: https://example.org/api/health answers 502 (expected 200)" "$(judge_site https://example.org 502)"
 check "site no answer" "ATTENTION  site: https://example.org/api/health answers 000 (expected 200)" "$(judge_site https://example.org 000)"
+TAG='<meta property="og:image" content="https://example.org/social-card.png" />'
+check "preview tags: the site's image" "OK         preview tags: https://example.org/ has its og:image" "$(judge_preview https://example.org "<head>$TAG</head>")"
+NO_TAG="ATTENTION  preview tags: https://example.org/ has no og:image under this address (the page's template is not applied)"
+# The page as it is on disk: the tag is inside a template action.
+# shellcheck disable=SC2016 # must arrive unexpanded
+check "preview tags: the template not applied" "$NO_TAG" "$(judge_preview https://example.org '<!--% printf `<meta property="og:image" content="%s/social-card.png" />` (env "BUYGO_SITE_ORIGIN") %-->')"
+check "preview tags: another address" "$NO_TAG" "$(judge_preview https://example.org '<meta property="og:image" content="https://example.org.invalid/social-card.png" />')"
+check "preview tags: no page" "$NO_TAG" "$(judge_preview https://example.org '')"
 check "certificate 60 days" "OK         certificate: 60 days left" "$(judge_certificate 60)"
 check "certificate 14 days" "OK" "$(judge_certificate 14 | awk '{ print $1 }')"
 check "certificate 13 days" "ATTENTION" "$(judge_certificate 13 | awk '{ print $1 }')"
@@ -301,6 +310,14 @@ echo '2026-12-18T14:15:00Z apply exit 0: expire ran' >"$host/prune.log"
 check "status.sh shows the last clean-up" "OK         pictures clean-up: apply run ago, exit 0" "$(status_line)"
 echo 'pending 2026-12-18T15:00:00Z' >"$host/prune-hold"
 check "status.sh shows a waiting restore" "ATTENTION  pictures clean-up: apply run ago, exit 0; the database was restored: run prune-images.sh --apply" "$(status_line)"
+# The home page's line, with a stand-in curl that gives this page.
+echo "BUYGO_SITE_ORIGIN=https://example.org" >>"$host/.env"
+preview_line() {
+  printf '#!/bin/bash\ncat <<"EOF"\n%s\nEOF\n' "$1" >"$host/bin/curl"
+  PATH="$host/bin:$PATH" bash "$host/status.sh" 2>/dev/null </dev/null | grep 'preview tags' | awk '{ print $1 }'
+}
+check "status.sh: a page with its tags" "OK" "$(preview_line "$TAG")"
+check "status.sh: a page without them" "ATTENTION" "$(preview_line '<html></html>')"
 
 # The time of a log line.
 check "iso_epoch of the reference time" "$NOW" "$(iso_epoch 2026-12-18T19:15:00Z)"

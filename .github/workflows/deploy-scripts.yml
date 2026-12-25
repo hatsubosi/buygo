@@ -5,9 +5,9 @@ name: Deploy scripts
 on:
   push:
     branches: [main]
-    paths: ['deploy/**', '.github/workflows/deploy-scripts.yml']
+    paths: ['deploy/**', 'web/src/index.html', '.github/workflows/deploy-scripts.yml']
   pull_request:
-    paths: ['deploy/**', '.github/workflows/deploy-scripts.yml']
+    paths: ['deploy/**', 'web/src/index.html', '.github/workflows/deploy-scripts.yml']
 
 jobs:
   check:
@@ -63,3 +63,8 @@ jobs:
       # a mistake here lets a typo through, or refuses a good file.
       - name: Test which lines of .env are refused
         run: bash test-env-lines.sh
+
+      # The link preview tags: the page a visitor gets when the API has tags, has
+      # none or is gone. It runs Caddy with site.conf and web/src/index.html.
+      - name: Test the link preview page
+        run: bash test-preview-page.sh
