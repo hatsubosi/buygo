@@ -253,3 +253,94 @@ func TestRule_VP12_CreateLocksFavoritesInIDOrder(t *testing.T) {
 	}
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_vips WHERE user_id = ?`, low.ID))
 }
+
+// vips is the group buy's VIP list, straight from the table.
+func (e *createMgrEnv) vips(t *testing.T, name string) []string {
+	t.Helper()
+	var ids []string
+	require.NoError(t, e.db.Raw(`SELECT user_id FROM group_buy_vips WHERE group_buy_id = ?`, testid.ID(name)).Scan(&ids).Error)
+	return ids
+}
+
+// A favourite removed after Create first read the list, while it waits for the
+// users' rows, is left out: the list is read again after the locks.
+func TestRule_VP12_CreateLeavesOutFavoriteRemovedMeanwhile(t *testing.T) {
+	e := newCreateMgrEnv(t)
+	repo := NewUserRepository(e.db)
+	held, removed := e.user(t, repo, "cm-held"), e.user(t, repo, "cm-removed")
+	e.favorite(t, held.ID)
+	e.favorite(t, removed.ID)
+
+	t1 := e.db.Begin()
+	t.Cleanup(func() { t1.Rollback() })
+	require.NoError(t, t1.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE`, held.ID).Error)
+	created := make(chan error, 1)
+	go func() { created <- e.repo.Create(context.Background(), e.gb("cm-gb-removed")) }()
+	lockWaits(t, e.db, 1)
+	require.NoError(t, NewManagementRepository(e.db).RemoveFavoriteVip(context.Background(), e.creator.ID, removed.ID))
+	require.NoError(t, t1.Rollback().Error)
+
+	select {
+	case err := <-created:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("Create did not finish after the locks were released")
+	}
+	assert.Equal(t, []string{held.ID}, e.vips(t, "cm-gb-removed"))
+}
+
+func TestRule_VP12_ManagerWhoIsFavoriteListedOnce(t *testing.T) {
+	e := newCreateMgrEnv(t)
+	m := e.user(t, NewUserRepository(e.db), "cm-both")
+	e.favorite(t, m.ID)
+
+	require.NoError(t, e.repo.Create(context.Background(), e.gb("cm-gb-both", m.ID)))
+	assert.Equal(t, []string{m.ID}, e.vips(t, "cm-gb-both"))
+	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_managers WHERE user_id = ?`, m.ID))
+}
+
+// Being on the favourite list, which lets a deleted user be skipped, does not
+// make a deleted manager skippable.
+func TestRule_VP12_DeletedManagerWhoIsFavoriteRefuses(t *testing.T) {
+	e := newCreateMgrEnv(t)
+	gone := e.user(t, NewUserRepository(e.db), "cm-gone")
+	e.softDelete(t, gone.ID)
+	e.favorite(t, gone.ID)
+
+	err := e.repo.Create(context.Background(), e.gb("cm-gb-gone", gone.ID))
+	require.ErrorIs(t, err, domainerr.ErrNotFound)
+	assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buys`))
+	assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buy_managers`))
+	assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buy_vips`))
+}
+
+// The re-read holds the favourite rows until the creation commits: a removal
+// cannot take one between the read and the copy.
+func TestRule_VP12_CreateHoldsFavoriteRows(t *testing.T) {
+	e := newCreateMgrEnv(t)
+	f := e.user(t, NewUserRepository(e.db), "cm-fav-held")
+	e.favorite(t, f.ID)
+
+	// T1 stops Create at its insert into the VIP list.
+	t1 := e.db.Begin()
+	t.Cleanup(func() { t1.Rollback() })
+	require.NoError(t, t1.Exec(`LOCK TABLE group_buy_vips IN SHARE MODE`).Error)
+	created := make(chan error, 1)
+	go func() { created <- e.repo.Create(context.Background(), e.gb("cm-gb-held")) }()
+	lockWaits(t, e.db, 1)
+
+	t2 := e.db.Begin()
+	t.Cleanup(func() { t2.Rollback() })
+	require.Error(t, t2.Exec(`SELECT user_id FROM favorite_vips WHERE owner_id = ? FOR UPDATE NOWAIT`, e.creator.ID).Error,
+		"Create holds no lock on the favourite row")
+	require.NoError(t, t2.Rollback().Error)
+	require.NoError(t, t1.Rollback().Error)
+
+	select {
+	case err := <-created:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("Create did not finish after the locks were released")
+	}
+	assert.Equal(t, []string{f.ID}, e.vips(t, "cm-gb-held"))
+}

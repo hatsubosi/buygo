@@ -13,8 +13,12 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
-// The VIP list is written only while the group buy row is held FOR UPDATE, so
-// no order save or re-pricing (FOR SHARE) sees it half changed (VP-11).
+// Writes to the VIP list hold the group buy row FOR UPDATE, so no order save
+// or re-pricing (FOR SHARE) sees it half changed (VP-11). Two writers take no
+// lock on an existing group buy row: creating a group buy (VP-12), which
+// writes the list of a row no other transaction can see yet, and deleting
+// oneself (A-13c), which can remove a row of a group buy it did not lock, one
+// the user was added to at the same moment.
 
 // SetVipRate locks the group buy row, lets change decide, and writes the VIP
 // rate, updated_at and the products' prices.

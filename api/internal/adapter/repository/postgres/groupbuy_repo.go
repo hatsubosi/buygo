@@ -72,7 +72,8 @@ func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) 
 // copyFavoriteVips puts the creator's 常用 VIP among userIDs, whose user rows
 // the caller holds, on the new group buy's VIP list. Their favourite rows are
 // locked FOR SHARE (algorithms.md, lock order), so one removed since it was
-// first read is left out.
+// first read is left out. The cap of VP-10 (groupbuy.MaxVips) is not counted
+// here: a favourite list holds at most user.MaxFavoriteVips, which is below it.
 func copyFavoriteVips(tx *gorm.DB, gb *groupbuy.GroupBuy, userIDs []string) error {
 	if len(userIDs) == 0 {
 		return nil

@@ -108,3 +108,33 @@ func TestRule_VP12_CopyLeavesUpdatedAtAndSendsNothing(t *testing.T) {
 	require.NoError(t, e.db.Raw(`SELECT count(*) FROM notifications`).Scan(&notifications).Error)
 	assert.Zero(t, notifications)
 }
+
+func TestRule_VP12_FavoriteOnTwoListsListedOnce(t *testing.T) {
+	e := newGBEnv(t)
+	other := fixtures.User(t, e.db, "other-organizer", user.RoleOrganizer)
+	favs := e.favorites(t, e.org.ID, "shared")
+	fixtures.FavoriteVip(t, e.db, other.ID, favs[0])
+
+	id := e.create(t, nil)
+	assert.Equal(t, favs, e.vipIDs(t, id))
+}
+
+// The copy does not count against VP-10's cap, so a favourite list has to fit
+// in a group buy's.
+func TestRule_VP12_FavoriteCapFitsVipCap(t *testing.T) {
+	assert.LessOrEqual(t, user.MaxFavoriteVips, groupbuy.MaxVips)
+}
+
+func TestRule_VP12_SysAdminCopiesOwnList(t *testing.T) {
+	e := newGBEnv(t)
+	admin := fixtures.User(t, e.db, "admin", user.RoleSysAdmin)
+	e.favorites(t, e.org.ID, "organizers")
+	favs := e.favorites(t, admin.ID, "admins")
+
+	v, err := e.svc.CreateGroupBuy(fixtures.AuthContext(admin), fullSettings())
+	require.NoError(t, err)
+	users, _, err := e.svc.ListGroupBuyVips(fixtures.AuthContext(admin), v.GroupBuy.ID, 0, 0)
+	require.NoError(t, err)
+	require.Len(t, users, 1)
+	assert.Equal(t, favs[0], users[0].ID)
+}

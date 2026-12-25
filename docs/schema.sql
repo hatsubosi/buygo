@@ -176,7 +176,8 @@ CREATE TABLE favorite_managers (
     CHECK (owner_id <> user_id)
 );
 
--- VIP 名單（VP-07）：只在握著團購列 FOR UPDATE 時寫入
+-- VIP 名單（VP-07）：寫入時握著團購列 FOR UPDATE。兩種寫入不拿既有團購列的鎖：建立團購（VP-12，寫的是
+-- 別人還看不到的新列）與刪除自己（A-13c，可能刪到同一瞬間才把他加進去、它沒鎖住的團購的列）
 CREATE TABLE group_buy_vips (
     group_buy_id  uuid NOT NULL REFERENCES group_buys (id) ON DELETE CASCADE,
     user_id       uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
