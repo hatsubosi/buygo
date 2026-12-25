@@ -28,14 +28,14 @@ const PER_ITEM: Pricer = {
 describe('acceptPreview', () => {
   it('gives example 1: unit 2,720, fee 82, 5,604 for two', () => {
     expect(acceptPreview(PER_ITEM, '12,650', 2, false)).toBe(
-      '單價 NT$2,720＋代購費 NT$82，× 2 共 NT$5,604',
+      '（單價 NT$2,720＋代購費 NT$82）× 2，共 NT$5,604',
     );
   });
 
   it('uses the VIP rate for a VIP, a fixed fee as it is, and no fee at all', () => {
     // 12650 × 0.21 = 2656.5 → 2657; 2657 × 0.03 = 79.71 → 80.
     expect(acceptPreview({ ...PER_ITEM, vipRate: '0.21' }, '12650', 1, true)).toBe(
-      '單價 NT$2,657＋代購費 NT$80，× 1 共 NT$2,737',
+      '（單價 NT$2,657＋代購費 NT$80）× 1，共 NT$2,737',
     );
     expect(
       acceptPreview(
@@ -44,7 +44,7 @@ describe('acceptPreview', () => {
         2,
         false,
       ),
-    ).toBe('單價 NT$2,720＋代購費 NT$100，× 2 共 NT$5,640');
+    ).toBe('（單價 NT$2,720＋代購費 NT$100）× 2，共 NT$5,640');
     expect(acceptPreview({ ...PER_ITEM, feeKind: ProxyFeeKind.NONE }, '12650', 2, false)).toBe(
       '單價 NT$2,720 × 2，共 NT$5,440',
     );

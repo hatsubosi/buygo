@@ -18,7 +18,7 @@ function times(price: string, quantity: number): string {
 }
 
 /**
- * The line under the accept dialog's fields: 「單價 NT$2,720＋代購費 NT$82，× 2
+ * The line under the accept dialog's fields: 「（單價 NT$2,720＋代購費 NT$82）× 2，
  * 共 NT$5,604」, or under whole-order pricing the subtotal in the source
  * currency. Empty while the price or the quantity cannot be read.
  */
@@ -36,7 +36,7 @@ export function acceptPreview(
   const total = (one.unit + one.fee) * BigInt(quantity);
   const unit = `單價 ${formatTwd(one.unit)}`;
   return one.fee > 0n
-    ? `${unit}＋代購費 ${formatTwd(one.fee)}，× ${quantity} 共 ${formatTwd(total)}`
+    ? `（${unit}＋代購費 ${formatTwd(one.fee)}）× ${quantity}，共 ${formatTwd(total)}`
     : `${unit} × ${quantity}，共 ${formatTwd(total)}`;
 }
 
