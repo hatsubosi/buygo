@@ -26,7 +26,7 @@ export interface UiTabLink {
 /**
  * The tabs of a thing with several pages (a group buy's or an event's
  * management): links in one row that never wrap. When they do not fit the row
- * scrolls sideways (never the page), fades at the right while more is hidden
+ * scrolls sideways (never the page), fades at a side while more is hidden
  * there, and brings the current tab into view on arrival. On phones the row
  * runs to the edges of the screen, so it belongs inside the page gutter.
  * `<ui-tabs label="團購管理" [tabs]="tabs" />`
@@ -37,7 +37,13 @@ export interface UiTabLink {
   imports: [RouterLink, RouterLinkActive, UiTag],
   host: { '(window:resize)': 'updateFade()' },
   template: `
-    <nav #bar [attr.aria-label]="label()" [class.more-right]="moreRight()" (scroll)="updateFade()">
+    <nav
+      #bar
+      [attr.aria-label]="label()"
+      [class.more-left]="moreLeft()"
+      [class.more-right]="moreRight()"
+      (scroll)="updateFade()"
+    >
       @for (tab of tabs(); track tab.label) {
         <a
           [routerLink]="tab.link"
@@ -57,8 +63,8 @@ export interface UiTabLink {
       display: block;
     }
     nav {
-      /* The width of the fade at the right; revealActive keeps the current tab
-         this far inside both edges. */
+      /* The width of a fade at either edge. revealActive reads it and scrolls
+         the current tab that far inside an edge, within the row's range. */
       --ui-tabs-fade: 32px;
       display: flex;
       gap: 2px;
@@ -93,14 +99,30 @@ export interface UiTabLink {
       outline: 2px solid var(--accent);
       outline-offset: -2px;
     }
-    /* Only the mask's alpha counts: its colour is never drawn. */
+    /* Only the mask's alpha counts: its colour is never drawn. A side without
+       its class has a fade of 0px. */
+    nav.more-left,
     nav.more-right {
       -webkit-mask-image: linear-gradient(
         to right,
-        black calc(100% - var(--ui-tabs-fade)),
+        transparent,
+        black var(--fade-left, 0px),
+        black calc(100% - var(--fade-right, 0px)),
         transparent
       );
-      mask-image: linear-gradient(to right, black calc(100% - var(--ui-tabs-fade)), transparent);
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        black var(--fade-left, 0px),
+        black calc(100% - var(--fade-right, 0px)),
+        transparent
+      );
+    }
+    nav.more-left {
+      --fade-left: var(--ui-tabs-fade);
+    }
+    nav.more-right {
+      --fade-right: var(--ui-tabs-fade);
     }
     @media (min-width: 768px) {
       nav {
@@ -117,6 +139,8 @@ export class UiTabs {
 
   private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
   private readonly injector = inject(Injector);
+  /** True while the row is scrolled away from its start. */
+  protected readonly moreLeft = signal(false);
   /** True while tabs are hidden past the right edge of the row. */
   protected readonly moreRight = signal(false);
 
@@ -157,10 +181,11 @@ export class UiTabs {
     this.updateFade();
   }
 
-  /** Shows the fade at the right while the row can still scroll that way. */
+  /** Shows the fade at each side while the row can still scroll that way. */
   protected updateFade(): void {
     const nav = this.bar()?.nativeElement;
     if (!nav) return;
+    this.moreLeft.set(nav.scrollLeft > 1);
     this.moreRight.set(nav.scrollWidth > nav.clientWidth + nav.scrollLeft + 1);
   }
 }

@@ -162,12 +162,14 @@
   }
 }
 
-/* Under 360px (16px gutter, 1px frame and 14px padding a side leave the row
-   the screen less 62px). Two spec cells would each have (screen - 70px) / 2,
-   less 18px of padding and border, under the stepper's 131px (44 + 40 + 44
-   and 3px of frame): one spec a row. A product without specs has 64px of
-   picture and two 12px gaps beside the price and the stepper: the stepper
-   goes under the price's line. */
+/* The row of the list is the screen less 62px (16px gutter, 1px frame and 14px
+   padding a side). Two spec cells each get (screen - 70px) / 2, less 18px of
+   padding and border: 127px at 360px. A stepper in a cell is 40px of number,
+   3px of frame and two buttons that spec-choice.css lets narrow from 44px to
+   40px: at least 123px, so two fit at 360px and wider. A cell goes under
+   123px at 351px, so two fit from 352px and the one-a-row rule covers each width
+   under that, up to 359px. A product without specs has 64px of picture and two 12px gaps beside the price and the stepper: under 360px
+   the stepper goes under the price's line. */
 @media (max-width: 359px) {
   .specs {
     grid-template-columns: minmax(0, 1fr);

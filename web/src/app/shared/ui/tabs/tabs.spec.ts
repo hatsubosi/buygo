@@ -179,6 +179,53 @@ describe('UiTabs', () => {
     expect(nav.scrollLeft).toBe(to);
   });
 
+  it('takes the inset from --ui-tabs-fade', async () => {
+    const { el, nav, fixture } = await setup();
+    const active = el.querySelector<HTMLElement>('a[aria-current="page"]') as HTMLElement;
+    stubProperty(nav, 'clientWidth', 200);
+    stubProperty(nav, 'scrollWidth', 600);
+    stubProperty(nav, 'scrollLeft', 0);
+    nav.style.setProperty('--ui-tabs-fade', '10px');
+    nav.getBoundingClientRect = () => rect(0, 200);
+    active.getBoundingClientRect = () => rect(250 - nav.scrollLeft, 100);
+
+    await TestBed.inject(Router).navigateByUrl('/m/payments');
+    await TestBed.inject(Router).navigateByUrl('/m/settings');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // The link's right edge (350) comes 10px inside the row's (200).
+    expect(nav.scrollLeft).toBe(160);
+  });
+
+  it('fades at the left while scrolled away from the start, and at both ends between', async () => {
+    const { el, nav, fixture } = await setup();
+    const active = el.querySelector<HTMLElement>('a[aria-current="page"]') as HTMLElement;
+    stubProperty(nav, 'clientWidth', 200);
+    stubProperty(nav, 'scrollWidth', 600);
+    stubProperty(nav, 'scrollLeft', 0);
+    nav.getBoundingClientRect = () => rect(0, 200);
+    active.getBoundingClientRect = () => rect(500 - nav.scrollLeft, 100);
+    const fades = () => {
+      fixture.detectChanges();
+      return [nav.classList.contains('more-left'), nav.classList.contains('more-right')];
+    };
+
+    await TestBed.inject(Router).navigateByUrl('/m/payments');
+    await TestBed.inject(Router).navigateByUrl('/m/settings');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fades()).toEqual([true, false]);
+
+    nav.scrollLeft = 0;
+    nav.dispatchEvent(new Event('scroll'));
+    expect(fades()).toEqual([false, true]);
+
+    nav.scrollLeft = 200;
+    nav.dispatchEvent(new Event('scroll'));
+    expect(fades()).toEqual([true, true]);
+  });
+
   it('fades at the right only while the row can still scroll that way', async () => {
     const { nav, fixture } = await setup();
     stubProperty(nav, 'clientWidth', 200);

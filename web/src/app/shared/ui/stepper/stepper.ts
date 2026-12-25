@@ -16,7 +16,8 @@ let nextStepperId = 0;
  * typed. Above 0 the frame and the number take the pen colour. At the lower limit minus is disabled; at the upper limit plus is
  * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath, tied to
  * the number and to plus. `fill` lets it take the width it is given (a narrow cell where it sits
- * under the name) instead of its own.
+ * under the name) instead of its own. A cell narrower than that sets
+ * `--ui-step-shrink: 1` and `--ui-step-min`, and minus and plus give up the difference.
  */
 @Component({
   selector: 'ui-stepper',
@@ -138,6 +139,10 @@ let nextStepperId = 0;
     :host(.fill) .num {
       flex: 1 0 auto;
       min-width: 36px;
+    }
+    :host(.fill) .step {
+      flex-shrink: var(--ui-step-shrink, 0);
+      min-width: var(--ui-step-min, 36px);
     }
     :host(.fill) .num {
       width: 40px;

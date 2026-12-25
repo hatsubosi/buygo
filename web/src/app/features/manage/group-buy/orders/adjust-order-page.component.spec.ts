@@ -672,6 +672,14 @@ describe('AdjustOrderPageComponent', () => {
       expect(getComputedStyle(row.querySelector('ui-field') as HTMLElement).minWidth).toBe('0px');
     });
 
+    it('asks for the ID when 查詢 is pressed on an empty field, and looks nothing up', async () => {
+      const { el, favorites, settle } = await setup({ orderId: null });
+      button(el, '查詢').click();
+      await settle();
+      expect(el.querySelector('.ui-field__error')?.textContent).toContain('請貼上使用者 ID');
+      expect(favorites.lookupUser).not.toHaveBeenCalled();
+    });
+
     it('opens the order of someone who already has one', async () => {
       const { el, manager, favorites, toast, navigate, settle } = await setup({ orderId: null });
       expect(text(el)).toContain('請對方在個人頁複製使用者 ID 給你');

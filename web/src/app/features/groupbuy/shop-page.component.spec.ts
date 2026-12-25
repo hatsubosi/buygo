@@ -871,17 +871,40 @@ describe('an unsaved choice once the group buy has closed', () => {
 
 // The estimate counts held pieces at their own price, so a card that shows
 // another price says why.
+/** What is between the braces of the first `at` rule, without scoping attributes and spaces. */
+function blockOf(css: string, at: string): string {
+  const start = css.indexOf(at);
+  if (start < 0) return '';
+  const open = css.indexOf('{', start);
+  let depth = 0;
+  for (let i = open; i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}' && --depth === 0) {
+      return css.slice(open + 1, i).replace(/\[[^\]]*\]|\s+/g, '');
+    }
+  }
+  return '';
+}
+
 describe('the product list under 360px', () => {
   it('puts each named spec on a row of its own and the stepper under the price', async () => {
     await setup(ShopPageComponent);
     // jsdom applies no media query: read the rules inside it.
     const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
-    const start = css.indexOf('@media (max-width: 359px)');
-    expect(start).toBeGreaterThan(-1);
-    const rules = css.slice(start).replace(/\[[^\]]*\]|\s+/g, '');
+    const rules = blockOf(css, '@media (max-width: 359px)');
     expect(rules).toContain('.specs{grid-template-columns:minmax(0,1fr);}');
     expect(rules).toContain('.meta{grid-column:2/-1;}');
-    expect(rules).toContain('.end{grid-row:3;grid-column:2/-1;');
+    expect(rules).toContain('.end{grid-row:3;grid-column:2/-1;justify-self:end;margin-top:8px;}');
+  });
+
+  it('lets − and ＋ narrow to 40px in a named spec cell, and in no other stepper', async () => {
+    const t = await setup(ShopPageComponent);
+    const step = (card: string) =>
+      getComputedStyle(t.el.querySelector(`[data-testid="product-${card}"] .step`)!);
+    expect(step('shirt').flexShrink).toBe('1');
+    expect(step('shirt').minWidth).toBe('40px');
+    // A product without specs has its stepper in the row, not in a cell.
+    expect(step('snack').minWidth).not.toBe('40px');
   });
 });
 

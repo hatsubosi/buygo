@@ -5,6 +5,13 @@
   min-width: 0;
 }
 
+/* Two cells to a row on a phone are narrower than the stepper's own width:
+   its − and ＋ give up the difference, down to 40px (ui-stepper's hook). */
+:host(.spec--named:not(.spec--detailed)) {
+  --ui-step-shrink: 1;
+  --ui-step-min: 40px;
+}
+
 /* A named spec on the product list: a cell of its own. Chosen, it lights up
    the way every chosen row does (.is-lit, styles/lit.css); its own grey line
    steps aside for that frame. */
