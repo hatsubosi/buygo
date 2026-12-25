@@ -1274,6 +1274,8 @@ describe('a bundle product', () => {
     const t = await setup(ShopPageComponent, { products: [box], order, signedIn: true });
     const card = t.el.querySelector('[data-testid="product-box"]');
     expect(text(card?.querySelector('ui-tag.picked'))).toBe('你認領了 3 個');
+    // The class the stylesheet places a bundle's tag and its price line by.
+    expect(card?.classList.contains('bundle')).toBe(true);
 
     // A claim waiting in the cart counts while the group buy is open.
     TestBed.inject(GroupBuyCart).setClaim('a', 'b2', 1);

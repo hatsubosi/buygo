@@ -86,6 +86,16 @@
   align-self: start;
 }
 
+/* A bundle's tag (「你認領了 N 個」) stays on the name's line; the price and
+   the count of open bundles take the row's whole width under it. */
+:host(.bundle) .end {
+  grid-row: 1;
+}
+
+:host(.bundle) .meta {
+  grid-column: 2 / 4;
+}
+
 /* Without specs, on a phone: the name takes the whole line and the stepper
    sits on the price's line, so a name is not squeezed to six characters. */
 :host(.plain) .title {

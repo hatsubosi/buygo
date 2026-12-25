@@ -44,6 +44,7 @@ import { StockNoteComponent } from './stock-note';
   host: {
     '[class.plain]': 'plain()',
     '[class.is-lit]': 'plain() && chosen() > 0',
+    '[class.bundle]': 'bundle()',
     '[attr.data-testid]': '"product-" + product().id',
   },
   template: `
