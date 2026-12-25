@@ -697,7 +697,7 @@ describe('the VIP panel of a group buy', () => {
     );
   });
 
-  it('leaves the VIP hint out once a set was opened', async () => {
+  it('says nothing about the currency in the VIP hint once a set was opened', async () => {
     const t = await setup({
       gb: groupBuy({ vipExchangeRate: '0.2' }),
       products: [{ bundle: { bundles: [{}] } }],
