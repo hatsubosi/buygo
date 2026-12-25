@@ -19,11 +19,32 @@
   line-height: 1.6;
 }
 
+/* 通知還沒付清的人 goes at the right of the heading, where 訂單 has its
+   action. 付款 is two characters and keeps 3em, which leaves the button room
+   on the heading's row at a width of 320px. */
+ui-page-header {
+  --ui-page-heading-basis: 3em;
+}
+
+/* Under 768px the note of a used button hangs under it, out of the row's
+   height, and the header leaves 25px for it (4px and the note's line). */
+.remind {
+  position: relative;
+}
+
 .remind-note {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
   margin: 0;
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.6;
+  white-space: nowrap;
+}
+
+ui-page-header.noted {
+  padding-bottom: 25px;
 }
 
 /* One person under another, no wider than the other lists of rows. */
@@ -79,7 +100,22 @@ ui-due + .err {
   font-size: 14px;
 }
 
+/* From 768px the note is in the row, before the button. */
 @media (min-width: 768px) {
+  .remind {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .remind-note {
+    position: static;
+  }
+
+  ui-page-header.noted {
+    padding-bottom: 0;
+  }
+
   .acts {
     justify-content: flex-end;
   }

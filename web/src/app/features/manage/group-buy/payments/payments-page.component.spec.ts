@@ -541,9 +541,16 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
       p.textContent?.includes('24 小時內已通知過'),
     );
     expect(note?.className).toBe('remind-note');
+    // Both sit with the heading, like the other tabs' action, not among the list's tools.
+    expect(button(used.el)?.closest('ui-page-header')).not.toBeNull();
+    expect(note?.closest('ui-page-header')).not.toBeNull();
+    expect(used.el.querySelector('.ui-tools [data-testid="remind-unpaid"]')).toBeNull();
+    // The header leaves room for the note that hangs under the button on a phone.
+    expect(used.el.querySelector('ui-page-header')?.classList.contains('noted')).toBe(true);
     TestBed.resetTestingModule();
     const old = await setup({ groupBuy: { ...open, unpaidRemindedAt: hoursAgo(25) } });
     expect(button(old.el)?.disabled).toBe(false);
+    expect(old.el.querySelector('ui-page-header')?.classList.contains('noted')).toBe(false);
   });
 
   it.each([

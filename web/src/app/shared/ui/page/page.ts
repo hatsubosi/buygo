@@ -53,6 +53,8 @@ export class UiPage {
  *
  * `sub` is for a page inside a frame that already shows the `h1` (a tab of a
  * group buy's management, or a page under one): its heading is an `h2`, 20px.
+ * That `h2` keeps 8em before the actions go under it; a page with a short
+ * heading and one action sets `--ui-page-heading-basis` on this element.
  */
 @Component({
   selector: 'ui-page-header',
@@ -116,7 +118,7 @@ export class UiPage {
       overflow-wrap: anywhere;
     }
     h2 {
-      flex-basis: 8em;
+      flex-basis: var(--ui-page-heading-basis, 8em);
       font-size: 20px;
     }
     /* The frame above ends in a line (the tabs): keep the row clear of what follows. */
