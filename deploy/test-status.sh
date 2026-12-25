@@ -246,6 +246,7 @@ check "preview tags: another address" "$NO_TAG" "$(judge_preview https://example
 check "preview tags: no page" "$NO_TAG" "$(judge_preview https://example.org 200 '')"
 check "preview tags: no answer" "ATTENTION  preview tags: https://example.org/ could not be fetched" "$(judge_preview https://example.org 000 '')"
 check "preview tags: another status" "ATTENTION  preview tags: https://example.org/ answered 502 (expected 200)" "$(judge_preview https://example.org 502 '')"
+check "preview tags: another status with the tag in its page" "ATTENTION  preview tags: https://example.org/ answered 502 (expected 200)" "$(judge_preview https://example.org 502 "<head>$TAG</head>")"
 check "certificate 60 days" "OK         certificate: 60 days left" "$(judge_certificate 60)"
 check "certificate 14 days" "OK" "$(judge_certificate 14 | awk '{ print $1 }')"
 check "certificate 13 days" "ATTENTION" "$(judge_certificate 13 | awk '{ print $1 }')"
