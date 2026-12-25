@@ -43,6 +43,17 @@ export class ChangeFlow<T> {
 
   constructor(private readonly options: FlowOptions<T>) {}
 
+  /** Back to nothing chosen: the drawing and what was said go, and a read under way is dropped. */
+  clear(): void {
+    this.current++;
+    this.drawn.set(null);
+    this.reading.set(false);
+    this.readError.set('');
+    this.error.set('');
+    this.notice.set('');
+    this.conflicts.set([]);
+  }
+
   /** Reads and redraws; an older read that answers late is dropped. */
   async load(): Promise<void> {
     const mine = ++this.current;

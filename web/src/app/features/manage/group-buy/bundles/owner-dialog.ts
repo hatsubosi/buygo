@@ -46,6 +46,8 @@ import { ChangeFlow } from './change-flow';
 import { FindUserComponent, type PickedUser } from './find-user';
 import { FlowStatusComponent } from './flow-status';
 
+let nextId = 0;
+
 export interface OwnerDialogData {
   /** `appoint` opens a new bundle of the product; `change` gives one a new owner. */
   mode: 'appoint' | 'change';
@@ -94,8 +96,8 @@ interface Drawn {
       <div class="body">
         @if (claimers().length) {
           <div>
-            <p>這一套的認領人</p>
-            <div class="ui-rows" role="radiogroup" aria-label="這一套的認領人">
+            <p [id]="labelId">這一套的認領人</p>
+            <div class="ui-rows" role="radiogroup" [attr.aria-labelledby]="labelId">
               @for (c of claimers(); track c.userId) {
                 <ui-choice
                   ><input
@@ -114,12 +116,13 @@ interface Drawn {
             class="others"
             type="button"
             [attr.aria-expanded]="others()"
+            [attr.aria-controls]="otherId"
             (click)="toggleOthers()"
           >
             其他人
           </button>
         }
-        <div [hidden]="claimers().length > 0 && !others()" data-testid="other-user">
+        <div [id]="otherId" [hidden]="claimers().length > 0 && !others()" data-testid="other-user">
           <app-find-user
             [label]="appoint ? '主人的使用者 ID' : '新主人的使用者 ID'"
             [lookup]="data.lookupUser"
@@ -184,6 +187,8 @@ export class OwnerDialogComponent {
   /** The ID field changed since its lookup: what is drawn is about another text. */
   protected readonly edited = signal(false);
 
+  protected readonly labelId = `owner-claimers-${nextId}`;
+  protected readonly otherId = `owner-other-${nextId++}`;
   private readonly injector = inject(Injector);
   private readonly finder = viewChild.required(FindUserComponent);
   private readonly bundle = signal(this.data.bundle);
@@ -251,7 +256,18 @@ export class OwnerDialogComponent {
     this.others.update((open) => !open);
     if (this.others()) {
       afterNextRender(() => this.finder().focus(), { injector: this.injector });
+    } else {
+      this.closeOthers();
     }
+  }
+
+  /** Empties the ID field; with no claimer picked, what the field had drawn goes too. */
+  private closeOthers(): void {
+    this.finder().clear();
+    this.edited.set(false);
+    if (this.chosen()) return;
+    this.user = null;
+    this.flow.clear();
   }
 
   private pick(user: PickedUser): void {

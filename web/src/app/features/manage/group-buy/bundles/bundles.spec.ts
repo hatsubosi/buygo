@@ -727,6 +727,53 @@ describe('the claimers offered by 換主人', () => {
     t.el.remove();
   });
 
+  it('names the list by its visible label, and 其他人 by what it reveals', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    const group = must(t.el.querySelector('[role="radiogroup"]'));
+    const label = group.getAttribute('aria-labelledby');
+    expect(t.el.querySelector(`#${label}`)?.textContent).toBe('這一套的認領人');
+    expect(must(t.button('其他人')).getAttribute('aria-controls')).toBe(otherUser(t.el).id);
+    expect(otherUser(t.el).id).not.toBe('');
+  });
+
+  it('confirms a claimer picked after 其他人 was typed in and closed', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    const field = () => must(t.el.querySelector<HTMLInputElement>('[data-testid="user-id"]'));
+    await t.click('其他人');
+    await t.type('u-other');
+    await t.click('其他人');
+    expect(field().value).toBe('');
+    radio(t.el).click();
+    await t.settle();
+    expect(t.text('change-text')).toContain('換成「小華」');
+    expect(t.button('換主人')?.disabled).toBe(false);
+  });
+
+  it('drops a looked-up user and the field error when 其他人 closes', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    await t.click('其他人');
+    await t.find('u-zhe');
+    expect(t.text('change-text')).not.toBe('');
+    await t.click('其他人');
+    expect(t.text('change-text')).toBe('');
+    expect(t.button('換主人')?.disabled).toBe(true);
+    await t.click('其他人');
+    await t.find('');
+    expect(t.el.textContent).toContain('請貼上使用者 ID');
+    await t.click('其他人');
+    expect(t.el.textContent).not.toContain('請貼上使用者 ID');
+  });
+
+  it('keeps a picked claimer when 其他人 is opened and closed untouched', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    radio(t.el).click();
+    await t.settle();
+    await t.click('其他人');
+    await t.click('其他人');
+    expect(radio(t.el).checked).toBe(true);
+    expect(t.button('換主人')?.disabled).toBe(false);
+  });
+
   it('shows the ID field directly, with no list, when nobody else claimed', async () => {
     const alone = openOne({ pieces: [{ specId: 'a', total: 2, shares: [shareOf(MEI, 'i1')] }] });
     const t = await render(OwnerDialogComponent, ownerData({ bundle: alone }));
@@ -1192,6 +1239,21 @@ describe('the bundles on 到貨進度', () => {
     TestBed.resetTestingModule();
     const archived = await setup([openOne()], true);
     expect(archived.buttons()).toEqual(['看子項目：公仔盒 第 1 套']);
+  });
+
+  it('gives 換主人 the bundle, so its other claimers are offered', async () => {
+    const t = await setup([openOne()]);
+    const dialog = TestBed.inject(UiDialog);
+    const open = vi.spyOn(dialog, 'open').mockReturnValue({ closed: NEVER } as never);
+    must(t.el.querySelector<HTMLButtonElement>('[aria-label="換主人：公仔盒 第 1 套"]')).click();
+    const data = open.mock.calls[0][1]?.data as OwnerDialogData;
+    TestBed.resetTestingModule();
+    const owner = await render(OwnerDialogComponent, data);
+    expect(
+      [...owner.el.querySelectorAll('[role="radiogroup"] ui-choice')].map((r) =>
+        r.textContent?.trim(),
+      ),
+    ).toEqual(['小華\u30001 個']);
   });
 
   it('gives the fail dialog a read of its own, asked for when it opens', async () => {

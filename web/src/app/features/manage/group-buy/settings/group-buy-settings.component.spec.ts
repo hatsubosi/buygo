@@ -697,6 +697,21 @@ describe('the VIP panel of a group buy', () => {
     );
   });
 
+  it('leaves the VIP hint out once a set was opened', async () => {
+    const t = await setup({
+      gb: groupBuy({ vipExchangeRate: '0.2' }),
+      products: [{ bundle: { bundles: [{}] } }],
+    });
+    expect(currencyHint(t.el)).toBeUndefined();
+  });
+
+  it('leaves the VIP hint out on an archived group buy', async () => {
+    const t = await setup({
+      gb: groupBuy({ vipExchangeRate: '0.2', effectiveStatus: LifecycleStatus.ARCHIVED }),
+    });
+    expect(currencyHint(t.el)).toBeUndefined();
+  });
+
   it('says nothing by the currency without a VIP rate', async () => {
     const t = await setup();
     expect(currencyHint(t.el)).toBeUndefined();
