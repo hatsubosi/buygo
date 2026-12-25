@@ -321,3 +321,24 @@ func TestPictureRefs_ReleaseDoesNotHang(t *testing.T) {
 		t.Fatal("release still waits for a database that does not answer")
 	}
 }
+
+// The row that records a cover's JPEG copy names the file by uuid; it must not
+// keep the picture from being cleared.
+func TestRule_PV09_RowIsNoReference(t *testing.T) {
+	s := newPictureSeed(t)
+	rows := NewImagePreviewRepository(s.db)
+	key := pictureKey("previewed")
+	at := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+	require.NoError(t, rows.SaveCopy(context.Background(), image.FileID(key), 1200, 600, at))
+	check(t, NewPictureRefRepository(s.db), key, false, "only its preview row names it")
+
+	require.NoError(t, rows.SaveCopy(context.Background(), image.FileID(key), 800, 400, at.Add(time.Hour)), "writing it again replaces it")
+	var got []struct {
+		Width, Height int
+		CreatedAt     time.Time
+	}
+	require.NoError(t, s.db.Raw(`SELECT width, height, created_at FROM image_previews`).Scan(&got).Error)
+	require.Len(t, got, 1)
+	assert.Equal(t, []int{800, 400}, []int{got[0].Width, got[0].Height})
+	assert.True(t, got[0].CreatedAt.Equal(at.Add(time.Hour)))
+}

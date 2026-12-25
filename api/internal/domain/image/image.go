@@ -56,6 +56,22 @@ var keyPattern = regexp.MustCompile(`^(cover|product|spec)/([0-9a-f]{8}-[0-9a-f]
 // else in a bucket is not an upload of this application.
 func ValidKey(key string) bool { return keyPattern.MatchString(key) }
 
+// CopyKey is the key of the JPEG copy of the cover at webpKey, "" when
+// webpKey is not a cover's key.
+func CopyKey(webpKey string) string {
+	m := keyPattern.FindStringSubmatch(webpKey)
+	if m == nil || m[1] != string(PurposeCover) {
+		return ""
+	}
+	return strings.TrimSuffix(webpKey, ".webp") + ".jpg"
+}
+
+// Copy is the JPEG copy of a cover, with its size in pixels.
+type Copy struct {
+	Data          []byte
+	Width, Height int
+}
+
 var copyKeyPattern = regexp.MustCompile(`^cover/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$`)
 
 // ValidCopyKey reports whether key is that of the JPEG copy of a cover: the
@@ -167,6 +183,10 @@ type Converter interface {
 	// Convert answers ErrUnreadable, ErrTooLarge, or ctx's error when it is
 	// cancelled while waiting for its turn.
 	Convert(ctx context.Context, file []byte) ([]byte, error)
+	// ConvertCover is Convert for a cover: it also makes the JPEG copy, the
+	// long edge at most 1200, transparency on white. copied is nil when only
+	// the copy could not be made; that is not an error.
+	ConvertCover(ctx context.Context, file []byte) (webp []byte, copied *Copy, err error)
 }
 
 // Store is the S3-compatible object storage images go to. Only the API

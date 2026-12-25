@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"log/slog"
 
 	"github.com/kolesa-team/go-webp/v2/decoder"
 	"github.com/kolesa-team/go-webp/v2/encoder"
@@ -24,6 +25,9 @@ const (
 	// quality was picked by looking at photos and at packaging with small
 	// print.
 	quality = 85
+	// maxCopyEdge and copyQuality are those of the JPEG copy of a cover.
+	maxCopyEdge = 1200
+	copyQuality = 85
 	// maxKept is the largest finished WebP stored without compressing it
 	// again.
 	maxKept = 1 << 20
@@ -59,43 +63,60 @@ func New() *Converter {
 // checked before any pixel is unpacked. A lossy WebP that already is what
 // would be stored is returned as it is, so it does not lose quality again.
 func (c *Converter) Convert(ctx context.Context, file []byte) ([]byte, error) {
+	webp, _, err := c.convert(ctx, file, false)
+	return webp, err
+}
+
+// ConvertCover implements domain.Converter. The copy is made after the WebP
+// is encoded, within the same share of the memory budget.
+func (c *Converter) ConvertCover(ctx context.Context, file []byte) ([]byte, *domain.Copy, error) {
+	return c.convert(ctx, file, true)
+}
+
+func (c *Converter) convert(ctx context.Context, file []byte, cover bool) ([]byte, *domain.Copy, error) {
 	src, err := inspect(file)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if src.width <= 0 || src.height <= 0 {
-		return nil, domain.ErrUnreadable
+		return nil, nil, domain.ErrUnreadable
 	}
 	if src.width > domain.MaxPixels/src.height {
-		return nil, domain.ErrTooLarge
+		return nil, nil, domain.ErrTooLarge
 	}
 	need := src.need()
 	if need > memoryBudget {
-		return nil, domain.ErrTooLarge
+		return nil, nil, domain.ErrTooLarge
 	}
 	if err := c.memory.Acquire(ctx, need); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer c.memory.Release(need)
 
 	// From here on the work is done whatever comes of it.
 	m, err := src.decode()
 	if err != nil {
-		return nil, unpacked(unreadable(err))
+		return nil, nil, unpacked(unreadable(err))
 	}
 	// The header's size is what the limits were checked against.
 	if m.Bounds().Size() != image.Pt(src.width, src.height) {
-		return nil, unpacked(unreadable(fmt.Errorf("header says %dx%d, pixels are %v", src.width, src.height, m.Bounds().Size())))
+		return nil, nil, unpacked(unreadable(fmt.Errorf("header says %dx%d, pixels are %v", src.width, src.height, m.Bounds().Size())))
 	}
 	if src.finished {
-		return file, nil
+		if !cover {
+			return file, nil, nil
+		}
+		return file, makeCopy(shrink(m, maxLongEdge), src.profile), nil
 	}
-	small := turn(shrink(m), src.orientation)
+	small := turn(shrink(m, maxLongEdge), src.orientation)
 	out, err := encode(ctx, small, src.profile)
 	if err != nil {
-		return nil, unpacked(err)
+		return nil, nil, unpacked(err)
 	}
-	return out, nil
+	if !cover {
+		return out, nil, nil
+	}
+	return out, makeCopy(small, src.profile), nil
 }
 
 func unpacked(cause error) error {
@@ -176,15 +197,15 @@ const (
 	stripMemory = 16 << 20
 )
 
-// shrink returns m with its long edge at most maxLongEdge. It scales first
+// shrink returns m with its long edge at most longEdge. It scales first
 // the width and then the height, a strip at a time: draw's scaler keeps 32
 // bytes for each pixel of the result's width and the source's height, 300 MB
 // for a 36-megapixel photo.
-func shrink(m image.Image) *image.RGBA {
+func shrink(m image.Image, longEdge int) *image.RGBA {
 	b := m.Bounds()
 	w, h := b.Dx(), b.Dy()
-	if long := max(w, h); long > maxLongEdge {
-		w, h = max(1, (w*maxLongEdge+long/2)/long), max(1, (h*maxLongEdge+long/2)/long)
+	if long := max(w, h); long > longEdge {
+		w, h = max(1, (w*longEdge+long/2)/long), max(1, (h*longEdge+long/2)/long)
 	}
 	if w == b.Dx() && h == b.Dy() {
 		out := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -204,6 +225,31 @@ func shrink(m image.Image) *image.RGBA {
 		draw.CatmullRom.Scale(out, image.Rect(x, 0, end, h), narrow, image.Rect(x, 0, end, b.Dy()), draw.Src, nil)
 	}
 	return out
+}
+
+// makeCopy gives the JPEG copy of the upright picture m, nil when it could
+// not be encoded. It writes over m's pixels, so m is of no other use after.
+func makeCopy(m *image.RGBA, profile []byte) *domain.Copy {
+	if max(m.Rect.Dx(), m.Rect.Dy()) > maxCopyEdge {
+		m = shrink(m, maxCopyEdge)
+	}
+	// JPEG has no transparency. The pixels are alpha-premultiplied, so what
+	// white adds to each channel is what the alpha lacks.
+	for i := 0; i < len(m.Pix); i += 4 {
+		if a := m.Pix[i+3]; a != 0xFF {
+			rest := 0xFF - a
+			m.Pix[i] += rest
+			m.Pix[i+1] += rest
+			m.Pix[i+2] += rest
+			m.Pix[i+3] = 0xFF
+		}
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, m, &jpeg.Options{Quality: copyQuality}); err != nil {
+		slog.Warn("The JPEG copy of a cover was not made", "error", err)
+		return nil
+	}
+	return &domain.Copy{Data: withProfile(out.Bytes(), profile), Width: m.Rect.Dx(), Height: m.Rect.Dy()}
 }
 
 // turn applies an EXIF orientation.

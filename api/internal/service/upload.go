@@ -38,6 +38,16 @@ type UploadQuota interface {
 	Full(ctx context.Context, userID string, now time.Time) (bool, error)
 }
 
+// PictureCopies records which covers have a JPEG copy, by the uuid of the
+// cover's file.
+type PictureCopies interface {
+	SaveCopy(ctx context.Context, fileID string, width, height int, at time.Time) error
+}
+
+// copyTimeout bounds storing the copy of a cover and writing its row,
+// together: the upload holds its seat meanwhile (UP-03).
+const copyTimeout = 5 * time.Second
+
 // UploadService takes uploaded images (A-16b).
 type UploadService struct {
 	store   image.Store // nil: uploads disabled
@@ -46,14 +56,16 @@ type UploadService struct {
 	manages managesAnythingChecker
 	now     func() time.Time
 	quota   UploadQuota
+	copies  PictureCopies
 }
 
 // NewUploadService creates the service. A nil store disables uploads:
 // UploadImage then answers FailedPrecondition (A-13, development without the
 // storage settings). manages answers whether a user runs any group buy or
-// event; quota counts each person's uploads.
-func NewUploadService(store image.Store, base image.PublicBase, convert image.Converter, manages managesAnythingChecker, quota UploadQuota, now func() time.Time) *UploadService {
-	return &UploadService{store: store, base: base, convert: convert, manages: manages, now: now, quota: quota}
+// event; quota counts each person's uploads; copies records the covers that
+// have a JPEG copy.
+func NewUploadService(store image.Store, base image.PublicBase, convert image.Converter, manages managesAnythingChecker, quota UploadQuota, copies PictureCopies, now func() time.Time) *UploadService {
+	return &UploadService{store: store, base: base, convert: convert, manages: manages, now: now, quota: quota, copies: copies}
 }
 
 // UploadedImage is a stored image: attach Key; PublicURL shows it.
@@ -149,7 +161,13 @@ func (s *UploadService) UploadImage(ctx context.Context, purpose image.Purpose, 
 		}
 	}()
 
-	webp, err := s.convert.Convert(ctx, file)
+	var webp []byte
+	var copied *image.Copy
+	if purpose == image.PurposeCover {
+		webp, copied, err = s.convert.ConvertCover(ctx, file)
+	} else {
+		webp, err = s.convert.Convert(ctx, file)
+	}
 	counts = errors.Is(err, image.ErrUnpacked)
 	switch {
 	case errors.Is(err, image.ErrUnreadable):
@@ -163,7 +181,24 @@ func (s *UploadService) UploadImage(ctx context.Context, purpose image.Purpose, 
 	if err := s.store.Put(ctx, key, webp); err != nil {
 		return nil, unavailableStorage(err)
 	}
+	if copied != nil {
+		s.storeCopy(ctx, key, copied)
+	}
 	return &UploadedImage{Key: key, PublicURL: s.base.URL(key, "")}, nil
+}
+
+// storeCopy stores the JPEG copy of the cover at key, then records it
+// (PV-07). A failure is logged and the upload goes on without the copy.
+func (s *UploadService) storeCopy(ctx context.Context, key string, copied *image.Copy) {
+	ctx, cancel := context.WithTimeout(ctx, copyTimeout)
+	defer cancel()
+	if err := s.store.Put(ctx, image.CopyKey(key), copied.Data); err != nil {
+		slog.Warn("The JPEG copy of a cover was not stored", "error", err)
+		return
+	}
+	if err := s.copies.SaveCopy(ctx, image.FileID(key), copied.Width, copied.Height, s.now()); err != nil {
+		slog.Warn("The JPEG copy of a cover was not recorded", "error", err)
+	}
 }
 
 // exhausted is a limit reached, with the message the user sees.

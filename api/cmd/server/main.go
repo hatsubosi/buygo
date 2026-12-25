@@ -140,7 +140,8 @@ func main() {
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, gbOptions...)
 	eventSvc := service.NewEventService(eventRepo, time.Now, eventOptions...)
 	uploadSvc := service.NewUploadService(imageStore, imageBase, webpconv.New(), groupBuyRepo,
-		memory.NewWindowCounter(service.MaxUploadsPerDay, service.UploadWindow), time.Now)
+		memory.NewWindowCounter(service.MaxUploadsPerDay, service.UploadWindow),
+		postgres.NewImagePreviewRepository(database), time.Now)
 
 	// 6. Handlers
 	userHandler := handler.NewUserHandler(userSvc,

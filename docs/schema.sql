@@ -611,6 +611,15 @@ CREATE INDEX notifications_due_idx ON notifications (not_before) WHERE done_at I
 CREATE INDEX notifications_user_idx ON notifications (user_id);
 CREATE INDEX notifications_subject_idx ON notifications (kind, subject_id, created_at);
 
+-- 上傳封面的 JPEG 副本，給連結預覽用（PV-07）。file_id 是封面物件鍵裡的檔案 uuid。型別一定要是 uuid：
+-- prune-images 把每個文字欄位裡的 uuid 都當成在用那張圖（UP-05）。沒有外鍵。
+CREATE TABLE image_previews (
+    file_id    uuid PRIMARY KEY,
+    width      integer NOT NULL CHECK (width BETWEEN 1 AND 1200),
+    height     integer NOT NULL CHECK (height BETWEEN 1 AND 1200),
+    created_at timestamptz NOT NULL
+);
+
 -- 實作上需要、另外加的欄位（決定記在 decisions.md）：
 --   users 的 default_contact_platform / default_contact_handle（預設的聯絡方式）
 --   user_identities 的 UNIQUE (user_id, provider) 與 provider 的 'dev'（開發用假登入）

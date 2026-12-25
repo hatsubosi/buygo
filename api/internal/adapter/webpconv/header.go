@@ -257,6 +257,21 @@ func orientation(exif []byte) int {
 	return 1
 }
 
+// withProfile puts a colour profile into a JPEG, as one APP2 segment right
+// after the start marker; a profile of at most maxProfile fits one. A nil
+// profile leaves the file as it is.
+func withProfile(jpg, profile []byte) []byte {
+	if profile == nil {
+		return jpg
+	}
+	const head = "ICC_PROFILE\x00\x01\x01" // part 1 of 1
+	out := append(make([]byte, 0, len(jpg)+len(profile)+4+len(head)), jpg[:2]...)
+	out = append(out, 0xFF, 0xE2)
+	out = binary.BigEndian.AppendUint16(out, uint16(2+len(head)+len(profile))) // #nosec G115 -- at most maxProfile and a few bytes.
+	out = append(append(out, head...), profile...)
+	return append(out, jpg[2:]...)
+}
+
 // maxProfile is the largest colour profile kept; a camera's or screen's is a
 // few KB.
 const maxProfile = 32 << 10

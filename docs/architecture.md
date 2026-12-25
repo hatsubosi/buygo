@@ -101,6 +101,10 @@ the key `<purpose>/<user ID>/<random UUID>.webp` (`adapter/webpconv`, `adapter/s
 public address. That address is `BUYGO_IMAGE_PUBLIC_BASE_URL` plus the key: a custom domain on R2, or `<site origin>/images/<key>` when
 Caddy serves a SeaweedFS container on the host. When a group buy refers to an image key, the API checks that the key is the caller's and the object exists.
 
+A cover also gets a JPEG copy for link previews, long side at most 1200 pixels, under the same key ending in `.jpg`, and its size is
+recorded in `image_previews`. The upload succeeds without them when storing either fails. A copy's key cannot be attached to anything,
+and `prune-images` moves and deletes a copy along with its WebP.
+
 ## Time zones
 
 The database stores instants. Each event stores its own IANA time zone; `BUYGO_DEFAULT_TIME_ZONE` (default `Asia/Taipei`) is where a

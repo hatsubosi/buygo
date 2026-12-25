@@ -457,5 +457,6 @@
 
 | 編號  | 規則 | 測試名稱 |
 | ----- | ---- | -------- |
+| PV-07 | 上傳封面（不是商品或規格圖）時，除了 WebP 另存一份同名的 `.jpg` 副本（長邊 1200 以內、不放大不裁切、透明處墊白、JPEG 品質 85、非 sRGB 的色彩描述檔保留），寬高記在 `image_previews`。順序是 WebP → 副本 → 資料列，後兩步共用 5 秒的期限；副本做不出來、存不進去或寫不了列，上傳照樣成功（WebP 存不進去則照舊失敗）。一次上傳只算一次每日次數；副本的鍵不能掛到任何地方（→ A-16b） | `TestRule_PV07_CoverGetsACopy`、`TestRule_PV07_ProductHasNone`、`TestRule_PV07_FailedCopyKeepsTheUpload`、`TestRule_PV07_CopyKeyCannotBeAttached` |
 | PV-08 | 封面的 JPEG 副本（鍵是原圖的鍵把 `.webp` 換成 `.jpg`）在清圖片時跟著原圖走：原圖還在原處，副本不搬；原圖還在原處或 `trash/`，副本不永久刪除。每一步都先做完全部原圖才做副本；原圖的某一步失敗時，原處與 `trash/` 都算還在。原圖在這次移進 `trash/` 的，副本同一次跟著移，不看副本的 48 小時；原圖早就不在原處的，副本滿 48 小時才移（`--max-move` 的 N 不算這些）。引用一律用原圖的鍵問：原圖被引用時，`trash/` 裡的副本搬回（→ A-16c） | `TestRule_PV08_CopyFollowsItsPicture`、`TestRule_PV08_MaxMoveDoesNotSplitThePair`、`TestRule_PV08_CopyOutlivesThePictureInTrash`、`TestRule_PV08_FailedMoveKeepsTheCopy`、`TestRule_PV08_ReattachedPictureKeepsItsCopy` |
-| PV-09 | 副本不影響清圖片對原圖的判斷：20% 的分子與分母、報告的原處與 `trash/` 張數、`--max-move` 的 N 都只數原圖，副本的數目另列一行 `preview copies`。搬回時原處已有副本就留著原處的，大小不同不算失敗；副本移進 `trash/` 時蓋掉那裡的舊副本（副本可以重做） | `TestRule_PV09_CopiesAreNotCountedInTheFifth`、`TestRule_PV09_CopyOfAnotherSizeIsNoFailure` |
+| PV-09 | 副本不影響清圖片對原圖的判斷：20% 的分子與分母、報告的原處與 `trash/` 張數、`--max-move` 的 N 都只數原圖，副本的數目另列一行 `preview copies`。搬回時原處已有副本就留著原處的，大小不同不算失敗；副本移進 `trash/` 時蓋掉那裡的舊副本（副本可以重做）。`image_previews` 的列不算引用 | `TestRule_PV09_CopiesAreNotCountedInTheFifth`、`TestRule_PV09_CopyOfAnotherSizeIsNoFailure`、`TestRule_PV09_RowIsNoReference` |

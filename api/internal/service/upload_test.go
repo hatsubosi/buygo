@@ -61,7 +61,7 @@ func newUploadEnv(t *testing.T) *uploadEnv {
 		db:     db,
 		clk:    clk,
 		bucket: bucket,
-		up:     service.NewUploadService(bucket.Store, testImageBase, webpconv.New(), repo, newUploadQuota(), clk.Now),
+		up:     service.NewUploadService(bucket.Store, testImageBase, webpconv.New(), repo, newUploadQuota(), postgres.NewImagePreviewRepository(db), clk.Now),
 		gbs:    service.NewGroupBuyService(repo, clk.Now, service.WithImageStore(bucket.Store)),
 		org:    org,
 		orgCtx: fixtures.AuthContext(org),
@@ -296,7 +296,7 @@ func TestUploadImage_DisabledWithoutStorage(t *testing.T) {
 	org := fixtures.AuthContext(fixtures.User(t, db, "organizer", user.RoleOrganizer))
 	orgUser := fixtures.ID("organizer")
 
-	up := service.NewUploadService(nil, "", webpconv.New(), repo, newUploadQuota(), time.Now)
+	up := service.NewUploadService(nil, "", webpconv.New(), repo, newUploadQuota(), nil, time.Now)
 	_, err := up.UploadImage(org, image.PurposeCover, tiny)
 	assert.ErrorIs(t, err, service.ErrFailedPrecondition)
 
@@ -382,7 +382,7 @@ func TestAttachImages_StorageRequestsAreBounded(t *testing.T) {
 func TestUploadImage_FailedStoreGivesTheCountBack(t *testing.T) {
 	e := newUploadEnv(t)
 	store := &countingStore{Store: e.bucket.Store, failPut: errors.New("https://secret-endpoint: 503")}
-	up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), newUploadQuota(), e.clk.Now)
+	up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), newUploadQuota(), postgres.NewImagePreviewRepository(e.db), e.clk.Now)
 	for i := 0; i < 3; i++ {
 		_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 		require.ErrorIs(t, err, service.ErrUnavailable)
@@ -412,7 +412,7 @@ func (brokenQuota) Full(context.Context, string, time.Time) (bool, error) {
 func TestUploadImage_RefusedWhenTheCountIsUnknown(t *testing.T) {
 	e := newUploadEnv(t)
 	store := &countingStore{Store: e.bucket.Store}
-	up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), brokenQuota{}, e.clk.Now)
+	up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), brokenQuota{}, postgres.NewImagePreviewRepository(e.db), e.clk.Now)
 	_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 	require.ErrorIs(t, err, service.ErrUnavailable)
 	assert.NotContains(t, err.Error(), "10.1.2.3", "the cause stays in the log")
@@ -426,7 +426,7 @@ func TestRule_UP01_DailyLimitAcrossInstances(t *testing.T) {
 	granted := func(a, b service.UploadQuota) int {
 		n := 0
 		for _, q := range []service.UploadQuota{a, b} {
-			up := service.NewUploadService(e.bucket.Store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), q, e.clk.Now)
+			up := service.NewUploadService(e.bucket.Store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), q, postgres.NewImagePreviewRepository(e.db), e.clk.Now)
 			for range service.MaxUploadsPerDay + 1 {
 				if _, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny); err == nil {
 					n++
@@ -493,7 +493,7 @@ func TestRule_UP02_DailyCountAskedBeforeTheBody(t *testing.T) {
 
 	t.Run("an unknown count does not refuse; the take decides", func(t *testing.T) {
 		store := &countingStore{Store: e.bucket.Store}
-		up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), brokenQuota{}, e.clk.Now)
+		up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), brokenQuota{}, postgres.NewImagePreviewRepository(e.db), e.clk.Now)
 		assert.NoError(t, up.HasRoom(e.orgCtx))
 		_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 		assert.ErrorIs(t, err, service.ErrUnavailable)
