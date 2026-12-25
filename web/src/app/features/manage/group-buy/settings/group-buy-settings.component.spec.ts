@@ -810,6 +810,23 @@ describe('the VIP panel of a group buy', () => {
     expect(currency(t.el).selectedOptions[0].value).toBe('KRW');
   });
 
+  it('holds the currency again after a successful 儲存 under a rate', async () => {
+    const t = await setup();
+    await pick(t, 'KRW');
+    await saveRate(t);
+    await pick(t, 'JPY');
+    t.type(t.input('標題'), '新的名稱');
+    await t.settle();
+    expect(currency(t.el).disabled).toBe(false);
+    t.groupBuys.updateGroupBuy.mockImplementation(async (_id: string, s: GroupBuySettings) =>
+      groupBuy({ settings: s, vipExchangeRate: '0.2' }),
+    );
+    t.click('儲存');
+    await t.settle();
+    await t.settle();
+    expect(currency(t.el).disabled).toBe(true);
+  });
+
   it('holds the currency again after 還原 under a rate', async () => {
     const t = await setup();
     await pick(t, 'KRW');
