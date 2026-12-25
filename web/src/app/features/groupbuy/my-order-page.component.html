@@ -222,9 +222,6 @@
 
       <div uiSide class="stack">
         @if (balance(); as b) {
-          @if (fallNote()) {
-            <p class="muted small" data-testid="fall-note">{{ fallNote() }}</p>
-          }
           <ui-summary heading="金額">
             @for (r of amounts(); track $index) {
               <ui-summary-line [label]="r.label" [value]="r.value">
@@ -247,6 +244,9 @@
             />
             @if (laterNote()) {
               <p class="muted small later">出貨時才收款：先不用付，出貨前這裡會顯示應付多少。</p>
+            }
+            @if (fallNote()) {
+              <p class="muted small later" data-testid="fall-note">{{ fallNote() }}</p>
             }
           </ui-summary>
         }

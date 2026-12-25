@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 
 import type { Product } from '../../core/api/gen/buygo/v1/groupbuy_pb';
-import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { claimedOfSpecInOrder, GroupBuyCart } from '../../core/groupbuy/cart';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { ProductImageComponent } from './product-image';
 import { PriceLabelComponent } from './price-label';
@@ -91,6 +91,8 @@ import { StockNoteComponent } from './stock-note';
       <ui-tag class="end picked" tone="selected"
         >{{ closed() ? '已訂' : '已選' }} {{ chosen() }}</ui-tag
       >
+    } @else if (bundle() && claimed() > 0) {
+      <ui-tag class="end picked" tone="selected">你認領了 {{ claimed() }} 個</ui-tag>
     }
     @if (!plain() && !bundle()) {
       <div class="specs" [class.specs--rows]="!columns()" data-testid="specs">
@@ -143,5 +145,19 @@ export class ProductCardComponent {
   /** How many of it: chosen while open, ordered once nothing can change. */
   protected readonly chosen = computed(() =>
     productCount(this.product(), this.closed() ? this.cart.ordered() : this.cart.quantities()),
+  );
+  /**
+   * How many pieces of a bundle product the member claimed over its bundles:
+   * with what waits in the cart while open, from the order once closed.
+   */
+  protected readonly claimed = computed(() =>
+    this.product().specs.reduce(
+      (n, spec) =>
+        n +
+        (this.closed()
+          ? claimedOfSpecInOrder(this.cart.order(), spec.id)
+          : this.cart.claimedOfSpec(spec.id)),
+      0,
+    ),
   );
 }

@@ -1250,4 +1250,40 @@ describe('a bundle product', () => {
     expect(t.el.textContent).not.toContain('種規格');
     expect(t.el.textContent).not.toContain('這項商品已選');
   });
+
+  it('says on the group-buy page how many pieces the member claimed', async () => {
+    const claim = (id: string, specId: string, o: Record<string, unknown> = {}) => ({
+      id,
+      specId,
+      productId: 'box',
+      bundleId: 'b1',
+      bundleNumber: 1,
+      quantity: 1,
+      status: OrderItemStatus.UNORDERED,
+      ...o,
+    });
+    const order = create(OrderSchema, {
+      id: 'o1',
+      groupBuyId: 'g1',
+      items: [
+        claim('i1', 'a', { quantity: 2 }),
+        claim('i2', 'b', { bundleId: 'b2', bundleNumber: 2 }),
+        claim('i3', 'b', { bundleFallback: true }),
+      ],
+    });
+    const t = await setup(ShopPageComponent, { products: [box], order, signedIn: true });
+    const card = t.el.querySelector('[data-testid="product-box"]');
+    expect(text(card?.querySelector('ui-tag.picked'))).toBe('你認領了 3 個');
+  });
+
+  it('has no such tag on a bundle the member claimed nothing of', async () => {
+    const t = await setup(ShopPageComponent, { products: [box] });
+    expect(t.el.querySelector('[data-testid="product-box"] ui-tag.picked')).toBeNull();
+  });
+
+  it('writes the bundle tag and its note with no dot between them', async () => {
+    const t = await setup(ProductPageComponent, { products: [box], productId: 'box' });
+    const note = t.el.querySelector('[data-testid="bundle-note"]');
+    expect(note?.previousElementSibling?.matches('ui-tag')).toBe(true);
+  });
 });

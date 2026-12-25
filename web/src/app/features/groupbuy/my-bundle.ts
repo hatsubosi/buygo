@@ -146,12 +146,8 @@ export class MyBundleComponent {
   protected readonly title = computed(
     () => `${this.owned().productName}・第 ${this.owned().number} 套`,
   );
-  protected readonly claimedRows = computed(() =>
-    inSubItemOrder(itemRows(this.mine().filter((i) => !i.bundleFallback)), this.products()),
-  );
-  protected readonly fallenRows = computed(() =>
-    inSubItemOrder(itemRows(this.mine().filter((i) => i.bundleFallback)), this.products()),
-  );
+  protected readonly claimedRows = computed(() => this.rows(false));
+  protected readonly fallenRows = computed(() => this.rows(true));
   protected readonly state = computed(() => {
     const o = this.owned();
     return bundleStateText({ failed: false, settled: o.settled || o.ordered }, this.open());
@@ -168,4 +164,13 @@ export class MyBundleComponent {
   protected readonly fallAmount = computed(() => formatTwd(this.owned().fallAmount));
   protected readonly total = computed(() => formatTwd(this.owned().ownerTotal));
   protected readonly reason = computed(() => cannotCancelText(this.owned(), this.open()));
+
+  /** The claimed or the fallen lines, named by the sub-item: the heading names the rest. */
+  private rows(fallback: boolean) {
+    const items = this.mine().filter((i) => i.bundleFallback === fallback);
+    return inSubItemOrder(itemRows(items), this.products()).map((row) => ({
+      ...row,
+      name: items.find((i) => i.specId === row.specId)?.specName || row.name,
+    }));
+  }
 }

@@ -918,14 +918,15 @@ describe('a bundle I own, on my order', () => {
     );
     expect(flat(block.querySelector('[data-testid="total"]'))).toBe('這一套你要付NT$1,103');
     expect([...block.querySelectorAll('li strong')].map((s) => flat(s))).toEqual([
-      '公仔・A 款・第 1 套 ×1',
-      '公仔・B 款・第 1 套 ×1',
+      'A 款 ×1',
+      'B 款 ×1',
     ]);
     expect(t.el.querySelectorAll('.goods li')).toHaveLength(0);
     expect(t.el.textContent).not.toContain('這張訂單沒有商品');
     expect(flat(t.el.querySelector('[data-testid="fall-note"]'))).toBe(
       '照現在的認領，截止時會再加 NT$663',
     );
+    expect(t.el.querySelector('ui-summary [data-testid="fall-note"]')).not.toBeNull();
     expect(flat(block.querySelector('[data-testid="cannot-cancel"]'))).toBe(
       '已經有人認領這一套，你不能退出。要換主人，請聯絡主辦人。',
     );
@@ -939,17 +940,14 @@ describe('a bundle I own, on my order', () => {
     });
     const block = must(t.el.querySelector('app-my-bundle'));
     expect(flat(block.querySelector('[data-testid="state"]'))).toBe('已結算');
-    expect(flat(block.querySelector('[data-testid="fallen"] li strong'))).toBe(
-      '公仔・J 款・第 1 套 ×1',
-    );
+    expect(flat(block.querySelector('[data-testid="fallen"] li strong'))).toBe('J 款 ×1');
     expect(block.querySelectorAll('[data-testid="claimed"] li')).toHaveLength(2);
     expect(block.querySelector('[data-testid="fallen"] p')).toBeNull();
     expect(block.querySelector('[data-testid="cannot-cancel"]')).toBeNull();
   });
 
   const box = [{ id: 'box', specs: ['A', 'B', 'C', 'I', 'J', 'K'].map((id) => ({ id })) }];
-  const names = (rows: Iterable<Element>) =>
-    [...rows].map((row) => flat(row).match(/公仔・(.) 款/)?.[1]);
+  const names = (rows: Iterable<Element>) => [...rows].map((row) => flat(row).match(/(.) 款/)?.[1]);
 
   it('lists both groups of my bundle in the order of the sub-items', async () => {
     const t = await setup(MyOrderPageComponent, {
@@ -1001,6 +999,13 @@ describe('a bundle I own, on my order', () => {
     expect(t.button('取消訂單')?.disabled).toBe(true);
     expect(flat(t.el.querySelector('[data-testid="locked"]'))).toBe(
       '你是第 1 套的主人。請先取消那一套，或請主辦人換主人。',
+    );
+  });
+
+  it('tells an owner whose set others claimed in that the order cannot be cancelled', async () => {
+    const t = await setup(MyOrderPageComponent, { order: mine({ othersClaimed: true }) });
+    expect(flat(t.el.querySelector('[data-testid="locked"]'))).toBe(
+      '你是第 1 套的主人，已經有人認領，不能取消訂單。要換主人，請聯絡主辦人。',
     );
   });
 

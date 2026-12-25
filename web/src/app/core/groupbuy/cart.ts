@@ -981,18 +981,22 @@ export class GroupBuyCart {
   }
 }
 
+/** How many of a piece the order holds as claimed, over every bundle. */
+export function claimedOfSpecInOrder(order: Order | undefined, specId: string): number {
+  return (order?.items ?? [])
+    .filter(
+      (i) => i.specId === specId && i.bundleId && !i.bundleFallback && i.status !== ITEM_FAILED,
+    )
+    .reduce((n, i) => n + i.quantity, 0);
+}
+
 function claimedOver(
   order: Order | undefined,
   specId: string,
   claims: readonly PendingClaim[],
   openings: readonly PendingOpening[],
 ): number {
-  let n = 0;
-  for (const i of order?.items ?? []) {
-    if (i.specId === specId && i.bundleId && !i.bundleFallback && i.status !== ITEM_FAILED) {
-      n += i.quantity;
-    }
-  }
+  let n = claimedOfSpecInOrder(order, specId);
   for (const c of claims) {
     if (c.specId === specId) n += c.quantity - claimedQuantity(order, specId, c.bundleId);
   }

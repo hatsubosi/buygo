@@ -117,10 +117,3 @@ h2 + .specs {
     border-radius: var(--radius-card);
   }
 }
-
-.kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}

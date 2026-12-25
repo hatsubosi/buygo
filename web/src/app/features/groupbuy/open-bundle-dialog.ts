@@ -80,6 +80,9 @@ const UNSURE = '不確定剛才那一次有沒有開成。確認之前不能改�
         {{ money(claimed()) }}（估計）。如果都沒有人認領，照現在的價格你最多要付
         {{ money(data.bundlePrice) }}（估計）。
       </p>
+      @if (count() === 0) {
+        <p class="note" data-testid="pick-one">至少認領 1 個才能開套。</p>
+      }
       <p>主辦人也可能在截止前先下單，那時沒有人認領的就會歸你。</p>
       @if (data.firstTime) {
         <p class="note">你的名稱會顯示給登入的人看</p>

@@ -693,6 +693,9 @@ describe('opening a new bundle', () => {
     const t = await setup({ order: order() });
     await t.click('開新的一套（我當主人）');
     expect(confirm().disabled).toBe(true);
+    expect(t.text(dialog().querySelector('[data-testid="pick-one"]'))).toBe(
+      '至少認領 1 個才能開套。',
+    );
     await t.click('增加 A 款');
     await t.click('增加 B 款');
     const paragraphs = [...dialog().querySelectorAll('.ui-dialog__body p')].map((p) => t.text(p));
@@ -703,6 +706,7 @@ describe('opening a new bundle', () => {
       '主辦人也可能在截止前先下單，那時沒有人認領的就會歸你。',
       '你的名稱會顯示給登入的人看',
     ]);
+    expect(dialog().querySelector('[data-testid="pick-one"]')).toBeNull();
     expect(t.button('先不要')).toBeDefined();
     expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
   });

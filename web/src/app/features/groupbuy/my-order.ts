@@ -494,9 +494,10 @@ export function lockedNote(gb: GroupBuy, order: Order): string {
   if (order.bundles.length > 0 && order.canEditItems) {
     // A settled or ordered bundle cannot be cancelled: do not tell them to.
     const owned = order.bundles.find((b) => !b.settled && !b.ordered);
-    return owned
-      ? `你是第 ${owned.number} 套的主人。請先取消那一套，或請主辦人換主人。`
-      : '你是套組的主人，那一套已經結算，不能取消訂單。要換主人請聯絡主辦人。';
+    if (!owned) return '你是套組的主人，那一套已經結算，不能取消訂單。要換主人請聯絡主辦人。';
+    return !owned.canCancel && owned.othersClaimed
+      ? `你是第 ${owned.number} 套的主人，已經有人認領，不能取消訂單。要換主人，請聯絡主辦人。`
+      : `你是第 ${owned.number} 套的主人。請先取消那一套，或請主辦人換主人。`;
   }
   const who = gb.creator?.displayName ? `（${gb.creator.displayName}）` : '';
   if (order.canEditItems) {
