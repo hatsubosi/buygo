@@ -237,13 +237,15 @@ check "site 200" "OK         site: https://example.org/api/health answers 200" "
 check "site 502" "ATTENTION  site: https://example.org/api/health answers 502 (expected 200)" "$(judge_site https://example.org 502)"
 check "site no answer" "ATTENTION  site: https://example.org/api/health answers 000 (expected 200)" "$(judge_site https://example.org 000)"
 TAG='<meta property="og:image" content="https://example.org/social-card.png" />'
-check "preview tags: the site's image" "OK         preview tags: https://example.org/ has its og:image" "$(judge_preview https://example.org "<head>$TAG</head>")"
+check "preview tags: the site's image" "OK         preview tags: https://example.org/ has its og:image" "$(judge_preview https://example.org 200 "<head>$TAG</head>")"
 NO_TAG="ATTENTION  preview tags: https://example.org/ has no og:image under this address (the page's template is not applied)"
 # The page as it is on disk: the tag is inside a template action.
 # shellcheck disable=SC2016 # must arrive unexpanded
-check "preview tags: the template not applied" "$NO_TAG" "$(judge_preview https://example.org '<!--% printf `<meta property="og:image" content="%s/social-card.png" />` (env "BUYGO_SITE_ORIGIN") %-->')"
-check "preview tags: another address" "$NO_TAG" "$(judge_preview https://example.org '<meta property="og:image" content="https://example.org.invalid/social-card.png" />')"
-check "preview tags: no page" "$NO_TAG" "$(judge_preview https://example.org '')"
+check "preview tags: the template not applied" "$NO_TAG" "$(judge_preview https://example.org 200 '<!--% printf `<meta property="og:image" content="%s/social-card.png" />` (env "BUYGO_SITE_ORIGIN") %-->')"
+check "preview tags: another address" "$NO_TAG" "$(judge_preview https://example.org 200 '<meta property="og:image" content="https://example.org.invalid/social-card.png" />')"
+check "preview tags: no page" "$NO_TAG" "$(judge_preview https://example.org 200 '')"
+check "preview tags: no answer" "ATTENTION  preview tags: https://example.org/ could not be fetched" "$(judge_preview https://example.org 000 '')"
+check "preview tags: another status" "ATTENTION  preview tags: https://example.org/ answered 502 (expected 200)" "$(judge_preview https://example.org 502 '')"
 check "certificate 60 days" "OK         certificate: 60 days left" "$(judge_certificate 60)"
 check "certificate 14 days" "OK" "$(judge_certificate 14 | awk '{ print $1 }')"
 check "certificate 13 days" "ATTENTION" "$(judge_certificate 13 | awk '{ print $1 }')"
@@ -313,7 +315,7 @@ check "status.sh shows a waiting restore" "ATTENTION  pictures clean-up: apply r
 # The home page's line, with a stand-in curl that gives this page.
 echo "BUYGO_SITE_ORIGIN=https://example.org" >>"$host/.env"
 preview_line() {
-  printf '#!/bin/bash\ncat <<"EOF"\n%s\nEOF\n' "$1" >"$host/bin/curl"
+  printf '#!/bin/bash\ncat <<"EOF"\n%s\nEOF\nprintf 200\n' "$1" >"$host/bin/curl"
   PATH="$host/bin:$PATH" bash "$host/status.sh" 2>/dev/null </dev/null | grep 'preview tags' | awk '{ print $1 }'
 }
 check "status.sh: a page with its tags" "OK" "$(preview_line "$TAG")"

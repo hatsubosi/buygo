@@ -258,13 +258,16 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 # Another domain, to a service on this host that listens on port 3000.
 other.example.com {
 	reverse_proxy host.containers.internal:3000
+	handle_errors {
+		import log_server_errors
+	}
 }
 ```
 
 （演練每次都放一份一樣的檔案，網域是 `other.localhost`、埠是 9090。）
 
 **要讓它的 5xx 留在紀錄裡**：BuyGo 的網站有自己的 `handle_errors`，同一個 Caddy 上別的網站因此只用 DEBUG 記錄 5xx（例如服務沒開時的 502），
-`journalctl` 裡看不到。在那個網站的區塊裡加上：
+`journalctl` 裡看不到。上面的範例裡有這幾行；每個網站的區塊都要加：
 
 ```
 	handle_errors {
@@ -696,7 +699,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 | `unit` | `systemctl --user` 的 `ActiveState` 與 `NRestarts`（`buygo-pod`、各容器的單元） | 不是 `active`，或重啟次數大於 0 |
 | `disk` | `/opt/buygo` 與 Podman 的 volume 所在的檔案系統用了幾 % | 80% 以上 |
 | `pictures stored` | 圖片桶裡有幾個物件、共多大（用 `backup.sh` 同一個 aws-cli 映像、圖片桶自己的 `BUYGO_S3_*` 設定列出；滿 60 秒就停掉那個容器，再多花不到一兩秒收掉它，不會等到 aws-cli 自己放棄） | 5 GB 或 20,000 個物件以上；列不出來（沒網路、金鑰或桶不對、映像還沒拉過、超過 60 秒）時也是，行裡用幾個字說原因，不印任何密鑰或桶名 |
-| `preview tags` | 打網站的首頁，看 HTML 裡有沒有 `og:image`、網址在 `BUYGO_SITE_ORIGIN` 底下（連結預覽的樣板有沒有套用；手動看：`curl -s https://<網域>/ \| grep og:image`） | 沒有（樣板失敗時 Caddy 只用 DEBUG 記錄），或首頁拿不到 |
+| `preview tags` | 打網站的首頁，看 HTML 裡有沒有 `og:image`、網址在 `BUYGO_SITE_ORIGIN` 底下（連結預覽的樣板有沒有套用；手動看：`curl -s https://<網域>/ \| grep og:image`） | 沒有（樣板失敗時 Caddy 只用 DEBUG 記錄）；首頁拿不到或回的不是 200 時也是，行裡寫的是拿不到或那個狀態碼 |
 | `site` | 用網站的網址（`BUYGO_SITE_ORIGIN`）打 `/api/health`（反向代理去掉 `/api`，到 API 的 `/health`，`site.conf`），要回 200 | 不是 200 |
 | `certificate` | Caddy 的憑證（在這台主機上連 8443，用網站的網域）還剩幾天 | 不到 14 天，或讀不到。網站網址不是 https 時沒有這一項 |
 
@@ -972,6 +975,7 @@ docker exec buygo-rehearsal-host ssh -n -i /root/deploy-key deploy@localhost "de
 
 `https://other.localhost` 是另一個網站：主機上一個暫時的 web 伺服器（9090 埠），經過 `/opt/buygo/sites/other.caddy`
 （〈[同一個 Caddy 上的其他網站](#同一個-caddy-上的其他網站)〉），所以這個擴充點每次演練都會走到。
+`up.sh` 會停掉那個伺服器打一次，要得到 502、而且 `buygo-web` 的紀錄裡有 error 等級的一行，再把伺服器開回來。
 
 每週的 Cloudflare 位址工作（〈[Cloudflare 的位址](#cloudflare-的位址)〉）照清單裝好、啟用，`up.sh` 最後手動跑一次，要看到 `unchanged`（`direct` 是 `skipped`）。
 `cloudflare` 模式下它不抓真的 Cloudflare，而是抓代替 Cloudflare 的容器：主機上的 `/etc/buygo/cloudflare-ips-source`（root 的檔案，**只有演練有**）

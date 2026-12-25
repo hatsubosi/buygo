@@ -82,8 +82,9 @@ if [ -n "${BUYGO_STATUS_CONNECT_TO:-}" ]; then connect=(--connect-to "::$BUYGO_S
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 ${connect[@]+"${connect[@]}"} "$origin/api/health" 2>/dev/null || true)"
 judge_site "$origin" "$code" | emit
 # The home page, with the link preview tags the web server fills in.
-home="$(curl -s --max-time 10 ${connect[@]+"${connect[@]}"} "$origin/" 2>/dev/null || true)"
-judge_preview "$origin" "$home" | emit
+# curl writes the status on a line after the page; a curl that fails counts as 000.
+home="$(curl -s --max-time 10 -w '\n%{http_code}' ${connect[@]+"${connect[@]}"} "$origin/" 2>/dev/null)" || home=$'\n000'
+judge_preview "$origin" "${home##*$'\n'}" "${home%$'\n'*}" | emit
 
 # The certificate Caddy itself holds, asked on this machine (8443, the port
 # the firewall forwards 443 to): the one in front of the origin is

@@ -734,10 +734,22 @@ judge_site() {
   fi
 }
 
-# judge_preview <origin> <home page's HTML>: its og:image must be an address of
-# the site, which the web server writes into index.html (site.conf).
+# judge_preview <origin> <http status> <home page's HTML>: the page must answer
+# 200, and its og:image must be an address of the site, which the web server
+# writes into index.html (site.conf). Status 000 or none: no answer to read.
 judge_preview() {
   case "$2" in
+    200) ;;
+    "" | 000)
+      say_attention "preview tags: $1/ could not be fetched"
+      return
+      ;;
+    *)
+      say_attention "preview tags: $1/ answered $2 (expected 200)"
+      return
+      ;;
+  esac
+  case "$3" in
     *"property=\"og:image\" content=\"$1/"*) say_ok "preview tags: $1/ has its og:image" ;;
     *) say_attention "preview tags: $1/ has no og:image under this address (the page's template is not applied)" ;;
   esac

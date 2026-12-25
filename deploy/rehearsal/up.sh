@@ -206,6 +206,9 @@ as_deploy tee /opt/buygo/sites/other.caddy >/dev/null <<'EOF'
 # Another domain, to a service on this host that listens on port 9090.
 other.localhost {
 	reverse_proxy host.containers.internal:9090
+	handle_errors {
+		import log_server_errors
+	}
 }
 EOF
 
@@ -288,6 +291,23 @@ status=0
 report="$(as_deploy env BUYGO_STATUS_CONNECT_TO=127.0.0.1:8443 BUYGO_STATUS_MIN_CERT_DAYS=0 /opt/buygo/deploy/status.sh)" || status=$?
 echo "$report"
 [ "$status" = 0 ] && [ "$(printf '%s\n' "$report" | tail -n 1)" = "all ok" ] || exit 1
+
+# The second site with its service stopped: 502, in Caddy's log at error level.
+as_deploy systemctl --user stop other-site
+code="$(host curl -s -o /dev/null -w '%{http_code}' --max-time 10 --connect-to ::127.0.0.1:8443 https://other.localhost/)" || true
+echo "other.localhost without its service: $code"
+[ "$code" = 502 ] || exit 1
+logged=""
+for _ in $(seq 1 10); do
+  log="$(host journalctl -q -o cat --no-pager _SYSTEMD_USER_UNIT=buygo-web.service)"
+  if grep -q '"level":"error".*"host":"other.localhost".*"status":502' <<<"$log"; then
+    logged=yes
+    break
+  fi
+  sleep 1
+done
+[ "$logged" = yes ] || { echo "the 502 of other.localhost is not in buygo-web's log" >&2; exit 1; }
+as_deploy systemd-run --user -q --unit=other-site python3 -m http.server 9090 --directory /home/deploy/other-site
 
 # The picture clean-up (README.md, 清掉沒人用的圖片).
 prune() { # [arguments]: runs prune-images.sh; its output in $out, its exit status in $status
