@@ -108,6 +108,45 @@ describe('NotificationSettingsComponent', () => {
     expect(el.textContent).toContain('信箱的格式不對');
   });
 
+  it('keeps the field for another address folded until asked for, then focuses it', async () => {
+    const { el, account, button, settle } = await setup(me());
+    const toggle = button('改用另一個信箱')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('input[type="email"]')).toBeNull();
+    expect(button('寄確認信到新信箱')).toBeUndefined();
+    expect(el.textContent).not.toContain('點確認信裡的連結後才會換過去');
+
+    document.body.appendChild(el);
+    toggle.click();
+    await settle();
+    const input = el.querySelector<HTMLInputElement>('input[type="email"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(input.closest('ui-field')?.textContent).toContain('新的信箱');
+    expect(el.textContent).toContain('點確認信裡的連結後才會換過去');
+    expect(document.activeElement).toBe(input);
+
+    input.value = 'b@example.com';
+    input.dispatchEvent(new Event('input'));
+    button('寄確認信到新信箱')!.click();
+    await settle();
+    expect(account.requestEmailConfirmation).toHaveBeenCalledWith('b@example.com');
+    el.remove();
+  });
+
+  it('shows the field at once when there is no address', async () => {
+    const { el, button } = await setup(me({ email: '' }));
+    expect(button('改用另一個信箱')).toBeUndefined();
+    expect(el.querySelector('input[type="email"]')).not.toBeNull();
+  });
+
+  it('names the group of the two checkboxes', async () => {
+    const { el } = await setup(me());
+    const group = el.querySelector('[role="group"]')!;
+    const name = el.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+    expect(name?.textContent?.trim()).toBe('要收哪些信');
+    expect(group.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+  });
+
   it('saves a switch at once, sending only the one toggled', async () => {
     const { account, box, settle } = await setup(me());
     box('deadline').click();

@@ -55,6 +55,9 @@ describe('DiscordWebhookBlockComponent (NT-25)', () => {
   it('asks for the address again when posting to it failed', () => {
     const t = setup({ set: true, failed: true });
     expect(t.text()).toContain('發不出去，請重新貼上網址（不支援論壇頻道）');
+    const alert = t.el.querySelector('ui-alert[data-testid="webhook-state"]');
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.textContent?.trim()).toBe('發不出去，請重新貼上網址（不支援論壇頻道）');
     expect(t.text()).not.toContain('已設定');
     expect(t.button('清除')).toBeDefined();
   });

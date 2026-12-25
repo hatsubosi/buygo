@@ -18,15 +18,11 @@ import { rpcServerText } from '../../../shared/utils/rpc-error';
   imports: [ReactiveFormsModule, UiAlert, UiButton, UiField, UiInput],
   template: `
     <p class="hint">開放、快截止、截止與商品到國內時，把名稱和頁面連結發到你的 Discord 頻道。</p>
-    <p data-testid="webhook-state">
-      @if (failed()) {
-        <strong>發不出去，請重新貼上網址（不支援論壇頻道）</strong>
-      } @else if (set()) {
-        已設定
-      } @else {
-        還沒設定
-      }
-    </p>
+    @if (failed()) {
+      <ui-alert data-testid="webhook-state">發不出去，請重新貼上網址（不支援論壇頻道）</ui-alert>
+    } @else {
+      <p data-testid="webhook-state">{{ set() ? '已設定' : '還沒設定' }}</p>
+    }
     @if (signedInOnly()) {
       <p class="hint">這一頁只有登入的人看得到，但頻道裡的人仍會看到名稱和連結。</p>
     }

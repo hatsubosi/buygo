@@ -44,45 +44,61 @@
           </div>
         }
 
-        <form class="change" [formGroup]="form" (ngSubmit)="change()" novalidate>
-          <ui-field
-            [label]="u.email ? '改用另一個信箱' : '信箱'"
-            hint="點確認信裡的連結後才會換過去"
-            [error]="emailError()"
-          >
-            <input uiInput formControlName="email" type="email" autocomplete="email" />
-          </ui-field>
+        @if (u.email) {
           <button
-            uiButton="secondary"
-            size="small"
-            type="submit"
-            [submitting]="sending() === 'new'"
+            uiButton="text"
+            class="toggle"
+            type="button"
+            [attr.aria-expanded]="changing()"
+            (click)="toggleChange()"
           >
-            寄確認信到新信箱
+            改用另一個信箱
           </button>
-        </form>
+        }
+        @if (!u.email || changing()) {
+          <form class="change" [formGroup]="form" (ngSubmit)="change()" novalidate>
+            <ui-field
+              [label]="u.email ? '新的信箱' : '信箱'"
+              hint="點確認信裡的連結後才會換過去"
+              [error]="emailError()"
+            >
+              <input uiInput formControlName="email" type="email" autocomplete="email" />
+            </ui-field>
+            <button
+              uiButton="secondary"
+              size="small"
+              type="submit"
+              [submitting]="sending() === 'new'"
+            >
+              寄確認信到新信箱
+            </button>
+          </form>
+        }
 
-        <div class="ui-rows">
-          <ui-choice>
-            <input
-              type="checkbox"
-              data-switch="activity"
-              [checked]="u.notifyActivity"
-              [disabled]="saving()"
-              (change)="toggle('activity', $event)"
-            />
-            我的訂單、報名與我經營的團購、活動
-          </ui-choice>
-          <ui-choice>
-            <input
-              type="checkbox"
-              data-switch="deadline"
-              [checked]="u.notifyDeadline"
-              [disabled]="saving()"
-              (change)="toggle('deadline', $event)"
-            />
-            團購快截止的提醒
-          </ui-choice>
+        <div class="kinds" role="group" aria-labelledby="mail-kinds">
+          <p id="mail-kinds" class="kinds__name">要收哪些信</p>
+          <div class="ui-rows">
+            <ui-choice>
+              <input
+                type="checkbox"
+                data-switch="activity"
+                [checked]="u.notifyActivity"
+                [disabled]="saving()"
+                (change)="toggle('activity', $event)"
+              />
+              我的訂單、報名與我經營的團購、活動
+            </ui-choice>
+            <ui-choice>
+              <input
+                type="checkbox"
+                data-switch="deadline"
+                [checked]="u.notifyDeadline"
+                [disabled]="saving()"
+                (change)="toggle('deadline', $event)"
+              />
+              團購快截止的提醒
+            </ui-choice>
+          </div>
         </div>
       }
 

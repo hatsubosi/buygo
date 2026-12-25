@@ -37,6 +37,21 @@
   justify-self: stretch;
 }
 
+.toggle {
+  justify-self: start;
+}
+
+.kinds {
+  display: grid;
+  gap: 6px;
+}
+
+.kinds__name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .error {
   margin: 0;
   color: var(--danger);

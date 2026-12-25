@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Code } from '@connectrpc/connect';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -29,6 +37,8 @@ const TOLD = [Code.InvalidArgument, Code.FailedPrecondition, Code.ResourceExhaus
 export class NotificationSettingsComponent {
   private readonly account = inject(AccountService);
   private readonly toast = inject(UiToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly me = inject(AuthService).user;
 
@@ -37,8 +47,20 @@ export class NotificationSettingsComponent {
   });
   protected readonly sending = signal<'again' | 'new' | null>(null);
   protected readonly saving = signal(false);
+  /** With an address on file, the field for another one is open. */
+  protected readonly changing = signal(false);
   protected readonly emailError = signal('');
   protected readonly error = signal('');
+
+  /** Opens or folds the field for another address; opening moves focus to it. */
+  protected toggleChange(): void {
+    this.changing.update((open) => !open);
+    if (!this.changing()) return;
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLInputElement>('input[type="email"]')?.focus(),
+      { injector: this.injector },
+    );
+  }
 
   protected async resend(): Promise<void> {
     await this.request('again', '');
