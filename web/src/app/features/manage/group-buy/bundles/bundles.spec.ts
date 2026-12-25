@@ -774,6 +774,40 @@ describe('the claimers offered by 換主人', () => {
     expect(t.button('換主人')?.disabled).toBe(false);
   });
 
+  it('leaves an unticked claimer unticked when 其他人 closes', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    radio(t.el).click();
+    await t.settle();
+    await t.click('其他人');
+    await t.type('u-other');
+    expect(radio(t.el).checked).toBe(false);
+    await t.click('其他人');
+    expect(radio(t.el).checked).toBe(false);
+    expect(t.button('換主人')?.disabled).toBe(true);
+  });
+
+  it('locks the choices while the change is sent, and redraws the same user after a CONFLICT', async () => {
+    let refuse: () => void = () => undefined;
+    const change = vi.fn(() => new Promise((_, fail) => (refuse = () => fail(conflict('阿明')))));
+    const t = await render(OwnerDialogComponent, offered({ change }));
+    await t.click('其他人');
+    await t.find('u-zhe');
+    await t.click('換主人');
+    const field = must(t.el.querySelector<HTMLInputElement>('[data-testid="user-id"]'));
+    expect(must(t.button('其他人')).disabled).toBe(true);
+    expect(radio(t.el).disabled).toBe(true);
+    expect(field.disabled).toBe(true);
+    expect(must(t.button('查詢')).disabled).toBe(true);
+    refuse();
+    await t.settle();
+    expect(t.text('flow-notice')).toContain('剛剛有變動，請再確認一次');
+    expect(t.text('change-text')).toContain('換成「阿哲」');
+    expect(t.el.querySelector('ui-load-error')).toBeNull();
+    expect(must(t.button('其他人')).disabled).toBe(false);
+    expect(radio(t.el).disabled).toBe(false);
+    expect(field.disabled).toBe(false);
+  });
+
   it('shows the ID field directly, with no list, when nobody else claimed', async () => {
     const alone = openOne({ pieces: [{ specId: 'a', total: 2, shares: [shareOf(MEI, 'i1')] }] });
     const t = await render(OwnerDialogComponent, ownerData({ bundle: alone }));

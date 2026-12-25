@@ -36,10 +36,13 @@ export interface PickedUser {
           #field
           autocomplete="off"
           data-testid="user-id"
+          [disabled]="locked()"
           (input)="edited.emit(field.value.trim())"
         />
       </ui-field>
-      <button uiButton="secondary" type="submit" [submitting]="finding()">查詢</button>
+      <button uiButton="secondary" type="submit" [disabled]="locked()" [submitting]="finding()">
+        查詢
+      </button>
     </form>
     <p class="muted">請對方在個人頁複製使用者 ID 給你，貼在這裡。</p>
   `,
@@ -49,6 +52,8 @@ export class FindUserComponent {
   private readonly ref = inject(UiDialogRef);
   readonly label = input.required<string>();
   readonly lookup = input.required<(id: string) => Promise<UserRef | undefined>>();
+  /** Disables the field and 查詢. */
+  readonly locked = input(false);
   readonly picked = output<PickedUser>();
   /** The field changed, so the last lookup no longer speaks for it; its new text. */
   readonly edited = output<string>();

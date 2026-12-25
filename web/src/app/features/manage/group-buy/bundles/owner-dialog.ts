@@ -104,6 +104,7 @@ interface Drawn {
                     type="radio"
                     name="claimer"
                     [checked]="chosen() === c.userId"
+                    [disabled]="flow.sending()"
                     (change)="choose(c.userId, c.name)"
                   /><span>{{ c.name }}&#x3000;{{ c.quantity }} 個</span></ui-choice
                 >
@@ -117,6 +118,7 @@ interface Drawn {
             type="button"
             [attr.aria-expanded]="others()"
             [attr.aria-controls]="otherId"
+            [disabled]="flow.sending()"
             (click)="toggleOthers()"
           >
             其他人
@@ -128,6 +130,7 @@ interface Drawn {
             [lookup]="data.lookupUser"
             (picked)="found($event)"
             (edited)="typed()"
+            [locked]="flow.sending()"
           />
           @if (claimers().length) {
             <p class="muted">新主人不一定要認領過。</p>
@@ -236,6 +239,7 @@ export class OwnerDialogComponent {
     this.tried() ? (contactErrors(this.contact.getRawValue())[field] ?? '') : '';
 
   protected choose(id: string, name: string): void {
+    if (this.flow.sending()) return;
     this.finder().clear();
     this.chosen.set(id);
     this.ref.dirty.set(true);
@@ -243,6 +247,7 @@ export class OwnerDialogComponent {
   }
 
   protected found(user: PickedUser): void {
+    if (this.flow.sending()) return;
     this.chosen.set('');
     this.pick(user);
   }
@@ -253,6 +258,7 @@ export class OwnerDialogComponent {
   }
 
   protected toggleOthers(): void {
+    if (this.flow.sending()) return;
     this.others.update((open) => !open);
     if (this.others()) {
       afterNextRender(() => this.finder().focus(), { injector: this.injector });

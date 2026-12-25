@@ -200,13 +200,17 @@
                   套用匯率進位模板
                 </button>
               </div>
-              @if (
-                groupBuy()?.vipExchangeRate && !bundleOpened() && currentStatus() !== 'archived'
-              ) {
+              @if (groupBuy()?.vipExchangeRate && currentStatus() !== 'archived') {
                 <p class="hint" data-testid="vip-currency-hint">
-                  設了 VIP 匯率時不能改來源幣別，也不能套用匯率進位模板；要改請{{
-                    isCreator() ? '' : '創建者'
-                  }}先到「VIP」清掉 VIP 匯率。
+                  @if (bundleOpened()) {
+                    設了 VIP 匯率時不能套用匯率進位模板；要套用請{{
+                      isCreator() ? '' : '創建者'
+                    }}先到「VIP」清掉 VIP 匯率。
+                  } @else {
+                    設了 VIP 匯率時不能改來源幣別，也不能套用匯率進位模板；要改請{{
+                      isCreator() ? '' : '創建者'
+                    }}先到「VIP」清掉 VIP 匯率。
+                  }
                 </p>
               }
               <div class="pair">

@@ -702,7 +702,18 @@ describe('the VIP panel of a group buy', () => {
       gb: groupBuy({ vipExchangeRate: '0.2' }),
       products: [{ bundle: { bundles: [{}] } }],
     });
-    expect(currencyHint(t.el)).toBeUndefined();
+    expect(currencyHint(t.el)).not.toContain('不能改來源幣別');
+  });
+
+  it.each([
+    [true, '要套用請先到「VIP」清掉 VIP 匯率。'],
+    [false, '要套用請創建者先到「VIP」清掉 VIP 匯率。'],
+  ])('names the template alone once a set was opened (creator: %s)', async (isCreator, way) => {
+    const t = await setup({
+      gb: groupBuy({ isCreator, vipExchangeRate: '0.2' }),
+      products: [{ bundle: { bundles: [{}] } }],
+    });
+    expect(currencyHint(t.el)).toBe(`設了 VIP 匯率時不能套用匯率進位模板；${way}`);
   });
 
   it('leaves the VIP hint out on an archived group buy', async () => {

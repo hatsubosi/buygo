@@ -20,6 +20,20 @@ function flow(o: { done?: (n: number) => boolean; notFound?: boolean } = {}) {
 }
 
 describe('ChangeFlow', () => {
+  it('ignores a read that answers after clear()', async () => {
+    let answer: (n: number) => void = () => undefined;
+    const f = new ChangeFlow<number>({
+      read: () => new Promise<number>((done) => (answer = done)),
+    });
+    const loading = f.load();
+    f.clear();
+    expect(f.reading()).toBe(false);
+    answer(1);
+    await loading;
+    expect(f.drawn()).toBeNull();
+    expect(f.ready()).toBe(false);
+  });
+
   it('sends what is drawn, once', async () => {
     const { flow: f } = flow();
     await f.load();
