@@ -168,10 +168,30 @@ func TestConvert_PeakMemoryStaysWithinNeed(t *testing.T) {
 		require.NoError(t, png.Encode(&b, m))
 		return b.Bytes()
 	}()
+	// What Convert would store again as it is: ConvertCover unpacks it only for
+	// the copy.
+	finished := func() []byte {
+		m := image.NewNRGBA(image.Rect(0, 0, 1600, 1600))
+		for y := range 1600 {
+			for x := range 1600 {
+				m.SetNRGBA(x, y, color.NRGBA{uint8(x / 8), uint8(y / 8), 120, uint8((x + y) / 16)})
+			}
+		}
+		var b bytes.Buffer
+		require.NoError(t, png.Encode(&b, m))
+		out, err := New().Convert(context.Background(), b.Bytes())
+		require.NoError(t, err)
+		src, err := inspect(out)
+		require.NoError(t, err)
+		require.True(t, src.finished, "the input takes the shortcut")
+		return out
+	}()
 	old := debug.SetGCPercent(1)
 	defer debug.SetGCPercent(old)
 	c := New()
-	for name, in := range map[string][]byte{"40 megapixels, turned": withExif(photo, 6), "1600 square, transparent": clear} {
+	for name, in := range map[string][]byte{
+		"40 megapixels, turned": withExif(photo, 6), "1600 square, transparent": clear, "1600 square, finished WebP": finished,
+	} {
 		src, err := inspect(in)
 		require.NoError(t, err)
 		for kind, run := range map[string]func() error{

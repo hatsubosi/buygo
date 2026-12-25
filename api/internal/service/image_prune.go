@@ -449,7 +449,8 @@ func (r *pruneRun) copyTo(ctx context.Context, key string, data []byte, size int
 }
 
 // move puts old unreferenced pictures into trash/, and then the copies whose
-// picture is not in place. stopped is the 20% stop, which holds both; an error is a question the database did not answer, which ends the run.
+// picture is not in place. stopped is the 20% stop, which holds both; an
+// error is a question the database did not answer, which ends the run.
 func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 	var unreferenced []image.Stored
 	for _, o := range r.live {

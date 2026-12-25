@@ -41,6 +41,9 @@ type copyLog struct {
 	deadlines         []time.Time
 	failCopy, failRow error
 	failWebP          error
+	// webpStored and copyAsked are when the picture was stored and when the
+	// storing of the copy was asked for.
+	webpStored, copyAsked time.Time
 }
 
 func (l *copyLog) Put(ctx context.Context, key string, data []byte) error {
@@ -50,13 +53,18 @@ func (l *copyLog) Put(ctx context.Context, key string, data []byte) error {
 		return l.failWebP
 	}
 	if kind == "jpg" {
+		l.copyAsked = time.Now()
 		d, _ := ctx.Deadline()
 		l.deadlines = append(l.deadlines, d)
 		if l.failCopy != nil {
 			return l.failCopy
 		}
 	}
-	return l.Store.Put(ctx, key, data)
+	err := l.Store.Put(ctx, key, data)
+	if kind == "webp" {
+		l.webpStored = time.Now()
+	}
+	return err
 }
 
 func (l *copyLog) SaveCopy(ctx context.Context, fileID string, width, height int, at time.Time) error {
@@ -147,6 +155,17 @@ func TestRule_PV07_FailedCopyKeepsTheUpload(t *testing.T) {
 		return l, got, err
 	}
 
+	t.Run("the copy cannot be made", func(t *testing.T) {
+		l := &copyLog{Store: e.bucket.Store, UploadQuota: newUploadQuota(), copies: postgres.NewImagePreviewRepository(e.db)}
+		up := service.NewUploadService(l, testImageBase, noCopy{webpconv.New()}, postgres.NewGroupBuyRepository(e.db), l, l, e.clk.Now)
+
+		got, err := up.UploadImage(e.orgCtx, image.PurposeCover, wide)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"take", "put webp"}, l.did)
+		assert.True(t, e.stored(t, got.Key))
+		assert.Empty(t, e.previews(t, got.Key))
+	})
+
 	t.Run("the copy cannot be stored", func(t *testing.T) {
 		l, got, err := upload(t, func(l *copyLog) { l.failCopy = errors.New("boom") })
 		require.NoError(t, err)
@@ -164,13 +183,14 @@ func TestRule_PV07_FailedCopyKeepsTheUpload(t *testing.T) {
 	})
 
 	t.Run("the copy and its row share a deadline of 5 seconds", func(t *testing.T) {
-		before := time.Now()
 		l, _, err := upload(t, func(*copyLog) {})
 		require.NoError(t, err)
 		require.Len(t, l.deadlines, 2)
 		assert.Equal(t, l.deadlines[0], l.deadlines[1])
-		assert.WithinDuration(t, before.Add(5*time.Second), l.deadlines[0], 4*time.Second)
-		assert.False(t, l.deadlines[0].After(time.Now().Add(5*time.Second)))
+		// The deadline was set between the two times, so it is 5 seconds
+		// after some moment between them.
+		assert.False(t, l.deadlines[0].Before(l.webpStored.Add(5*time.Second)), "shorter than 5 seconds")
+		assert.False(t, l.deadlines[0].After(l.copyAsked.Add(5*time.Second)), "longer than 5 seconds")
 	})
 
 	t.Run("the picture cannot be stored: the upload fails as before", func(t *testing.T) {
@@ -179,6 +199,15 @@ func TestRule_PV07_FailedCopyKeepsTheUpload(t *testing.T) {
 		assert.False(t, slices.Contains(l.did, "put jpg"))
 		assert.True(t, slices.Contains(l.did, "give back"))
 	})
+}
+
+// noCopy converts a cover and makes no copy of it, as a Converter does whose
+// JPEG encoding failed.
+type noCopy struct{ image.Converter }
+
+func (c noCopy) ConvertCover(ctx context.Context, file []byte) ([]byte, *image.Copy, error) {
+	webp, _, err := c.Converter.ConvertCover(ctx, file)
+	return webp, nil, err
 }
 
 func TestRule_PV07_CopyKeyCannotBeAttached(t *testing.T) {

@@ -99,6 +99,21 @@ func TestRule_PV08_CopyFollowsItsPicture(t *testing.T) {
 		assert.Empty(t, changes(store))
 	})
 
+	t.Run("its picture is taken back right after the move", func(t *testing.T) {
+		store, refs, p := pruneFixture()
+		k := store.addPair("", 100*day, 100*day)
+		// Not referenced when asked before the move, referenced after it.
+		refs.ask = func(_ string, n int) (bool, error) { return n == 2, nil }
+
+		rep, err := p.Prune(context.Background(), apply())
+		require.NoError(t, err)
+		assert.Equal(t, []string{"put trash/" + k, "delete " + k, "put " + k, "delete trash/" + k}, changes(store))
+		assert.True(t, store.has(k) && store.has(copyOf(k)))
+		assert.Zero(t, rep.Moved.Count)
+		assert.Equal(t, 1, rep.Restored.Count)
+		assert.Contains(t, rep.Text(), "preview copies: live 1, trash 0, restored 0, moved 0, expired 0")
+	})
+
 	t.Run("a report changes nothing and counts what would be done", func(t *testing.T) {
 		store, refs, p := pruneFixture()
 		store.addPair("", 100*day, 100*day)
@@ -147,6 +162,19 @@ func TestRule_PV08_CopyOutlivesThePictureInTrash(t *testing.T) {
 		_, err := p.Prune(context.Background(), backedUp())
 		require.NoError(t, err)
 		assert.True(t, store.has("trash/"+copyOf(k)))
+	})
+
+	// What a run leaves that restored the picture and failed to restore its
+	// copy, when the reference is gone again soon after.
+	t.Run("the picture is in place, too new to move", func(t *testing.T) {
+		store, _, p := pruneFixture()
+		k := store.add(newKey(), time.Hour)
+		old := store.add("trash/"+copyOf(k), 40*day)
+
+		_, err := p.Prune(context.Background(), backedUp())
+		require.NoError(t, err)
+		assert.True(t, store.has(k))
+		assert.True(t, store.has(old))
 	})
 
 	t.Run("the picture could not be deleted from trash/", func(t *testing.T) {
