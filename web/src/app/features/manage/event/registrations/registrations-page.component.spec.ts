@@ -691,6 +691,21 @@ describe('RegistrationsPageComponent', () => {
       }
     });
 
+    it.each([
+      ['小安', walkIn('w1', '小安'), '退款（退錢給對方）'],
+      ['Kai', reg('r2', 'Kai'), '退款（退錢給成員）'],
+    ])('words the refund choice for %s', async (name, registration, words) => {
+      const { el, settle } = await setup({ regs: [registration] });
+      named(el, `付款紀錄 ${name}`).click();
+      await settle();
+      Array.from(overlay().querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => text(b) === '記一筆收款')
+        ?.click();
+      await settle();
+      const choice = overlay().querySelector('[data-testid="pay-refund"]')?.closest('ui-choice');
+      expect(text(choice as HTMLElement)).toBe(words);
+    });
+
     it('adds one with a name, items and a note, and reads the list again', async () => {
       const { el, events, favorites, settle } = await setup();
       events.addWalkInRegistration.mockResolvedValue(walkIn('w9', '小安'));

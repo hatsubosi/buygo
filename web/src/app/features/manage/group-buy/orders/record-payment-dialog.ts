@@ -33,8 +33,8 @@ export interface RecordedPayment {
 export interface RecordPaymentData {
   /** The group buy or the event. */
   groupBuy: PaymentOwner;
-  /** The order or the registration. */
-  order: PaidRecord;
+  /** The order or the registration; `walkIn` is a registration without an account. */
+  order: PaidRecord & { walkIn?: boolean };
   now: () => Date;
   /** Rejects with an Error whose message is the sentence to show. */
   run: (payment: RecordedPayment) => Promise<void>;
@@ -86,7 +86,7 @@ export interface RecordPaymentData {
             type="checkbox"
             [formControl]="refundControl"
             data-testid="pay-refund"
-          />退款（退錢給成員）
+          />退款（退錢給{{ payee }}）
         </ui-choice>
       </form>
       <ng-container uiDialogFooter>
@@ -115,6 +115,8 @@ export class RecordPaymentDialogComponent {
   protected readonly data = inject<RecordPaymentData>(DIALOG_DATA);
   protected readonly methods = METHODS;
   protected readonly zoneHint = otherZoneHint;
+  /** A walk-in has no account, so is not a 成員 (GLOSSARY 現場報名). */
+  protected readonly payee = this.data.order.walkIn ? '對方' : '成員';
 
   private readonly start = newPayment(this.data.groupBuy, this.data.order, this.data.now());
   protected readonly form = new FormGroup({
