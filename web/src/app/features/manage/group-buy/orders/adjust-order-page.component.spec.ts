@@ -868,11 +868,11 @@ describe('bundle claims on an adjusted order', () => {
 
   it('points at the bundle block where the two ordinary blocks are empty', async () => {
     const text = (t: { el: HTMLElement }, id: string) =>
-      t.el.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+      t.el.querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
     const only = await setup({ order: makeOrder({ items: [claim('c1', S.UNORDERED)] }) });
-    expect(text(only, 'no-ordered')).toBe('還沒有已下單的明細。 套組的在下面「套組的明細」。');
+    expect(text(only, 'no-ordered')).toBe('還沒有已下單的明細。套組的在下面「套組的明細」。');
     expect(text(only, 'no-open')).toBe(
-      '目前沒有。加入的數量會以現在的時間排下單順序。 套組的在下面「套組的明細」。',
+      '目前沒有。加入的數量會以現在的時間排下單順序。套組的在下面「套組的明細」。',
     );
     TestBed.resetTestingModule();
     const none = await setup({ order: makeOrder({ items: [] }) });

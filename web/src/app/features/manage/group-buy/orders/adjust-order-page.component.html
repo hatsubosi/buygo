@@ -84,10 +84,7 @@
               </div>
             } @empty {
               <p class="muted pad" data-testid="no-ordered">
-                還沒有已下單的明細。
-                @if (bundles().length > 0) {
-                  套組的在下面「套組的明細」。
-                }
+                還沒有已下單的明細。{{ bundleHint() }}
               </p>
             }
             <p class="muted note">
@@ -152,10 +149,7 @@
             </div>
           } @else {
             <p class="muted pad" data-testid="no-open">
-              目前沒有。加入的數量會以現在的時間排下單順序。
-              @if (bundles().length > 0) {
-                套組的在下面「套組的明細」。
-              }
+              目前沒有。加入的數量會以現在的時間排下單順序。{{ bundleHint() }}
             </p>
           }
         </ui-sheet>

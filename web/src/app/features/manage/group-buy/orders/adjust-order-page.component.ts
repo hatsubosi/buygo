@@ -342,6 +342,11 @@ export class AdjustOrderPageComponent implements OnInit {
     });
   });
 
+  /** Follows the sentence of an empty block when the order has bundle lines. */
+  protected readonly bundleHint = computed(() =>
+    this.bundles().length > 0 ? '套組的在下面「套組的明細」。' : '',
+  );
+
   protected setClaim(key: string, quantity: number): void {
     this.claimDraft.update((d) => new Map(d).set(key, Math.max(0, Math.trunc(quantity) || 0)));
   }

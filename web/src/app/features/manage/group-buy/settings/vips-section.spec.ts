@@ -92,6 +92,13 @@ afterEach(() => TestBed.resetTestingModule());
 
 // VP-07: the creator edits, a manager only reads.
 describe('VipsSectionComponent', () => {
+  it('runs the sentence about repricing on without a space before 「費用與獲利」', async () => {
+    const { el } = await setup();
+    expect(el.querySelector('p.hint')?.textContent).toContain(
+      '（要套用請在「費用與獲利」重新計價）',
+    );
+  });
+
   it('lets a manager read the rate and the list, with nothing to edit', async () => {
     const t = await setup({ isCreator: false });
     expect(t.el.querySelector('[data-testid="vip-rate-text"]')?.textContent).toContain('0.2');
