@@ -86,8 +86,8 @@
   align-self: start;
 }
 
-/* A bundle's tag (「你認領了 N 個」) stays on the name's line; the price and
-   the count of open bundles take the row's whole width under it. */
+/* A bundle's tag (「你認領了 N 個」) is placed in row 1, beside the name; the
+   price line under it spans columns 2 and 3. */
 :host(.bundle) .end {
   grid-row: 1;
 }
