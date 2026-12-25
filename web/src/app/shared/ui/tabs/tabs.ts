@@ -57,6 +57,9 @@ export interface UiTabLink {
       display: block;
     }
     nav {
+      /* The width of the fade at the right; revealActive keeps the current tab
+         this far inside both edges. */
+      --ui-tabs-fade: 32px;
       display: flex;
       gap: 2px;
       margin: 0 calc(-1 * var(--page-gutter));
@@ -92,8 +95,12 @@ export interface UiTabLink {
     }
     /* Only the mask's alpha counts: its colour is never drawn. */
     nav.more-right {
-      -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
-      mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+      -webkit-mask-image: linear-gradient(
+        to right,
+        black calc(100% - var(--ui-tabs-fade)),
+        transparent
+      );
+      mask-image: linear-gradient(to right, black calc(100% - var(--ui-tabs-fade)), transparent);
     }
     @media (min-width: 768px) {
       nav {
@@ -128,7 +135,9 @@ export class UiTabs {
   }
 
   /**
-   * Scrolls the row sideways (never the page) so the current tab is in view.
+   * Scrolls the row sideways (never the page) so the current tab is in view,
+   * `--ui-tabs-fade` inside its edges where the row can scroll that far (the
+   * browser holds scrollLeft within its range).
    * routerLinkActive sets `aria-current` in a microtask and then emits
    * `isActiveChange`, which the template hands to this.
    */
@@ -139,8 +148,11 @@ export class UiTabs {
     if (active) {
       const row = nav.getBoundingClientRect();
       const link = active.getBoundingClientRect();
-      if (link.left < row.left) nav.scrollLeft -= row.left - link.left;
-      else if (link.right > row.right) nav.scrollLeft += link.right - row.right;
+      const fade = parseFloat(getComputedStyle(nav).getPropertyValue('--ui-tabs-fade')) || 0;
+      const start = row.left + fade;
+      const end = row.right - fade;
+      if (link.left < start) nav.scrollLeft -= start - link.left;
+      else if (link.right > end) nav.scrollLeft += link.right - end;
     }
     this.updateFade();
   }

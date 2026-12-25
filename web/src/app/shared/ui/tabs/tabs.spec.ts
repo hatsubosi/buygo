@@ -21,7 +21,10 @@ class Host {
   ]);
 }
 
-/** Replaces a layout property with a settable value, since jsdom has no layout. */
+/**
+ * Replaces a layout property with a settable value, since jsdom has no layout.
+ * scrollLeft is held within the range, as a browser holds it.
+ */
 function stubProperty(
   el: HTMLElement,
   key: 'scrollLeft' | 'scrollWidth' | 'clientWidth',
@@ -31,7 +34,9 @@ function stubProperty(
   Object.defineProperty(el, key, {
     configurable: true,
     get: () => current,
-    set: (v: number) => (current = v),
+    set: (v: number) =>
+      (current =
+        key === 'scrollLeft' ? Math.min(Math.max(v, 0), el.scrollWidth - el.clientWidth) : v),
   });
 }
 
@@ -119,7 +124,7 @@ describe('UiTabs', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // The link's right edge (600) lands on the row's right edge (200).
+    // The row goes to its end: 400, short of the 432 the fade's inset asks for.
     expect(nav.scrollLeft).toBe(400);
   });
 
@@ -142,10 +147,36 @@ describe('UiTabs', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const nav = (fixture.nativeElement as HTMLElement).querySelector('nav') as HTMLElement;
-      expect(nav.scrollLeft).toBe(400);
+      // The link's right edge (600) comes 32px inside the row's (200). jsdom gives
+      // the row no range to hold this to.
+      expect(nav.scrollLeft).toBe(432);
     } finally {
       layout.mockRestore();
     }
+  });
+
+  it.each([
+    // [current tab, its left in the row, its width, where the row starts, where it ends up]
+    ['the last tab', 500, 100, 0, 400],
+    ['a middle tab past the right edge', 250, 100, 0, 182],
+    ['a middle tab past the left edge', 150, 100, 300, 118],
+    ['the first tab', 0, 100, 300, 0],
+  ])('keeps %s clear of the fade', async (_, left, width, from, to) => {
+    const { el, nav, fixture } = await setup();
+    const active = el.querySelector<HTMLElement>('a[aria-current="page"]') as HTMLElement;
+    stubProperty(nav, 'clientWidth', 200);
+    stubProperty(nav, 'scrollWidth', 600);
+    stubProperty(nav, 'scrollLeft', from);
+    nav.getBoundingClientRect = () => rect(0, 200);
+    active.getBoundingClientRect = () => rect(left - nav.scrollLeft, width);
+
+    await TestBed.inject(Router).navigateByUrl('/m/payments');
+    await TestBed.inject(Router).navigateByUrl('/m/settings');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(getComputedStyle(nav).getPropertyValue('--ui-tabs-fade').trim()).toBe('32px');
+    expect(nav.scrollLeft).toBe(to);
   });
 
   it('fades at the right only while the row can still scroll that way', async () => {
