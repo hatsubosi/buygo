@@ -10,6 +10,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
+import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
 import { registrantName } from '../../core/event/registrant-name';
 import { registrationErrorMessage } from '../../core/event/registration-error';
@@ -68,6 +69,9 @@ export const CHECKIN_NOT_FOUND_TEXT = '找不到這筆報名，或你不是這�
 export class CheckinPageComponent implements OnInit {
   private readonly events = inject(EventService);
   private readonly dialog = inject(UiDialog);
+  private readonly auth = inject(AuthService);
+  /** 我經營的 opens only for someone who manages something. */
+  protected readonly manages = computed(() => !!this.auth.user()?.managesAnything);
   private readonly code = inject(ActivatedRoute).snapshot.paramMap.get('code') ?? '';
 
   protected readonly notFoundText = CHECKIN_NOT_FOUND_TEXT;
@@ -106,7 +110,8 @@ export class CheckinPageComponent implements OnInit {
   );
   protected readonly back = computed(() => {
     const r = this.registration();
-    return r ? ['/manage/e', r.eventId, 'registrations'] : '/manage';
+    if (r) return ['/manage/e', r.eventId, 'registrations'];
+    return this.manages() ? '/manage' : '/';
   });
   protected readonly title = computed(
     () => this.event()?.settings?.title || this.registration()?.eventTitle || '',

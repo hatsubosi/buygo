@@ -1,6 +1,6 @@
 <ui-page>
   <ui-page-header
-    [backLabel]="registration() ? '報名與出席' : '我經營的'"
+    [backLabel]="registration() ? '報名與出席' : manages() ? '我經營的' : '首頁'"
     [backLink]="back()"
     [lead]="shown() ? title() : ''"
     [heading]="shown() ? name() : ''"

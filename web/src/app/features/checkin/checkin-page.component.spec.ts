@@ -20,6 +20,7 @@ import {
   RegistrationSchema,
   type Registration,
 } from '../../core/api/gen/buygo/v1/event_pb';
+import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
 import { STALE_TEXT } from '../manage/event/registrations/registrations-page.component';
 import { CHECKIN_NOT_FOUND_TEXT, CheckinPageComponent } from './checkin-page.component';
@@ -69,6 +70,7 @@ interface Options {
   lookup?: ReturnType<typeof vi.fn>;
   setAttendance?: ReturnType<typeof vi.fn>;
   status?: LifecycleStatus;
+  managesAnything?: boolean;
 }
 
 async function setup(o: Options = {}) {
@@ -94,6 +96,10 @@ async function setup(o: Options = {}) {
       {
         provide: EventService,
         useValue: { registrationByCheckinCode, getEvent, setAttendance },
+      },
+      {
+        provide: AuthService,
+        useValue: { user: () => ({ managesAnything: o.managesAnything ?? true }) },
       },
       {
         provide: ActivatedRoute,
@@ -193,6 +199,22 @@ describe('CheckinPageComponent', () => {
     expect(el.textContent).toContain(CHECKIN_NOT_FOUND_TEXT);
     expect(el.querySelector('h1')).toBeNull();
   });
+
+  it.each([
+    [true, '我經營的', '/manage'],
+    [false, '首頁', '/'],
+  ])(
+    'leads back from an unknown code (manages something: %s) to %s',
+    async (manages, label, to) => {
+      const { el } = await setup({
+        lookup: vi.fn().mockRejectedValue(new ConnectError('x', Code.NotFound)),
+        managesAnything: manages,
+      });
+      const back = must(el.querySelector('ui-page-header a'));
+      expect(back.textContent).toContain(label);
+      expect(back.getAttribute('href')).toBe(to);
+    },
+  );
 
   it('records 全部到齊, stays on the page and updates the last record', async () => {
     const after = registration({ arrived: true });
