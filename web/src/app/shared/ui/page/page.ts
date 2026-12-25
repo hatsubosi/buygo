@@ -54,7 +54,8 @@ export class UiPage {
  * `sub` is for a page inside a frame that already shows the `h1` (a tab of a
  * group buy's management, or a page under one): its heading is an `h2`, 20px.
  * That `h2` keeps `--ui-page-heading-basis` (8em where no page sets it)
- * before the actions go under it; the payments board sets 3em.
+ * before the actions go under it; the payments board and the orders page
+ * of a group buy set 3em.
  */
 @Component({
   selector: 'ui-page-header',
