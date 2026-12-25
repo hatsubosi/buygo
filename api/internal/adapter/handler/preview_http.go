@@ -17,7 +17,8 @@ import (
 const (
 	// PreviewHeader carries the tags to the reverse proxy, base64.
 	PreviewHeader = "X-Buygo-Preview"
-	// previewTimeout is shorter than the proxy's wait for this answer.
+	// previewTimeout bounds the read of one preview; deploy/site.conf sets
+	// response_header_timeout 2s on the request to /preview.
 	previewTimeout = 1500 * time.Millisecond
 )
 

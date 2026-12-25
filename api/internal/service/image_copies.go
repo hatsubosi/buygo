@@ -59,8 +59,7 @@ type CopiesReport struct {
 	Gone int
 }
 
-// Text is the report for the person. It holds no setting of the storage or
-// the database, and names at most pruneReportKeys keys.
+// Text is the report for the person. It names at most pruneReportKeys keys.
 func (r *CopiesReport) Text() string {
 	var b strings.Builder
 	made, keys, removed := "to make", r.ToMake, 0
@@ -125,9 +124,7 @@ func (c *CoverCopies) Run(ctx context.Context, apply bool) (*CopiesReport, error
 		return nil, refusePreviews("%s", picturesBusy)
 	}
 	defer release()
-	// The database is read before the bucket is listed: an upload stores its
-	// objects before its row and before anything can name its key, so what is
-	// read here has its objects in the listing that follows.
+	// The covers and the rows are read, then the bucket is listed.
 	covers, err := c.refs.CoverKeys(ctx)
 	if err != nil {
 		return nil, refusePreviews("cannot read the covers: %s", describeDB(err))
@@ -196,8 +193,7 @@ func (c *CoverCopies) Run(ctx context.Context, apply bool) (*CopiesReport, error
 }
 
 // make stores the copy of the cover at key, checks that the store has all of
-// it, and then writes its row. Its errors are not shown: Put's may name a
-// setting of the storage.
+// it, and then writes its row.
 func (c *CoverCopies) make(ctx context.Context, key, copyKey string) error {
 	data, err := c.store.Get(ctx, key)
 	if err != nil {

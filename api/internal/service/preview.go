@@ -11,8 +11,8 @@ import (
 )
 
 // What a chat service shows for the link of a group buy or an event (PV-01
-// to PV-06). Who may read it is GetGroupBuy's and GetEvent's decision for a
-// guest; nothing here looks at status or visibility.
+// to PV-06). Whether a guest can read it is asked of GetGroupBuy and
+// GetEvent.
 
 const (
 	previewNoTitle    = "BuyGo"

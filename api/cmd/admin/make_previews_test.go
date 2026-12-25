@@ -335,6 +335,41 @@ func TestMakePreviews_ARowWrittenDuringTheListingStays(t *testing.T) {
 	assert.Contains(t, r.rows(), image.FileID(uploaded))
 }
 
+// A cover attached while the listing runs is not among the covers the run
+// read, so it is not reported as missing from that listing.
+func TestMakePreviews_ACoverAttachedDuringTheListingIsNotCounted(t *testing.T) {
+	r := newCopyRig(t)
+	r.refer(r.store(40, 20))
+
+	out, err := r.previewsOver(uploadingStore{r.bkt.Store, func() {
+		r.refer(r.store(20, 40))
+	}}, true)
+	require.NoError(t, err)
+	assert.Contains(t, out, "covers: 1, have one: 0, made: 1, missing: 0, failed: 0,")
+}
+
+// noJPEGStore cannot store a copy.
+type noJPEGStore struct{ service.PictureStore }
+
+func (s noJPEGStore) Put(ctx context.Context, key string, data []byte) error {
+	if image.ValidCopyKey(key) {
+		return errors.New("boom")
+	}
+	return s.PictureStore.Put(ctx, key, data)
+}
+
+func TestMakePreviews_NoRowForACopyThatCannotBeStored(t *testing.T) {
+	r := newCopyRig(t)
+	key := r.store(40, 20)
+	r.refer(key)
+
+	out, err := r.previewsOver(noJPEGStore{r.bkt.Store}, true)
+	require.ErrorIs(t, err, service.ErrPreviewsIncomplete)
+	assert.Contains(t, out, "made: 0, missing: 0, failed: 1,")
+	assert.Contains(t, out, `failed "`+key+`"`)
+	assert.Empty(t, r.rows())
+}
+
 // noListing is a store that cannot list the whole bucket.
 type noListing struct{ service.PictureStore }
 

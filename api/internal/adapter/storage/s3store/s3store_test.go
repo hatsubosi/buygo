@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -139,6 +140,30 @@ func TestStore_ListTruncatedWithoutTokenIsAnError(t *testing.T) {
 	_, err := s3store.New(cfg).List(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "truncated")
+}
+
+// A listing whose second page fails is an error, not the pages read so far.
+func TestStore_ListFailingOnALaterPageIsAnError(t *testing.T) {
+	var later atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		if r.URL.Query().Get("continuation-token") != "" {
+			later.Add(1)
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code><Message>no</Message></Error>`)
+			return
+		}
+		_, _ = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>b</Name><IsTruncated>true</IsTruncated>`+
+			`<NextContinuationToken>next</NextContinuationToken>`+
+			`<Contents><Key>cover/a</Key><LastModified>2026-01-02T03:04:05Z</LastModified><Size>1</Size></Contents></ListBucketResult>`)
+	}))
+	defer srv.Close()
+	cfg := s3test.Config("b")
+	cfg.Endpoint = srv.URL
+	objects, err := s3store.New(cfg).List(context.Background())
+	require.Error(t, err)
+	assert.Empty(t, objects)
+	assert.Positive(t, later.Load(), "the second page was asked for")
 }
 
 // No error of List, Head, Get or Delete tells where the storage is or what the bucket is
