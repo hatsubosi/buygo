@@ -469,8 +469,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
         return;
       }
       this.show(gb);
-      this.showBundles(res.products);
       resetSettingsForm(this.form, gb.settings);
+      this.showBundles(res.products);
       this.extraCurrency.set(gb.settings?.sourceCurrency ?? '');
       this.coverUrl.set(gb.coverImageUrl);
     } catch (err) {
@@ -521,14 +521,19 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   private showBundles(products: readonly Product[]): void {
     this.hasBundles.set(products.some((p) => p.bundle));
     this.bundleOpened.set(products.some((p) => p.bundle?.bundles.length));
-    // An opened set (BD-04) or a VIP rate (VP-09) holds the currency at the stored one.
+    this.lockCurrency();
+  }
+
+  /**
+   * Disables 來源幣別 once a set was opened (BD-06), or under a VIP rate (VP-09)
+   * while the form holds the stored currency. The value is left as it is.
+   */
+  private lockCurrency(): void {
     const gb = this.groupBuy();
     const currency = this.form.controls.sourceCurrency;
-    if (this.bundleOpened() || gb?.vipExchangeRate) {
-      currency.disable();
-      const stored = gb?.settings?.sourceCurrency;
-      if (stored) currency.reset(stored);
-    } else currency.enable();
+    const rated = !!gb?.vipExchangeRate && currency.value === gb.settings?.sourceCurrency;
+    if (this.bundleOpened() || rated) currency.disable();
+    else currency.enable();
   }
 
   /** The sentences about opened bundles in the confirmation of a status change. */
@@ -643,6 +648,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     this.coverError.set('');
     this.saveError.set('');
     this.parts.forgetExtra();
+    this.lockCurrency();
   }
 
   protected async save(): Promise<void> {
@@ -671,6 +677,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       resetSettingsForm(this.form, updated.settings);
       this.coverUrl.set(updated.coverImageUrl);
       this.parts.forgetExtra();
+      this.lockCurrency();
       this.toast.show('已儲存');
     } catch (err) {
       // The input stays; the server's reason goes beside 儲存 (GB-20, GB-21, PR-12).

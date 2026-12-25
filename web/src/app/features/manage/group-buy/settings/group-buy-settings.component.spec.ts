@@ -769,24 +769,71 @@ describe('the VIP panel of a group buy', () => {
     expect(sent.sourceCurrency).toBe('JPY');
   });
 
-  it('puts an unsaved currency back to the stored one when a rate is saved', async () => {
-    const t = await setup();
+  const pick = async (t: Awaited<ReturnType<typeof setup>>, code: string) => {
     const select = currency(t.el);
-    select.value = 'KRW';
+    select.value = code;
     select.dispatchEvent(new Event('change'));
     await t.settle();
-    expect(t.button('儲存')).toBeDefined();
+  };
+  /** Presses 儲存 VIP 匯率 with 0.2; the next read answers a rated group buy. */
+  const saveRate = async (
+    t: Awaited<ReturnType<typeof setup>>,
+    products: { bundle?: { bundles: object[] } }[] = [],
+  ) => {
     t.groupBuys.getGroupBuy.mockResolvedValue({
       groupBuy: groupBuy({ vipExchangeRate: '0.2' }),
-      products: [],
+      products,
     });
     t.type(must(t.el.querySelector<HTMLInputElement>('[data-testid="vip-rate"]')), '0.2');
     t.click('儲存 VIP 匯率');
     await t.settle();
     await t.settle();
+  };
+
+  it('leaves an unsaved other currency to be sent once a rate is saved', async () => {
+    const t = await setup();
+    await pick(t, 'KRW');
+    await saveRate(t);
+    expect(currency(t.el).disabled).toBe(false);
+    expect(currency(t.el).selectedOptions[0].value).toBe('KRW');
+    t.click('儲存');
+    await t.settle();
+    const sent = t.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings;
+    expect(sent.sourceCurrency).toBe('KRW');
+  });
+
+  it('disables an unsaved other currency as it is once a set was opened', async () => {
+    const t = await setup();
+    await pick(t, 'KRW');
+    await saveRate(t, [{ bundle: { bundles: [{}] } }]);
+    expect(currency(t.el).disabled).toBe(true);
+    expect(currency(t.el).selectedOptions[0].value).toBe('KRW');
+  });
+
+  it('holds the currency again after 還原 under a rate', async () => {
+    const t = await setup();
+    await pick(t, 'KRW');
+    await saveRate(t);
+    t.click('還原');
+    await t.settle();
     expect(currency(t.el).disabled).toBe(true);
     expect(currency(t.el).selectedOptions[0].value).toBe('JPY');
-    expect(t.button('儲存')).toBeUndefined();
+  });
+
+  it('holds a stored currency other than the form default from the first read', async () => {
+    const gb = groupBuy({ vipExchangeRate: '0.2' });
+    must(gb.settings).sourceCurrency = 'KRW';
+    const t = await setup({ gb });
+    expect(currency(t.el).disabled).toBe(true);
+    expect(currency(t.el).selectedOptions[0].value).toBe('KRW');
+  });
+
+  it.each([
+    ['a manager', { isCreator: false }],
+    ['an archived group buy', { effectiveStatus: LifecycleStatus.ARCHIVED }],
+  ])('holds the currency under a rate for %s', async (_, extra) => {
+    const t = await setup({ gb: groupBuy({ vipExchangeRate: '0.2', ...extra }) });
+    expect(currency(t.el).disabled).toBe(true);
   });
 
   it('leaves the currency of a new group buy free', async () => {
