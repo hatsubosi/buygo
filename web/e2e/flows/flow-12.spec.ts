@@ -70,31 +70,6 @@ async function productId(request: APIRequestContext, origin: string, gb: string,
   return found.id;
 }
 
-/** The user ID of a member who claimed something of the product, as a manager reads it. */
-async function userId(
-  request: APIRequestContext,
-  origin: string,
-  gb: string,
-  product: string,
-  name: string,
-): Promise<string> {
-  const res = await call<{
-    bundles: {
-      pieces: { shares?: { person: { displayName: string; userId: string } }[] }[];
-    }[];
-  }>(request, origin, 'ListBundles', {
-    groupBuyId: gb,
-    productId: product,
-    page: { limit: 100, offset: 0 },
-  });
-  const person = res.bundles
-    .flatMap((b) => b.pieces.flatMap((p) => p.shares ?? []))
-    .map((s) => s.person)
-    .find((p) => p.displayName === name);
-  if (!person) throw new Error(`${name} claimed nothing of ${product}`);
-  return person.userId;
-}
-
 /** A bundle's article on the member's product page. */
 const bundle = (page: Page, number = 1): Locator =>
   page
@@ -217,12 +192,10 @@ for (const width of [390, 1360]) {
     await expect(mine.getByTestId('fallen')).toContainText('NT$1,100');
     await expect(mine.getByTestId('total')).toContainText('NT$1,760');
 
-    const next = await userId(host.request, origin, gb, seeded, 'user3');
     await host.goto(`/manage/g/${gb}/progress`);
     await host.getByRole('button', { name: `換主人：${SEEDED} 第 1 套` }).click();
     const change = host.getByRole('dialog');
-    await change.getByTestId('user-id').fill(next);
-    await change.getByRole('button', { name: '查詢' }).click();
+    await change.getByRole('radio', { name: /^user3/ }).check();
     await expect(change.getByTestId('change-text')).toContainText('歸「user2」的 5 個');
     await expect(change.getByTestId('change-text')).toContainText('NT$1,100');
     expect(await seriousViolations(host)).toEqual([]);

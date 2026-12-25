@@ -653,6 +653,90 @@ describe('a user ID edited after its lookup', () => {
   });
 });
 
+describe('the claimers offered by 換主人', () => {
+  const ZHE = { userId: 'u-zhe', displayName: '阿哲', orderId: 'o-zhe' };
+  /** 小美's bundle: 小華 claimed two, 阿哲 has only a piece that fell to him. */
+  const claimed = () =>
+    openOne({
+      pieces: [
+        { specId: 'a', total: 2, shares: [shareOf(MEI, 'i1'), shareOf(HUA, 'i2')] },
+        { specId: 'b', total: 1, shares: [shareOf(HUA, 'i3')] },
+        { specId: 'c', total: 1, shares: [shareOf(ZHE, 'f1', 1, { fallback: true })] },
+      ],
+    });
+  const offered = (of: Partial<OwnerDialogData> = {}) =>
+    ownerData({ bundle: claimed(), read: reads([claimed()]), ...of });
+  const rows = (el: HTMLElement) =>
+    [...el.querySelectorAll('[role="radiogroup"] ui-choice')].map((r) => r.textContent?.trim());
+  const radio = (el: HTMLElement) =>
+    must(el.querySelector<HTMLInputElement>('input[name="claimer"]'));
+  const otherUser = (el: HTMLElement) =>
+    must(el.querySelector<HTMLElement>('[data-testid="other-user"]'));
+
+  it('lists them with their counts, without the owner and without fallen shares', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    expect(rows(t.el)).toEqual(['小華　2 個']);
+    expect(t.el.textContent).toContain('這一套的認領人');
+    expect(otherUser(t.el).hidden).toBe(true);
+  });
+
+  it('previews the picked one as a lookup of that ID does, and reaches the confirmation', async () => {
+    const lookupUser = vi.fn(async (id: string) =>
+      create(UserRefSchema, { id, displayName: '小華' }),
+    );
+    const typed = offered({ lookupUser });
+    const a = await render(OwnerDialogComponent, typed);
+    await a.find('u-hua');
+    const looked = a.text('change-text');
+    TestBed.resetTestingModule();
+    const picked = offered();
+    const b = await render(OwnerDialogComponent, picked);
+    radio(b.el).click();
+    await b.settle();
+    expect(calls(picked.preview)).toEqual(calls(typed.preview));
+    expect(b.text('change-text')).toBe(looked);
+    expect(looked).toContain('換成「小華」');
+    await b.click('換主人');
+    expect(calls(picked.change)[0]).toMatchObject({ userId: 'u-hua' });
+  });
+
+  it('unticks the pick when an ID is typed, and waits for 查詢', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    radio(t.el).click();
+    await t.settle();
+    await t.click('其他人');
+    await t.type('u-other');
+    expect(radio(t.el).checked).toBe(false);
+    expect(t.button('換主人')?.disabled).toBe(true);
+    radio(t.el).click();
+    await t.settle();
+    expect(t.el.querySelector<HTMLInputElement>('[data-testid="user-id"]')?.value).toBe('');
+    expect(t.button('換主人')?.disabled).toBe(false);
+  });
+
+  it('reveals the ID field with 其他人 and focuses it', async () => {
+    const t = await render(OwnerDialogComponent, offered());
+    document.body.appendChild(t.el);
+    const button = must(t.button('其他人'));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    await t.click('其他人');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(otherUser(t.el).hidden).toBe(false);
+    expect(otherUser(t.el).textContent).toContain('新主人不一定要認領過。');
+    expect(document.activeElement).toBe(t.el.querySelector('[data-testid="user-id"]'));
+    t.el.remove();
+  });
+
+  it('shows the ID field directly, with no list, when nobody else claimed', async () => {
+    const alone = openOne({ pieces: [{ specId: 'a', total: 2, shares: [shareOf(MEI, 'i1')] }] });
+    const t = await render(OwnerDialogComponent, ownerData({ bundle: alone }));
+    expect(t.el.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(t.button('其他人')).toBeUndefined();
+    expect(otherUser(t.el).hidden).toBe(false);
+    expect(t.el.textContent).not.toContain('新主人不一定要認領過。');
+  });
+});
+
 describe('opening a bundle', () => {
   it('asks for a contact, and retries a lost answer with the same ID', async () => {
     const open = vi.fn().mockRejectedValueOnce(new ConnectError('', Code.DeadlineExceeded));

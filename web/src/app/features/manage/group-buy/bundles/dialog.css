@@ -40,6 +40,10 @@ p {
   list-style: none;
 }
 
+.others {
+  align-self: flex-start;
+}
+
 .pieces {
   padding-left: 44px;
 }

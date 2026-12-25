@@ -117,6 +117,23 @@ export function claimedByOwner(b: Bundle): number {
   );
 }
 
+/** The members who claimed something of it, its owner left out, with how many each claimed. */
+export function otherClaimers(b: Bundle): { userId: string; name: string; quantity: number }[] {
+  const found = new Map<string, { userId: string; name: string; quantity: number }>();
+  for (const share of b.pieces.flatMap((p) => p.shares)) {
+    const userId = share.person?.userId;
+    if (share.fallback || !userId || userId === b.owner?.userId) continue;
+    const entry = found.get(userId) ?? {
+      userId,
+      name: share.person?.displayName ?? '',
+      quantity: 0,
+    };
+    entry.quantity += share.quantity;
+    found.set(userId, entry);
+  }
+  return [...found.values()];
+}
+
 export type BundleState = 'failed' | 'ordered' | 'settled' | 'open' | 'settling';
 
 export function stateOf(b: Bundle, open: boolean): BundleState {

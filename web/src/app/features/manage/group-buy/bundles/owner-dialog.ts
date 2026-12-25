@@ -1,5 +1,14 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 
@@ -14,6 +23,7 @@ import type {
 import type { UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { contactInit } from '../../../../core/groupbuy/order-draft';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiChoice } from '../../../../shared/ui/choice/choice';
 import {
   UiContactFields,
   type UiContactField,
@@ -28,6 +38,7 @@ import {
   changeOwnerText,
   hasUnsettled,
   named,
+  otherClaimers,
   ownerName,
   shareStaysText,
 } from './bundle-view';
@@ -43,6 +54,8 @@ export interface OwnerDialogData {
   bundleId: string;
   /** The bundle's number, or the next one. */
   number: number;
+  /** The bundle to change as the page drew it; its claimers are offered until a read brings another. */
+  bundle?: Bundle;
   read: () => Promise<BundleData>;
   lookupUser: (id: string) => Promise<UserRef | undefined>;
   preview: (
@@ -71,6 +84,7 @@ interface Drawn {
     FlowStatusComponent,
     ReactiveFormsModule,
     UiButton,
+    UiChoice,
     UiContactFields,
     UiDialogCancel,
     UiDialogFrame,
@@ -78,12 +92,44 @@ interface Drawn {
   template: `
     <ui-dialog-frame [title]="title" [error]="flow.error()">
       <div class="body">
-        <app-find-user
-          [label]="appoint ? '主人的使用者 ID' : '新主人的使用者 ID'"
-          [lookup]="data.lookupUser"
-          (picked)="pick($event)"
-          (edited)="edited.set(true)"
-        />
+        @if (claimers().length) {
+          <div>
+            <p>這一套的認領人</p>
+            <div class="ui-rows" role="radiogroup" aria-label="這一套的認領人">
+              @for (c of claimers(); track c.userId) {
+                <ui-choice
+                  ><input
+                    type="radio"
+                    name="claimer"
+                    [checked]="chosen() === c.userId"
+                    (change)="choose(c.userId, c.name)"
+                  /><span>{{ c.name }}&#x3000;{{ c.quantity }} 個</span></ui-choice
+                >
+              }
+            </div>
+          </div>
+          <button
+            uiButton="text"
+            size="small"
+            class="others"
+            type="button"
+            [attr.aria-expanded]="others()"
+            (click)="toggleOthers()"
+          >
+            其他人
+          </button>
+        }
+        <div [hidden]="claimers().length > 0 && !others()" data-testid="other-user">
+          <app-find-user
+            [label]="appoint ? '主人的使用者 ID' : '新主人的使用者 ID'"
+            [lookup]="data.lookupUser"
+            (picked)="found($event)"
+            (edited)="typed()"
+          />
+          @if (claimers().length) {
+            <p class="muted">新主人不一定要認領過。</p>
+          }
+        </div>
         <app-flow-status [flow]="flow" [numbers]="numbers" (retry)="flow.load()" />
         @if (!edited() && flow.drawn(); as d) {
           @if (d.preview; as preview) {
@@ -138,6 +184,18 @@ export class OwnerDialogComponent {
   /** The ID field changed since its lookup: what is drawn is about another text. */
   protected readonly edited = signal(false);
 
+  private readonly injector = inject(Injector);
+  private readonly finder = viewChild.required(FindUserComponent);
+  private readonly bundle = signal(this.data.bundle);
+  protected readonly claimers = computed(() => {
+    const bundle = this.bundle();
+    return this.appoint || !bundle ? [] : otherClaimers(bundle);
+  });
+  /** The claimer picked from the list; '' once the ID field speaks instead. */
+  protected readonly chosen = signal('');
+  /** 其他人 was pressed: the ID field shows under the list. */
+  protected readonly others = signal(false);
+
   private user: PickedUser | null = null;
   private newId = '';
 
@@ -172,7 +230,31 @@ export class OwnerDialogComponent {
   protected readonly contactError = (field: UiContactField): string =>
     this.tried() ? (contactErrors(this.contact.getRawValue())[field] ?? '') : '';
 
-  protected pick(user: PickedUser): void {
+  protected choose(id: string, name: string): void {
+    this.finder().clear();
+    this.chosen.set(id);
+    this.ref.dirty.set(true);
+    this.pick({ id, name });
+  }
+
+  protected found(user: PickedUser): void {
+    this.chosen.set('');
+    this.pick(user);
+  }
+
+  protected typed(): void {
+    this.chosen.set('');
+    this.edited.set(true);
+  }
+
+  protected toggleOthers(): void {
+    this.others.update((open) => !open);
+    if (this.others()) {
+      afterNextRender(() => this.finder().focus(), { injector: this.injector });
+    }
+  }
+
+  private pick(user: PickedUser): void {
     if (user.id !== this.user?.id) this.newId = crypto.randomUUID();
     this.user = user;
     this.edited.set(false);
@@ -185,6 +267,7 @@ export class OwnerDialogComponent {
     const newId = this.newId;
     const data = await this.data.read();
     const bundle = data.bundles.find((b) => b.id === (this.appoint ? newId : this.data.bundleId));
+    if (bundle) this.bundle.set(bundle);
     const made = this.appoint ? !!bundle : bundle?.owner?.userId === user.id;
     if (made) return { data, user, newId, bundle };
     const preview = await this.data.preview({

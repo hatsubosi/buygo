@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Code } from '@connectrpc/connect';
 
 import type { UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
@@ -46,6 +55,17 @@ export class FindUserComponent {
 
   protected readonly error = signal('');
   protected readonly finding = signal(false);
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+
+  focus(): void {
+    this.field().nativeElement.focus();
+  }
+
+  /** Empties the field and its error; an answer still on its way is for another text. */
+  clear(): void {
+    this.field().nativeElement.value = '';
+    this.error.set('');
+  }
 
   protected async find(event: Event, field: HTMLInputElement): Promise<void> {
     event.preventDefault();

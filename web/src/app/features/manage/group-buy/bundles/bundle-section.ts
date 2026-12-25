@@ -262,10 +262,18 @@ export class BundleSectionComponent implements OnInit {
   }
 
   protected changeOwner(b: Bundle): void {
-    this.owner({ mode: 'change', productId: b.productId, bundleId: b.id, number: b.number });
+    this.owner({
+      mode: 'change',
+      productId: b.productId,
+      bundleId: b.id,
+      number: b.number,
+      bundle: b,
+    });
   }
 
-  private owner(of: Pick<OwnerDialogData, 'mode' | 'productId' | 'bundleId' | 'number'>): void {
+  private owner(
+    of: Pick<OwnerDialogData, 'mode' | 'productId' | 'bundleId' | 'number' | 'bundle'>,
+  ): void {
     const data: OwnerDialogData = {
       ...of,
       read: this.read,
