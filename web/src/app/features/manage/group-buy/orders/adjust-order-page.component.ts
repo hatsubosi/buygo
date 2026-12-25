@@ -322,6 +322,8 @@ export class AdjustOrderPageComponent implements OnInit {
             item,
             key,
             name: this.itemName(item),
+            // Shown on the row: the group's heading names the product and the set.
+            piece: item.specName || this.itemName(item),
             ...(this.showPrice() ? itemPriceLines(item) : { unit: '', subtotal: '' }),
             status: ITEM_STATUS[item.status],
             claim,

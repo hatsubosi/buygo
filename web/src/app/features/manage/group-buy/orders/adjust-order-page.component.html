@@ -169,7 +169,7 @@
                   @for (r of g.rows; track r.item.id) {
                     <div class="od" [attr.data-item]="r.item.id" [class.is-lit]="r.changed">
                       <strong class="od__name"
-                        ><ui-kept-text [text]="r.name + ' ×' + r.quantity"
+                        ><ui-kept-text [text]="r.piece + ' ×' + r.quantity"
                       /></strong>
                       @if (r.subtotal && !r.changed) {
                         <span class="num">{{ r.subtotal }}</span>

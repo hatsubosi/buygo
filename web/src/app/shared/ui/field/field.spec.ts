@@ -45,6 +45,16 @@ describe('UiField', () => {
     expect(input.getAttribute('aria-describedby')).toBe(error.id);
   });
 
+  it('draws a read-only control as it draws a disabled one', () => {
+    setup();
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+    const rule = (selector: string) =>
+      css.match(new RegExp(`${selector}\\s*\\{([^}]*)\\}`))?.[1].replace(/\s+/g, '');
+    const disabled = rule('\\.ui-input:disabled');
+    expect(disabled).toContain('var(--surface-sunken)');
+    expect(rule('\\.ui-input\\[readonly\\]')).toBe(disabled);
+  });
+
   it('adds （選填） to optional labels and nothing to required ones', () => {
     const { fixture, host, el } = setup();
     expect(el.querySelector('.ui-field__name')?.textContent).not.toContain('選填');

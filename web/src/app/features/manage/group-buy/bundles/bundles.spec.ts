@@ -957,7 +957,7 @@ describe('the bundles on 到貨進度', () => {
     await t.open();
     expect(t.lines()).toContain('C 款 ×1|—|還沒有人認領|');
     expect(t.el.querySelector('[data-testid="owner-total"]')?.textContent?.trim()).toBe(
-      '「小美」在這一套：自己認領 NT$220，歸主人 NT$660，共 NT$880',
+      '主人「小美」在這一套：自己認領 NT$220，沒人認領的 NT$660，共 NT$880',
     );
   });
 
@@ -1048,6 +1048,19 @@ describe('the bundles on 到貨進度', () => {
       'status',
       'act',
     ]);
+  });
+
+  it('heads the column of claimers 認領人', async () => {
+    const t = await setup([openOne()]);
+    await t.open();
+    const heads = [...t.el.querySelectorAll('.pieces thead th')].map((h) => h.textContent?.trim());
+    expect(heads).toEqual(['子項目', '金額', '認領人', '狀態', '操作']);
+  });
+
+  it('keeps 整套標成失敗 last in its row, marked to stand at the far end', async () => {
+    const t = await setup([openOne()]);
+    const fail = must(t.el.querySelector('[aria-label="整套標成失敗：公仔盒 第 1 套"]'));
+    expect(fail.matches('.card .actions > .fail:last-child')).toBe(true);
   });
 
   it('offers no write on the rows of an archived group buy', async () => {

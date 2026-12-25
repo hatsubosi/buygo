@@ -858,7 +858,8 @@ describe('bundle claims on an adjusted order', () => {
     const rows = [...t.el.querySelectorAll('[data-item="c1"], [data-item="c2"]')];
     expect(rows).toHaveLength(2);
     for (const row of rows) {
-      expect(row.querySelector('strong')?.textContent?.trim()).toBe('公仔・A 款・第 1 套 ×1');
+      expect(row.querySelector('strong')?.textContent?.trim()).toBe('A 款 ×1');
+      expect(row.closest('section')?.querySelector('h4')?.textContent).toMatch(/公仔 第 [12] 套/);
       expect(row.querySelector('button, input, ui-stepper')).toBeNull();
     }
     expect(t.el.querySelector('[data-spec="a"]')).toBeNull();

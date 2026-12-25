@@ -149,7 +149,7 @@ function cardOf(b: Bundle, product: Product | undefined, open: boolean): Card {
     total:
       b.ownerTotal === undefined
         ? ''
-        : `${named(owner)}在這一套：自己認領 ${formatTwd(b.claimedAmount ?? 0n)}，歸主人 ${formatTwd(
+        : `主人${named(owner)}在這一套：自己認領 ${formatTwd(b.claimedAmount ?? 0n)}，沒人認領的 ${formatTwd(
             b.fallAmount ?? 0n,
           )}，共 ${formatTwd(b.ownerTotal)}`,
     canChange: live && !b.orderedAt,

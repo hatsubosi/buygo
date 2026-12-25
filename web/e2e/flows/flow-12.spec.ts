@@ -232,7 +232,7 @@ for (const width of [390, 1360]) {
     await expect(card).toContainText('主人 user3');
     await card.getByRole('button', { name: `看子項目：${SEEDED} 第 1 套` }).click();
     await expect(card.getByTestId('owner-total')).toHaveText(
-      '「user3」在這一套：自己認領 NT$440，歸主人 NT$1,100，共 NT$1,540',
+      '主人「user3」在這一套：自己認領 NT$440，沒人認領的 NT$1,100，共 NT$1,540',
     );
     expect(await seriousViolations(host)).toEqual([]);
 

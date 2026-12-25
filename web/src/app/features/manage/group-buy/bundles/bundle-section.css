@@ -46,6 +46,13 @@ h4 {
   margin-left: auto;
 }
 
+/* The destructive one stands apart at the far end of its row. */
+@media (min-width: 768px) {
+  .actions .fail {
+    margin-inline-start: auto;
+  }
+}
+
 .muted {
   color: var(--text-muted);
   font-size: 13px;
