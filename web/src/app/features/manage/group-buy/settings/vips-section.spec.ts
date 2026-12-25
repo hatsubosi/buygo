@@ -168,6 +168,8 @@ describe('VipsSectionComponent', () => {
       expect(getComputedStyle(row).alignItems).toBe('flex-start');
       const button = must(row.querySelector('button'));
       expect(getComputedStyle(button).marginTop).toBe('27.6px');
+      // A label on two lines would put the input lower than that.
+      expect(getComputedStyle(row).getPropertyValue('--ui-field-name-wrap').trim()).toBe('nowrap');
     }
     expect(t.el.textContent).toContain('對方在「個人」頁看得到自己的使用者 ID。');
   });

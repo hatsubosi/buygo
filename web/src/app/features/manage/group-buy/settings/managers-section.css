@@ -119,8 +119,13 @@ p {
 }
 
 /* A field and its button, on a line of their own. Aligned from the top, so an
-   error under the input does not move the button. */
+   error under the input does not move the button. The label stays on one line
+   (the button's offset counts one) and may run over above the button: the
+   longest, 「加入 VIP（使用者 ID）」 at 14px bold, is about 11em = 155px, and
+   at 320px the row is over 250px (a 123px field, 10px, the button). */
 .field-row {
+  --ui-field-name-wrap: nowrap;
+
   display: flex;
   flex: 1 1 100%;
   align-items: flex-start;

@@ -576,6 +576,15 @@ describe('the owner dialog after a CONFLICT', () => {
 });
 
 describe('a user ID edited after its lookup', () => {
+  it('keeps 查詢 level with the field when an error shows under it', async () => {
+    const t = await render(OwnerDialogComponent, ownerData());
+    const row = must(t.el.querySelector<HTMLElement>('.find'));
+    // From the top, so a line under the input does not move the button.
+    expect(getComputedStyle(row).alignItems).toBe('flex-start');
+    expect(getComputedStyle(must(t.button('查詢'))).marginTop).toBe('27.6px');
+    expect(getComputedStyle(row).getPropertyValue('--ui-field-name-wrap').trim()).toBe('nowrap');
+  });
+
   it.each([
     ['換主人', ownerData(), '換主人', 'change'],
     ['開新的一套', ownerData({ mode: 'appoint', bundleId: '' }), '請「阿哲」當主人', 'open'],

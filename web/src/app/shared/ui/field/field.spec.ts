@@ -55,6 +55,17 @@ describe('UiField', () => {
     expect(rule('\\.ui-input\\[readonly\\]')).toBe(disabled);
   });
 
+  it('lets a row keep the label on one line with --ui-field-name-wrap', () => {
+    const { el } = setup();
+    const name = el.querySelector<HTMLElement>('.ui-field__name')!;
+    expect(getComputedStyle(name).whiteSpace).toBe('normal');
+    el.querySelector('ui-field')!.parentElement!.style.setProperty(
+      '--ui-field-name-wrap',
+      'nowrap',
+    );
+    expect(getComputedStyle(name).whiteSpace).toBe('nowrap');
+  });
+
   it('adds （選填） to optional labels and nothing to required ones', () => {
     const { fixture, host, el } = setup();
     expect(el.querySelector('.ui-field__name')?.textContent).not.toContain('選填');

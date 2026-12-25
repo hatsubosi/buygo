@@ -34,7 +34,8 @@ export class UiInput {
 /**
  * Label above, control, then one line under it: the error when there is one,
  * otherwise the hint (frontend.md「輸入、選擇…」). Optional fields get
- * 「（選填）」 after the label; required fields get no mark.
+ * 「（選填）」 after the label; required fields get no mark. A row that sets
+ * `--ui-field-name-wrap: nowrap` keeps the label on one line.
  */
 @Component({
   selector: 'ui-field',

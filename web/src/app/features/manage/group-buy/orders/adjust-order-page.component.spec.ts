@@ -668,6 +668,7 @@ describe('AdjustOrderPageComponent', () => {
       // From the top, so a line under the input does not move the button.
       expect(getComputedStyle(row).alignItems).toBe('flex-start');
       expect(getComputedStyle(button(el, '查詢')).marginTop).toBe('27.6px');
+      expect(getComputedStyle(row).getPropertyValue('--ui-field-name-wrap').trim()).toBe('nowrap');
     });
 
     it('opens the order of someone who already has one', async () => {
