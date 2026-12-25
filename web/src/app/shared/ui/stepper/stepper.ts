@@ -13,12 +13,13 @@ let nextStepperId = 0;
 
 /**
  * Quantity stepper: minus, number, plus, each 44px high; minus and plus are 44px
- * wide, the number 52px (40px under `fill`, where the three also grow). The number
- * can be typed. Above 0 the frame and the number take the pen colour. At the lower limit minus is disabled; at the upper limit plus is
- * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath, tied to
- * the number and to plus. `fill` lets it take the width it is given (a narrow cell where it sits
- * under the name) instead of its own. A cell narrower than that sets
- * `--ui-step-shrink: 1` and `--ui-step-min`, and minus and plus give up the difference.
+ * wide, the number 52px. The number can be typed. Above 0 the frame and the
+ * number take the pen colour. At the lower limit minus is disabled; at the upper
+ * limit plus is disabled and `maxReason` (「每人限購 2」「只剩 3」) shows
+ * underneath, tied to the number and to plus. `fill` makes the box a flex row:
+ * the three parts are `flex: 1 0 auto` and the number's width is 40px. A host
+ * that sets `--ui-step-shrink: 1` and `--ui-step-min` lets minus and plus shrink
+ * to that minimum.
  */
 @Component({
   selector: 'ui-stepper',
