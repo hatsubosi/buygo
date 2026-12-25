@@ -82,6 +82,9 @@ interface Options {
   favorites?: UserRef[];
   /** The first ListFavoriteManagers fails. */
   favoritesFail?: boolean;
+  favoriteVips?: UserRef[];
+  /** ListFavoriteVips fails. */
+  favoriteVipsFail?: boolean;
   state?: unknown;
   dialogResult?: unknown;
   /** The signed-in user's display name. */
@@ -115,6 +118,8 @@ async function setup(o: Options = {}) {
   const toast = { show: vi.fn(), error: vi.fn() };
   const listFavorites = vi.fn().mockResolvedValue(o.favorites ?? []);
   if (o.favoritesFail) listFavorites.mockRejectedValueOnce(new Error('down'));
+  const listFavoriteVips = vi.fn().mockResolvedValue(o.favoriteVips ?? []);
+  if (o.favoriteVipsFail) listFavoriteVips.mockRejectedValue(new Error('down'));
   const manager = {
     showGroupBuy: vi.fn(),
     reopenFrame: vi.fn(),
@@ -128,7 +133,7 @@ async function setup(o: Options = {}) {
       { provide: ManagerService, useValue: manager },
       {
         provide: FavoritesService,
-        useValue: { list: listFavorites, listVips: vi.fn().mockResolvedValue([]) },
+        useValue: { list: listFavorites, listVips: listFavoriteVips },
       },
       { provide: ImageUploadService, useValue: uploads },
       {
@@ -610,6 +615,33 @@ describe('GroupBuySettingsComponent', () => {
       else expect(ctx.el.querySelector('.favs')?.textContent).toContain('小美');
     },
   );
+});
+
+describe('常用 VIP on a new group buy (VP-12)', () => {
+  const hint = (el: HTMLElement) => el.querySelector('#price [data-testid="new-vips-hint"]');
+
+  it('says how many will be copied', async () => {
+    const t = await setup({ id: null, favoriteVips: [MIA] });
+    expect(hint(t.el)?.textContent?.trim()).toBe(
+      '建立後會帶入你的常用 VIP（1 位），之後可以在這裡調整。',
+    );
+  });
+
+  it('says nothing when the list is empty', async () => {
+    const t = await setup({ id: null });
+    expect(hint(t.el)).toBeNull();
+  });
+
+  it('says nothing, and shows no error, when the list cannot be read', async () => {
+    const t = await setup({ id: null, favoriteVipsFail: true });
+    expect(hint(t.el)).toBeNull();
+    expect(t.el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('says nothing on the settings page of an existing group buy', async () => {
+    const t = await setup({ favoriteVips: [MIA] });
+    expect(hint(t.el)).toBeNull();
+  });
 });
 
 describe('the frame of the group buy settings page', () => {

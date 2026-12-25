@@ -216,6 +216,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly bundleOpened = signal(false);
   protected readonly favorites = signal<UserRef[]>([]);
   protected readonly favoritesFailed = signal(false);
+  /** /manage/g/new: how many 常用 VIP CreateGroupBuy will copy (VP-12). */
+  protected readonly favoriteVipCount = signal(0);
   /** /manage/g/new: favourites ticked to become managers after CreateGroupBuy. */
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
@@ -428,7 +430,10 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
 
   ngOnInit(): void {
     void this.loadFavorites();
-    if (this.isNew) return;
+    if (this.isNew) {
+      void this.countFavoriteVips();
+      return;
+    }
     const state = this.location.getState() as { managersFailed?: boolean } | null;
     this.managersFailed.set(!!state?.managersFailed);
     void this.load();
@@ -468,6 +473,15 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       }
     } catch {
       // The page keeps what it showed; the next action reports a real problem.
+    }
+  }
+
+  /** The count feeds one hint, so a failed read leaves it out. */
+  private async countFavoriteVips(): Promise<void> {
+    try {
+      this.favoriteVipCount.set((await this.favoritesApi.listVips()).length);
+    } catch {
+      this.favoriteVipCount.set(0);
     }
   }
 

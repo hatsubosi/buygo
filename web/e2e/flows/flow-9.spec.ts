@@ -4,7 +4,8 @@ import { seriousViolations } from '../a11y';
 // End-to-end flow 9: VIP 匯率 (VP-07, VP-08). The creator sets a VIP rate and
 // adds a member by user ID on the settings page; that member reads VIP 價 and
 // orders at it; another member reads the normal price and nothing about VIPs;
-// a manager reads the list and can edit none of it. Needs the API started with
+// a manager reads the list and can edit none of it; the creator stars the VIP
+// and the next group buy they open lists them (VP-12). Needs the API started with
 // APP_ENV=development and BUYGO_DEV_LOGIN=true, and `npm start` running.
 
 async function rpc(request: APIRequestContext, origin: string, path: string, body: unknown) {
@@ -127,6 +128,23 @@ test('flow 9: a VIP rate, a VIP, another member and a manager', async ({ browser
   await expect(row.getByRole('button')).toHaveCount(0);
   await expect(manager.page.getByTestId('vip-rate')).toHaveCount(0);
   await expect(manager.page.getByTestId('vip-user-id')).toHaveCount(0);
+
+  // A starred VIP is on every group buy the creator opens afterwards (VP-12).
+  await settings.goto(`/manage/g/${id}/settings`);
+  await settings.locator('#price summary').click();
+  const starred = answered(settings, 'AddFavoriteVip');
+  await settings.getByRole('button', { name: `把 vip-${run} 記進常用 VIP` }).click();
+  await starred;
+  await settings.goto('/manage/g/new');
+  await expect(settings.getByTestId('new-vips-hint')).toContainText('常用 VIP（1 位）');
+  await settings.getByLabel('標題').fill(`流程 9 第二團 ${run}`);
+  await settings.getByLabel('報價匯率').fill('0.215');
+  const created = answered(settings, 'CreateGroupBuy');
+  await settings.getByRole('button', { name: '建立團購' }).click();
+  await created;
+  await expect(settings).toHaveURL(/\/manage\/g\/[0-9a-f-]+\/settings$/);
+  await settings.locator('#price summary').click();
+  await expect(settings.getByTestId('vip-row')).toContainText(`vip-${run}`);
 
   for (const who of [creator, vip, other, manager]) await who.context.close();
 });
