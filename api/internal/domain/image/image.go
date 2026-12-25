@@ -28,8 +28,21 @@ const (
 	PurposeSpec    Purpose = "spec"
 )
 
-// ContentType is what every stored image is.
+// ContentType is what every uploaded image is stored as.
 const ContentType = "image/webp"
+
+// copyContentType is what the copy of a cover is served as.
+const copyContentType = "image/jpeg"
+
+// ContentTypeOf is the type the object at key is served as, told by its
+// extension, in trash/ too: a .jpg is a copy of a cover, and everything else
+// is served as ContentType.
+func ContentTypeOf(key string) string {
+	if strings.HasSuffix(key, ".jpg") {
+		return copyContentType
+	}
+	return ContentType
+}
 
 // NewKey is the object key of a new upload: {purpose}/{user ID}/{id}.webp.
 // The client's file name is never used.
@@ -43,10 +56,30 @@ var keyPattern = regexp.MustCompile(`^(cover|product|spec)/([0-9a-f]{8}-[0-9a-f]
 // else in a bucket is not an upload of this application.
 func ValidKey(key string) bool { return keyPattern.MatchString(key) }
 
+var copyKeyPattern = regexp.MustCompile(`^cover/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$`)
+
+// ValidCopyKey reports whether key is that of the JPEG copy of a cover: the
+// cover's key with .jpg for .webp. ValidKey and Owned refuse it, so a copy
+// cannot be attached anywhere.
+func ValidCopyKey(key string) bool { return copyKeyPattern.MatchString(key) }
+
+// OriginalKey is the key of the cover that copyKey is the copy of, "" when
+// copyKey is not a copy's key.
+func OriginalKey(copyKey string) string {
+	if !ValidCopyKey(copyKey) {
+		return ""
+	}
+	return strings.TrimSuffix(copyKey, ".jpg") + ".webp"
+}
+
 // FileID is the random uuid a key's file is named by: its last segment
-// without ".webp".
+// without ".webp" or ".jpg".
 func FileID(key string) string {
-	return strings.TrimSuffix(key[strings.LastIndexByte(key, '/')+1:], ".webp")
+	name := key[strings.LastIndexByte(key, '/')+1:]
+	if base, ok := strings.CutSuffix(name, ".jpg"); ok {
+		return base
+	}
+	return strings.TrimSuffix(name, ".webp")
 }
 
 // uuidLen is the length of a uuid written with its hyphens.

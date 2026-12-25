@@ -327,3 +327,19 @@ func TestStore_ErrorsNameNoProxyAddress(t *testing.T) {
 	assert.NotContains(t, string(out), "127.0.0.1")
 	assert.NotContains(t, string(out), "secret-host-name")
 }
+
+// The type an object is served as follows its key's extension, in trash/ too.
+func TestStore_PutSetsContentTypeByKey(t *testing.T) {
+	b := s3test.New(t)
+	ctx := context.Background()
+	name := "cover/" + uuid.NewString() + "/" + uuid.NewString()
+	for key, want := range map[string]string{
+		name + ".jpg": "image/jpeg", "trash/" + name + ".jpg": "image/jpeg",
+		name + ".webp": "image/webp", "trash/" + name + ".webp": "image/webp", "prune-clock": "image/webp",
+	} {
+		require.NoError(t, b.Store.Put(ctx, key, []byte("x")))
+		head, err := b.Store.Client().HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(b.Store.Bucket()), Key: aws.String(key)})
+		require.NoError(t, err)
+		assert.Equal(t, want, aws.ToString(head.ContentType), key)
+	}
+}

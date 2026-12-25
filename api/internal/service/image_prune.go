@@ -15,6 +15,10 @@ import (
 // to trash/, and deleted only when it has been there long enough and a
 // backup has succeeded long enough after the move. The time of the move is
 // the trash object's own LastModified, so nothing is remembered between runs.
+//
+// The JPEG copy of a cover (PV-08, PV-09) goes with its picture: in each step
+// the pictures are handled first, a copy is not moved while its picture is in
+// place, and not deleted while its picture is in place or in trash/.
 const (
 	trashPrefix = "trash/"
 	// pruneClockKey is the marker written to read the store's clock. It is
@@ -100,8 +104,12 @@ func (l *PruneList) add(key string) {
 	}
 }
 
+// PruneCopies counts the JPEG copies of covers. They are in none of the
+// report's other counts; only one that failed is listed, under Failed.
+type PruneCopies struct{ Live, Trash, Restored, Moved, Expired int }
+
 // PruneReport is what a run found and did; without Apply, Restored, Moved
-// and Expired are what it would do.
+// and Expired, and those of Copies, are what it would do.
 type PruneReport struct {
 	Apply         bool
 	Live          int // pictures in the listing, outside trash/
@@ -112,6 +120,7 @@ type PruneReport struct {
 	Expired       PruneList
 	SkippedRecent PruneList // unreferenced, too new to move
 	Failed        PruneList
+	Copies        PruneCopies
 	SafetyStop    bool
 	// OverFifth says that more than 20% of the live pictures are
 	// unreferenced, also when --max-move lets the run go on.
@@ -135,6 +144,8 @@ func (r *PruneReport) Text() string {
 		restored, moved, expired = "to restore", "to move", "to expire"
 	}
 	fmt.Fprintf(&b, "live: %d, trash: %d\n", r.Live, r.Trash)
+	fmt.Fprintf(&b, "preview copies: live %d, trash %d, restored %d, moved %d, expired %d\n",
+		r.Copies.Live, r.Copies.Trash, r.Copies.Restored, r.Copies.Moved, r.Copies.Expired)
 	for _, kind := range []struct {
 		name string
 		list *PruneList
@@ -215,8 +226,15 @@ type pruneRun struct {
 	storeNow   time.Time // the store's "now", against which ages are measured
 	live       []image.Stored
 	trash      []image.Stored // keys as listed, with the trash/ prefix
-	isLive     map[string]bool
+	liveCopies []image.Stored
+	trashCopy  []image.Stored  // with the trash/ prefix
+	isLive     map[string]bool // listed outside trash/
 	touched    map[string]bool // keys restored or moved, or tried
+	// inPlace and inTrash are where each picture is now: as listed, and
+	// changed by what this run has done. A failed step leaves the key in
+	// both. Without Apply they say where it would be.
+	inPlace, inTrash map[string]bool
+	moved            map[string]bool // pictures this run put into trash/
 }
 
 // Prune runs once. A nil report means the run was refused and nothing was
@@ -226,7 +244,8 @@ func (p *ImagePruner) Prune(ctx context.Context, opts PruneOptions) (*PruneRepor
 		return nil, refuse("image storage is not set up")
 	}
 	run := &pruneRun{ImagePruner: p, opts: opts, report: &PruneReport{Apply: opts.Apply}, now: p.now().UTC(),
-		isLive: map[string]bool{}, touched: map[string]bool{}}
+		isLive: map[string]bool{}, touched: map[string]bool{},
+		inPlace: map[string]bool{}, inTrash: map[string]bool{}, moved: map[string]bool{}}
 	if opts.MaxMove < 0 {
 		return nil, refuse("--max-move is below zero")
 	}
@@ -283,14 +302,21 @@ func (r *pruneRun) look(ctx context.Context) error {
 		switch {
 		case image.ValidKey(o.Key):
 			r.live = append(r.live, o)
-			r.isLive[o.Key] = true
+			r.isLive[o.Key], r.inPlace[o.Key] = true, true
 		case inTrash && image.ValidKey(original):
 			r.trash = append(r.trash, o)
+			r.inTrash[original] = true
+		case image.ValidCopyKey(o.Key):
+			r.liveCopies = append(r.liveCopies, o)
+			r.isLive[o.Key] = true
+		case inTrash && image.ValidCopyKey(original):
+			r.trashCopy = append(r.trashCopy, o)
 		case o.Key != pruneClockKey:
 			r.report.Unrecognised.add(o.Key)
 		}
 	}
 	r.report.Live, r.report.Trash = len(r.live), len(r.trash)
+	r.report.Copies.Live, r.report.Copies.Trash = len(r.liveCopies), len(r.trashCopy)
 	return nil
 }
 
@@ -318,7 +344,7 @@ func (r *pruneRun) act(ctx context.Context) error {
 	}
 	switch {
 	case err != nil:
-		if r.report.NoExpire == "" && r.report.Expired.Count == 0 {
+		if r.report.NoExpire == "" && r.report.Expired.Count == 0 && r.report.Copies.Expired == 0 {
 			r.report.NoExpire = "the run stopped"
 		}
 		r.report.Notes = append(r.report.Notes, "the run stopped: "+describeDB(err))
@@ -334,7 +360,7 @@ func (r *pruneRun) act(ctx context.Context) error {
 }
 
 // restore brings every referenced picture in trash/ back, never over an
-// object that is there.
+// object that is there, and then the copies of referenced pictures.
 func (r *pruneRun) restore(ctx context.Context) {
 	for _, o := range r.trash {
 		key := strings.TrimPrefix(o.Key, trashPrefix)
@@ -345,6 +371,22 @@ func (r *pruneRun) restore(ctx context.Context) {
 		if !r.opts.Apply {
 			if !r.isLive[key] {
 				r.report.Restored.add(key)
+				r.inPlace[key] = true
+				delete(r.inTrash, key)
+			}
+			continue
+		}
+		r.restoreKey(ctx, key, o.Size)
+	}
+	for _, o := range r.trashCopy {
+		key := strings.TrimPrefix(o.Key, trashPrefix)
+		if !r.referenced.Has(image.OriginalKey(key)) {
+			continue
+		}
+		r.touched[key] = true
+		if !r.opts.Apply {
+			if !r.isLive[key] {
+				r.report.Copies.Restored++
 			}
 			continue
 		}
@@ -353,23 +395,40 @@ func (r *pruneRun) restore(ctx context.Context) {
 }
 
 // restoreKey copies trash/key, of the given size, back to key unless an
-// object is there already. That one is left as it is; when its size is not
-// the trash copy's, one of the two is damaged and the person must look.
+// object is there already. That one is left as it is. For a picture, a size
+// other than the trash copy's is a failure: one of the two is damaged and the
+// person must look. A copy of a cover can be made again, so its size is not
+// compared.
 func (r *pruneRun) restoreKey(ctx context.Context, key string, size int64) {
+	isCopy := image.ValidCopyKey(key)
 	there, ok, err := r.store.Head(ctx, key)
-	if err != nil || (ok && there.Size != size) {
-		r.report.Failed.add(key)
+	if err != nil || (ok && there.Size != size && !isCopy) {
+		r.fail(key, key)
 		return
 	}
 	if ok {
+		r.inPlace[key] = true
 		return
 	}
 	data, err := r.store.Get(ctx, trashPrefix+key)
 	if err != nil || !r.copyTo(ctx, key, data, size) || r.store.Delete(ctx, trashPrefix+key) != nil {
-		r.report.Failed.add(key)
+		r.fail(key, key)
 		return
 	}
-	r.report.Restored.add(key)
+	r.inPlace[key] = true
+	delete(r.inTrash, key)
+	if isCopy {
+		r.report.Copies.Restored++
+	} else {
+		r.report.Restored.add(key)
+	}
+}
+
+// fail reports the object as failed; its key then counts as both in place and
+// in trash/.
+func (r *pruneRun) fail(object, key string) {
+	r.report.Failed.add(object)
+	r.inPlace[key], r.inTrash[key] = true, true
 }
 
 // copyTo writes data, which must be the size the listing told, to key and
@@ -382,8 +441,8 @@ func (r *pruneRun) copyTo(ctx context.Context, key string, data []byte, size int
 	return err == nil && ok && written.Size == size
 }
 
-// move puts old unreferenced pictures into trash/. stopped is the 20% stop;
-// an error is a question the database did not answer, which ends the run.
+// move puts old unreferenced pictures into trash/, and then the copies whose
+// picture is not in place. stopped is the 20% stop, which holds both; an error is a question the database did not answer, which ends the run.
 func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 	var unreferenced []image.Stored
 	for _, o := range r.live {
@@ -409,6 +468,7 @@ func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 	}
 	for _, o := range unreferenced {
 		if !r.opts.Apply {
+			r.movedPicture(o.Key)
 			r.report.Moved.add(o.Key)
 			continue
 		}
@@ -423,7 +483,7 @@ func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 		// A trash copy of another size may be the only whole one.
 		old, ok, err := r.store.Head(ctx, trashPrefix+o.Key)
 		if err != nil || (ok && old.Size != o.Size) {
-			r.report.Failed.add(o.Key)
+			r.fail(o.Key, o.Key)
 			continue
 		}
 		data, err := r.store.Get(ctx, o.Key)
@@ -431,9 +491,10 @@ func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 			continue // gone since the listing: nothing to move
 		}
 		if err != nil || !r.copyTo(ctx, trashPrefix+o.Key, data, o.Size) || r.store.Delete(ctx, o.Key) != nil {
-			r.report.Failed.add(o.Key)
+			r.fail(o.Key, o.Key)
 			continue
 		}
+		r.movedPicture(o.Key)
 		// A row may have taken the picture between the question and the
 		// delete; then it comes straight back.
 		taken, err = r.refs.IsReferenced(ctx, o.Key)
@@ -447,11 +508,50 @@ func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 		}
 		r.report.Moved.add(o.Key)
 	}
-	return stopped, nil
+	return stopped, r.moveCopies(ctx)
+}
+
+func (r *pruneRun) movedPicture(key string) {
+	delete(r.inPlace, key)
+	r.inTrash[key], r.moved[key] = true, true
+}
+
+// moveCopies puts into trash/ the copies whose picture is not in place and
+// not referenced: at once when this run moved the picture, else when the copy
+// is as old as a picture has to be. An older copy in trash/ is written over.
+func (r *pruneRun) moveCopies(ctx context.Context) error {
+	for _, o := range r.liveCopies {
+		original := image.OriginalKey(o.Key)
+		if r.inPlace[original] || r.referenced.Has(original) ||
+			(!r.moved[original] && r.storeNow.Sub(o.LastModified) < pruneMinAge) {
+			continue
+		}
+		if r.opts.Apply {
+			taken, err := r.refs.IsReferenced(ctx, original)
+			if err != nil {
+				return err
+			}
+			if taken {
+				continue
+			}
+			r.touched[o.Key] = true
+			data, err := r.store.Get(ctx, o.Key)
+			if errors.Is(err, image.ErrNoObject) {
+				continue // gone since the listing: nothing to move
+			}
+			if err != nil || !r.copyTo(ctx, trashPrefix+o.Key, data, o.Size) || r.store.Delete(ctx, o.Key) != nil {
+				r.report.Failed.add(o.Key)
+				continue
+			}
+		}
+		r.report.Copies.Moved++
+	}
+	return nil
 }
 
 // expire deletes from trash/ what can no longer be needed: the only step
-// that cannot be undone.
+// that cannot be undone. Pictures go first, then the copies of pictures that
+// are neither in place nor in trash/.
 func (r *pruneRun) expire(ctx context.Context, stopped bool) error {
 	switch {
 	case r.opts.LastBackup.IsZero():
@@ -467,30 +567,59 @@ func (r *pruneRun) expire(ctx context.Context, stopped bool) error {
 		if r.isLive[key] || r.touched[key] {
 			continue
 		}
-		// Asked again: the listing's time may be of an older copy.
-		fresh, ok, err := r.store.Head(ctx, o.Key)
-		// Without a time the object would look as old as can be.
-		if err != nil || (ok && fresh.LastModified.IsZero()) {
-			r.report.Failed.add(o.Key)
+		deleted, err := r.deleteTrash(ctx, o.Key, key, key)
+		if err != nil {
+			return err
+		}
+		if deleted {
+			delete(r.inTrash, key)
+			r.report.Expired.add(key)
+		}
+	}
+	for _, o := range r.trashCopy {
+		key := strings.TrimPrefix(o.Key, trashPrefix)
+		original := image.OriginalKey(key)
+		if r.inPlace[original] || r.inTrash[original] || r.isLive[key] || r.touched[key] {
 			continue
 		}
-		if !ok || r.storeNow.Sub(fresh.LastModified) < pruneTrashFor || !fresh.LastModified.Add(pruneBackupAfter).Before(r.opts.LastBackup) {
-			continue
+		deleted, err := r.deleteTrash(ctx, o.Key, key, original)
+		if err != nil {
+			return err
 		}
-		if r.opts.Apply {
-			taken, err := r.refs.IsReferenced(ctx, key)
-			if err != nil {
-				return err
-			}
-			if taken {
-				continue
-			}
-			if r.store.Delete(ctx, o.Key) != nil {
-				r.report.Failed.add(o.Key)
-				continue
-			}
+		if deleted {
+			r.report.Copies.Expired++
 		}
-		r.report.Expired.add(key)
 	}
 	return nil
+}
+
+// deleteTrash deletes the trash object of key when it has been there long
+// enough and the picture it belongs to is still unreferenced. deleted is also
+// true when, without Apply, it would be. An error is a question the database
+// did not answer.
+func (r *pruneRun) deleteTrash(ctx context.Context, object, key, picture string) (deleted bool, err error) {
+	// Asked again: the listing's time may be of an older copy.
+	fresh, ok, err := r.store.Head(ctx, object)
+	// Without a time the object would look as old as can be.
+	if err != nil || (ok && fresh.LastModified.IsZero()) {
+		r.fail(object, key)
+		return false, nil
+	}
+	if !ok || r.storeNow.Sub(fresh.LastModified) < pruneTrashFor || !fresh.LastModified.Add(pruneBackupAfter).Before(r.opts.LastBackup) {
+		return false, nil
+	}
+	if r.opts.Apply {
+		taken, err := r.refs.IsReferenced(ctx, picture)
+		if err != nil {
+			return false, err
+		}
+		if taken {
+			return false, nil
+		}
+		if r.store.Delete(ctx, object) != nil {
+			r.fail(object, key)
+			return false, nil
+		}
+	}
+	return true, nil
 }

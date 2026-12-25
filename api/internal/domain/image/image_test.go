@@ -90,3 +90,35 @@ func TestReferences(t *testing.T) {
 	assert.True(t, r.Has(key))
 	assert.False(t, r.Has(image.NewKey(image.PurposeCover, user1, obj)))
 }
+
+// The JPEG copy of a cover has a key of its own shape, which is no upload's
+// key: it cannot be attached anywhere.
+func TestCopyKeys(t *testing.T) {
+	webp := "cover/" + user1 + "/" + obj + ".webp"
+	jpg := "cover/" + user1 + "/" + obj + ".jpg"
+	assert.True(t, image.ValidCopyKey(jpg))
+	assert.False(t, image.ValidKey(jpg))
+	assert.False(t, image.Owned(jpg, image.PurposeCover, user1))
+	assert.Equal(t, webp, image.OriginalKey(jpg))
+	assert.Equal(t, obj, image.FileID(jpg))
+	for _, bad := range []string{
+		"", webp, "product/" + user1 + "/" + obj + ".jpg", "spec/" + user1 + "/" + obj + ".jpg", "trash/" + jpg,
+		jpg + "\n", "cover/" + user1 + "/" + obj + ".jpeg", "cover/not-a-uuid/" + obj + ".jpg",
+	} {
+		assert.False(t, image.ValidCopyKey(bad), bad)
+		assert.Empty(t, image.OriginalKey(bad), bad)
+	}
+
+	refs := image.NewReferences()
+	refs.AddText("see https://img.example.com/" + jpg)
+	assert.True(t, refs.Has(webp) && refs.Has(jpg))
+}
+
+func TestContentTypeOf(t *testing.T) {
+	jpg := "cover/" + user1 + "/" + obj + ".jpg"
+	assert.Equal(t, "image/jpeg", image.ContentTypeOf(jpg))
+	assert.Equal(t, "image/jpeg", image.ContentTypeOf("trash/"+jpg))
+	for _, key := range []string{"cover/" + user1 + "/" + obj + ".webp", "trash/cover/" + user1 + "/" + obj + ".webp", "prune-clock"} {
+		assert.Equal(t, "image/webp", image.ContentTypeOf(key), key)
+	}
+}

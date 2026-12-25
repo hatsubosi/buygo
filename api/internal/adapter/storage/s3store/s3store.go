@@ -87,7 +87,7 @@ func (s *Store) Put(ctx context.Context, key string, data []byte) error {
 		ContentMD5:   aws.String(base64.StdEncoding.EncodeToString(sum[:])),
 		Bucket:       aws.String(s.bucket),
 		Key:          aws.String(key),
-		ContentType:  aws.String(image.ContentType),
+		ContentType:  aws.String(image.ContentTypeOf(key)),
 		CacheControl: aws.String("public, max-age=31536000, immutable"),
 		Body:         bytes.NewReader(data),
 	}); err != nil {
