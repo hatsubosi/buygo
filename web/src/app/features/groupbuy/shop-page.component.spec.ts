@@ -1274,6 +1274,39 @@ describe('a bundle product', () => {
     const t = await setup(ShopPageComponent, { products: [box], order, signedIn: true });
     const card = t.el.querySelector('[data-testid="product-box"]');
     expect(text(card?.querySelector('ui-tag.picked'))).toBe('你認領了 3 個');
+
+    // A claim waiting in the cart counts while the group buy is open.
+    TestBed.inject(GroupBuyCart).setClaim('a', 'b2', 1);
+    await t.settle();
+    expect(text(card?.querySelector('ui-tag.picked'))).toBe('你認領了 4 個');
+  });
+
+  it('counts the claims of the order, not of the cart, once the group buy is closed', async () => {
+    const order = create(OrderSchema, {
+      id: 'o1',
+      groupBuyId: 'g1',
+      items: [
+        {
+          id: 'i1',
+          specId: 'a',
+          productId: 'box',
+          bundleId: 'b1',
+          bundleNumber: 1,
+          quantity: 2,
+          status: OrderItemStatus.UNORDERED,
+        },
+      ],
+    });
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({ status: LifecycleStatus.CLOSED }),
+      products: [box],
+      order,
+      signedIn: true,
+    });
+    TestBed.inject(GroupBuyCart).setClaim('a', 'b2', 1);
+    await t.settle();
+    const card = t.el.querySelector('[data-testid="product-box"]');
+    expect(text(card?.querySelector('ui-tag.picked'))).toBe('你認領了 2 個');
   });
 
   it('has no such tag on a bundle the member claimed nothing of', async () => {
@@ -1285,5 +1318,6 @@ describe('a bundle product', () => {
     const t = await setup(ProductPageComponent, { products: [box], productId: 'box' });
     const note = t.el.querySelector('[data-testid="bundle-note"]');
     expect(note?.previousElementSibling?.matches('ui-tag')).toBe(true);
+    expect(note?.previousSibling?.textContent ?? '').not.toContain('·');
   });
 });
