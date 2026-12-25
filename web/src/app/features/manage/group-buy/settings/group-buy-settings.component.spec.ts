@@ -110,6 +110,7 @@ async function setup(o: Options = {}) {
     deleteGroupBuy: vi.fn().mockResolvedValue(undefined),
     listRateRoundingTemplates: vi.fn().mockResolvedValue([]),
     listVips: vi.fn().mockResolvedValue(o.vips ?? []),
+    setVipRate: vi.fn().mockResolvedValue(gb),
   };
   if (o.vipsFail) groupBuys.listVips.mockRejectedValue(new Error('down'));
   const uploads = { upload: vi.fn() };
@@ -726,6 +727,71 @@ describe('the VIP panel of a group buy', () => {
   it('says nothing by the currency without a VIP rate', async () => {
     const t = await setup();
     expect(currencyHint(t.el)).toBeUndefined();
+  });
+
+  const currency = (el: HTMLElement) =>
+    must(el.querySelector<HTMLSelectElement>('[formcontrolname="sourceCurrency"]'));
+  /** Presses 儲存 VIP 匯率 with an empty field; the next read answers `next`. */
+  const clearRate = async (t: Awaited<ReturnType<typeof setup>>, next: GroupBuy) => {
+    t.groupBuys.getGroupBuy.mockResolvedValue({ groupBuy: next, products: [] });
+    t.type(must(t.el.querySelector<HTMLInputElement>('[data-testid="vip-rate"]')), '');
+    t.click('儲存 VIP 匯率');
+    await t.settle();
+    await t.settle();
+  };
+
+  it('holds the currency while a VIP rate is set, and frees it once cleared', async () => {
+    const t = await setup({ gb: groupBuy({ vipExchangeRate: '0.2' }) });
+    expect(currency(t.el).disabled).toBe(true);
+    await clearRate(t, groupBuy());
+    expect(currency(t.el).disabled).toBe(false);
+    expect(t.button('儲存')).toBeUndefined();
+  });
+
+  it('keeps the currency held after the rate is cleared once a set was opened', async () => {
+    const products = [{ bundle: { bundles: [{}] } }];
+    const t = await setup({ gb: groupBuy({ vipExchangeRate: '0.2' }), products });
+    t.groupBuys.getGroupBuy.mockResolvedValue({ groupBuy: groupBuy(), products });
+    t.type(must(t.el.querySelector<HTMLInputElement>('[data-testid="vip-rate"]')), '');
+    t.click('儲存 VIP 匯率');
+    await t.settle();
+    await t.settle();
+    expect(currency(t.el).disabled).toBe(true);
+  });
+
+  it('saves the stored currency while a VIP rate holds it', async () => {
+    const t = await setup({ gb: groupBuy({ vipExchangeRate: '0.2' }) });
+    t.type(t.input('標題'), '新的名稱');
+    await t.settle();
+    t.click('儲存');
+    await t.settle();
+    const sent = t.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings;
+    expect(sent.sourceCurrency).toBe('JPY');
+  });
+
+  it('puts an unsaved currency back to the stored one when a rate is saved', async () => {
+    const t = await setup();
+    const select = currency(t.el);
+    select.value = 'KRW';
+    select.dispatchEvent(new Event('change'));
+    await t.settle();
+    expect(t.button('儲存')).toBeDefined();
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: groupBuy({ vipExchangeRate: '0.2' }),
+      products: [],
+    });
+    t.type(must(t.el.querySelector<HTMLInputElement>('[data-testid="vip-rate"]')), '0.2');
+    t.click('儲存 VIP 匯率');
+    await t.settle();
+    await t.settle();
+    expect(currency(t.el).disabled).toBe(true);
+    expect(currency(t.el).selectedOptions[0].value).toBe('JPY');
+    expect(t.button('儲存')).toBeUndefined();
+  });
+
+  it('leaves the currency of a new group buy free', async () => {
+    const t = await setup({ id: null, favoriteVips: [MIA] });
+    expect(currency(t.el).disabled).toBe(false);
   });
 
   it('is read only for a manager', async () => {

@@ -521,9 +521,14 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   private showBundles(products: readonly Product[]): void {
     this.hasBundles.set(products.some((p) => p.bundle));
     this.bundleOpened.set(products.some((p) => p.bundle?.bundles.length));
+    // An opened set (BD-04) or a VIP rate (VP-09) holds the currency at the stored one.
+    const gb = this.groupBuy();
     const currency = this.form.controls.sourceCurrency;
-    if (this.bundleOpened()) currency.disable();
-    else currency.enable();
+    if (this.bundleOpened() || gb?.vipExchangeRate) {
+      currency.disable();
+      const stored = gb?.settings?.sourceCurrency;
+      if (stored) currency.reset(stored);
+    } else currency.enable();
   }
 
   /** The sentences about opened bundles in the confirmation of a status change. */
