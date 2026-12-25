@@ -27,17 +27,26 @@ func NewGroupBuyRepository(db *gorm.DB) *GroupBuyRepository {
 
 // GroupBuy Core
 
-// Create stores the group buy, its pickup options and its managers. The
-// creator and every manager are locked as live users first (lockLiveUsers),
-// as adding a manager later does (A-1d): someone who deleted their account
-// meanwhile is NotFound, never a deleted manager.
+// Create stores the group buy, its pickup options, its managers and, on its
+// VIP list, the creator's 常用 VIP (VP-12). The users are locked first, in one
+// pass in ID order (lockUsersForCreate): a creator or manager who deleted
+// their account meanwhile is NotFound, as when a manager is added later
+// (A-1d), and a favourite who did is left out.
 func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockLiveUsers(tx, append([]string{gb.CreatorID}, gb.ManagerIDs...)); err != nil {
+		var favorites []string
+		if err := tx.Raw(`SELECT user_id FROM favorite_vips WHERE owner_id = ?`, gb.CreatorID).Scan(&favorites).Error; err != nil {
+			return err
+		}
+		live, err := lockUsersForCreate(tx, append([]string{gb.CreatorID}, gb.ManagerIDs...), favorites)
+		if err != nil {
 			return err
 		}
 		m := model.FromDomainGroupBuy(gb)
 		if err := tx.Omit("Creator", "Managers", "Products").Create(m).Error; err != nil {
+			return err
+		}
+		if err := copyFavoriteVips(tx, gb, live); err != nil {
 			return err
 		}
 		if len(gb.ManagerIDs) > 0 {
@@ -58,6 +67,27 @@ func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) 
 		}
 		return nil
 	})
+}
+
+// copyFavoriteVips puts the creator's 常用 VIP among userIDs, whose user rows
+// the caller holds, on the new group buy's VIP list. Their favourite rows are
+// locked FOR SHARE (algorithms.md, lock order), so one removed since it was
+// first read is left out.
+func copyFavoriteVips(tx *gorm.DB, gb *groupbuy.GroupBuy, userIDs []string) error {
+	if len(userIDs) == 0 {
+		return nil
+	}
+	var listed []string
+	if err := tx.Raw(`SELECT user_id FROM favorite_vips WHERE owner_id = ? AND user_id IN ? FOR SHARE`, gb.CreatorID, userIDs).Scan(&listed).Error; err != nil {
+		return err
+	}
+	for _, id := range listed {
+		if err := tx.Exec(`INSERT INTO group_buy_vips (group_buy_id, user_id, created_at) VALUES (?, ?, ?)`,
+			gb.ID, id, gb.CreatedAt).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // withDetails preloads what a group buy response shows, in display order.

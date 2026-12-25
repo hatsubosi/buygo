@@ -294,7 +294,8 @@ const (
 
 // GroupBuyServiceClient is a client for the buygo.v1.GroupBuyService service.
 type GroupBuyServiceClient interface {
-	// CreateGroupBuy creates a draft group buy.
+	// CreateGroupBuy creates a draft group buy. The caller's favourite VIPs are
+	// copied onto its VIP list (rule VP-12).
 	// Access: Authenticated (organizer or sysadmin)
 	CreateGroupBuy(context.Context, *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error)
 	// GetGroupBuy returns one group buy with its products. Drafts are returned only to
@@ -1666,7 +1667,8 @@ func (c *groupBuyServiceClient) DeleteSpecTemplate(ctx context.Context, req *con
 
 // GroupBuyServiceHandler is an implementation of the buygo.v1.GroupBuyService service.
 type GroupBuyServiceHandler interface {
-	// CreateGroupBuy creates a draft group buy.
+	// CreateGroupBuy creates a draft group buy. The caller's favourite VIPs are
+	// copied onto its VIP list (rule VP-12).
 	// Access: Authenticated (organizer or sysadmin)
 	CreateGroupBuy(context.Context, *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error)
 	// GetGroupBuy returns one group buy with its products. Drafts are returned only to

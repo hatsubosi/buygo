@@ -188,3 +188,68 @@ func lockWaits(t *testing.T, db *gorm.DB, n int) {
 		return c >= n
 	}, 5*time.Second, 5*time.Millisecond, "fewer than %d calls waited", n)
 }
+
+// favorite puts userID on the creator's 常用 VIP list, straight in SQL, so
+// that a row for a deleted user can be written too.
+func (e *createMgrEnv) favorite(t *testing.T, userID string) {
+	t.Helper()
+	require.NoError(t, e.db.Exec(`INSERT INTO favorite_vips (owner_id, user_id) VALUES (?, ?)`, e.creator.ID, userID).Error)
+}
+
+// AU-15 removes a deleted user's favourite rows; a creation running at the
+// same moment may still have read one, which is what the row inserted here
+// after the deletion stands for.
+func TestRule_VP12_CreateSkipsDeletedFavorite(t *testing.T) {
+	e := newCreateMgrEnv(t)
+	repo := NewUserRepository(e.db)
+	gone, live := e.user(t, repo, "cm-gone"), e.user(t, repo, "cm-live")
+	e.softDelete(t, gone.ID)
+	e.favorite(t, gone.ID)
+	e.favorite(t, live.ID)
+
+	require.NoError(t, e.repo.Create(context.Background(), e.gb("cm-gb-fav")))
+	var vips []string
+	require.NoError(t, e.db.Raw(`SELECT user_id FROM group_buy_vips WHERE group_buy_id = ?`, testid.ID("cm-gb-fav")).Scan(&vips).Error)
+	assert.Equal(t, []string{live.ID}, vips)
+}
+
+// The favourite VIPs' user rows are locked in the same ID-ordered pass as the
+// creator's, and the favourite rows after the users (algorithms.md, lock
+// order).
+func TestRule_VP12_CreateLocksFavoritesInIDOrder(t *testing.T) {
+	e := newCreateMgrEnv(t)
+	repo := NewUserRepository(e.db)
+	var low *user.User
+	for i := 0; low == nil; i++ {
+		name := fmt.Sprintf("cm-fav-%d", i)
+		if testid.ID(name) < e.creator.ID {
+			low = e.user(t, repo, name)
+		}
+	}
+	e.favorite(t, low.ID)
+
+	t1 := e.db.Begin()
+	t.Cleanup(func() { t1.Rollback() })
+	require.NoError(t, t1.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE`, low.ID).Error)
+
+	created := make(chan error, 1)
+	go func() { created <- e.repo.Create(context.Background(), e.gb("cm-gb-fav-order")) }()
+	lockWaits(t, e.db, 1)
+
+	t2 := e.db.Begin()
+	t.Cleanup(func() { t2.Rollback() })
+	require.NoError(t, t2.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE NOWAIT`, e.creator.ID).Error,
+		"Create locked the creator before the lower-ID favourite")
+	require.NoError(t, t2.Exec(`SELECT user_id FROM favorite_vips WHERE owner_id = ? FOR UPDATE NOWAIT`, e.creator.ID).Error,
+		"Create locked the favourite row before the favourite's user row")
+	require.NoError(t, t2.Rollback().Error)
+	require.NoError(t, t1.Rollback().Error)
+
+	select {
+	case err := <-created:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("Create did not finish after the locks were released")
+	}
+	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_vips WHERE user_id = ?`, low.ID))
+}

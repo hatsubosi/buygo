@@ -59,6 +59,29 @@ func lockLiveUsers(tx *gorm.DB, userIDs []string) error {
 	return nil
 }
 
+// lockUsersForCreate locks the users a new group buy points at, each once, in
+// one pass in ID order (algorithms.md, lock order). A required one who is
+// deleted or does not exist is domainerr.ErrNotFound, as lockLiveUser; an
+// optional one is skipped. It returns the optional IDs that were locked.
+func lockUsersForCreate(tx *gorm.DB, required, optional []string) ([]string, error) {
+	ids := slices.Concat(required, optional)
+	slices.Sort(ids)
+	var locked []string
+	for _, id := range slices.Compact(ids) {
+		err := lockLiveUser(tx, id)
+		if errors.Is(err, domainerr.ErrNotFound) && !slices.Contains(required, id) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(optional, id) {
+			locked = append(locked, id)
+		}
+	}
+	return locked, nil
+}
+
 // createForLiveUser inserts row, which belongs to the user;
 // domainerr.ErrNotFound as lockLiveUser.
 func createForLiveUser(ctx context.Context, db *gorm.DB, userID string, row any) error {

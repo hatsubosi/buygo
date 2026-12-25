@@ -7009,7 +7009,8 @@ export const ProposalStatusSchema: GenEnum<ProposalStatus> = /*@__PURE__*/
  */
 export const GroupBuyService: GenService<{
   /**
-   * CreateGroupBuy creates a draft group buy.
+   * CreateGroupBuy creates a draft group buy. The caller's favourite VIPs are
+   * copied onto its VIP list (rule VP-12).
    * Access: Authenticated (organizer or sysadmin)
    *
    * @generated from rpc buygo.v1.GroupBuyService.CreateGroupBuy

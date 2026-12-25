@@ -90,7 +90,8 @@ enum SplitMethod {
 service GroupBuyService {
   // --- Group buy ---
 
-  // CreateGroupBuy creates a draft group buy.
+  // CreateGroupBuy creates a draft group buy. The caller's favourite VIPs are
+  // copied onto its VIP list (rule VP-12).
   // Access: Authenticated (organizer or sysadmin)
   rpc CreateGroupBuy(CreateGroupBuyRequest) returns (CreateGroupBuyResponse);
 
