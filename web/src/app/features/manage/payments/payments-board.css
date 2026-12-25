@@ -19,9 +19,9 @@
   line-height: 1.6;
 }
 
-/* 通知還沒付清的人 goes at the right of the heading, where 訂單 has its
-   action. 付款 is two characters and keeps 3em, which leaves the button room
-   on the heading's row at a width of 320px. */
+/* 通知還沒付清的人 is the header's action (uiPageActions). The heading keeps
+   3em here, not the header's 8em: 3em, the 16px gap and the 158px button
+   are 234px, inside the 288px row of a 320px screen. */
 ui-page-header {
   --ui-page-heading-basis: 3em;
 }

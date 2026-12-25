@@ -53,8 +53,8 @@ export class UiPage {
  *
  * `sub` is for a page inside a frame that already shows the `h1` (a tab of a
  * group buy's management, or a page under one): its heading is an `h2`, 20px.
- * That `h2` keeps 8em before the actions go under it; a page with a short
- * heading and one action sets `--ui-page-heading-basis` on this element.
+ * That `h2` keeps `--ui-page-heading-basis` (8em where no page sets it)
+ * before the actions go under it; the payments board sets 3em.
  */
 @Component({
   selector: 'ui-page-header',
