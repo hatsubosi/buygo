@@ -57,8 +57,8 @@ p {
 }
 
 /* Aligned from the top, so an error under the input does not move the button.
-   The label 「使用者 ID」 stays on one line: at 14px bold it is about 70px, in a
-   row over 200px wide at 320px. */
+   The label stays on one line and may run past the field's width; `min-width: 0`
+   on the field lets it be narrower than the label. */
 .lookup__row {
   --ui-field-name-wrap: nowrap;
 

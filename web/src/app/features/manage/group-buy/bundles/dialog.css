@@ -24,9 +24,8 @@ p {
 }
 
 /* Aligned from the top, so an error under the input does not move the button.
-   The label stays on one line and may run over above the button: the longest,
-   「移給誰（使用者 ID，不填就是主人）」 at 14px bold, is about 16.3em = 230px;
-   at 320px the full-screen dialog's row is 320 - 2 × 16 = 288px. */
+   The label stays on one line and may run past the field's width, above the
+   button; `min-width: 0` on the field lets it be narrower than the label. */
 .find {
   --ui-field-name-wrap: nowrap;
 

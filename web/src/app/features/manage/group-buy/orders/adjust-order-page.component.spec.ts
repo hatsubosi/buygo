@@ -669,6 +669,7 @@ describe('AdjustOrderPageComponent', () => {
       expect(getComputedStyle(row).alignItems).toBe('flex-start');
       expect(getComputedStyle(button(el, '查詢')).marginTop).toBe('27.6px');
       expect(getComputedStyle(row).getPropertyValue('--ui-field-name-wrap').trim()).toBe('nowrap');
+      expect(getComputedStyle(row.querySelector('ui-field') as HTMLElement).minWidth).toBe('0px');
     });
 
     it('opens the order of someone who already has one', async () => {

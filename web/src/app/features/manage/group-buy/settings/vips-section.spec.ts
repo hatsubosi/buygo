@@ -170,6 +170,9 @@ describe('VipsSectionComponent', () => {
       expect(getComputedStyle(button).marginTop).toBe('27.6px');
       // A label on two lines would put the input lower than that.
       expect(getComputedStyle(row).getPropertyValue('--ui-field-name-wrap').trim()).toBe('nowrap');
+      // Both may be narrower than the label on one line, so the row stays in its panel.
+      expect(getComputedStyle(row).minWidth).toBe('0px');
+      expect(getComputedStyle(must(row.querySelector('ui-field'))).minWidth).toBe('0px');
     }
     expect(t.el.textContent).toContain('對方在「個人」頁看得到自己的使用者 ID。');
   });

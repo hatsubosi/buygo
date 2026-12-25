@@ -583,6 +583,7 @@ describe('a user ID edited after its lookup', () => {
     expect(getComputedStyle(row).alignItems).toBe('flex-start');
     expect(getComputedStyle(must(t.button('查詢'))).marginTop).toBe('27.6px');
     expect(getComputedStyle(row).getPropertyValue('--ui-field-name-wrap').trim()).toBe('nowrap');
+    expect(getComputedStyle(must(row.querySelector('ui-field'))).minWidth).toBe('0px');
   });
 
   it.each([
