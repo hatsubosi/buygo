@@ -97,6 +97,7 @@ describe('VipsSectionComponent', () => {
     expect(t.el.querySelector('[data-testid="vip-rate-text"]')?.textContent).toContain('0.2');
     expect(t.rows()).toEqual(['Mia']);
     expect(t.el.querySelectorAll('button, input')).toHaveLength(0);
+    expect(t.el.querySelector('[data-testid="star-hint"]')).toBeNull();
     expect(t.favorites.listVips).not.toHaveBeenCalled();
   });
 
@@ -175,6 +176,10 @@ describe('VipsSectionComponent', () => {
 
   it('keeps the favourite VIPs: the star and adding from them', async () => {
     const t = await setup();
+    const hint = t.el.querySelector('[data-testid="star-hint"]');
+    expect(hint?.textContent?.trim()).toBe('按星星記成常用 VIP，開新團購時會自動帶入。');
+    expect(hint?.classList).toContain('hint');
+    expect(hint?.previousElementSibling?.querySelector('.star')).not.toBeNull();
     t.el.querySelector<HTMLButtonElement>('.star')?.click();
     await t.settle();
     expect(t.favorites.addVip).toHaveBeenCalledWith('u-mia');

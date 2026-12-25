@@ -103,6 +103,9 @@ const NO_SUCH_USER = '找不到這位使用者，請確認 ID 是否完整';
           }
         </ul>
       </div>
+      @if (starred()) {
+        <p class="hint" data-testid="star-hint">按星星記成常用 VIP，開新團購時會自動帶入。</p>
+      }
     } @else if (loaded()) {
       <p class="hint">還沒有 VIP。</p>
     }
@@ -153,6 +156,10 @@ export class VipsSectionComponent implements OnInit {
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
   protected readonly favorites = signal<UserRef[]>([]);
+  /** Whether the list draws a star for this reader. */
+  protected readonly starred = computed(
+    () => this.editable() && this.vips().some((u) => !u.deleted),
+  );
   protected readonly favoriteIds = computed(() => new Set(this.favorites().map((u) => u.id)));
 
   protected readonly rate = new FormControl('', { nonNullable: true });
