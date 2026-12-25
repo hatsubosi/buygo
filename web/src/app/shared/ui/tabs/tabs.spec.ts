@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { UiTabs, type UiTabLink } from './tabs';
 
@@ -121,6 +121,31 @@ describe('UiTabs', () => {
 
     // The link's right edge (600) lands on the row's right edge (200).
     expect(nav.scrollLeft).toBe(400);
+  });
+
+  it('scrolls to the current tab when the tabs are drawn after the navigation', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'm/:tab', component: BlankPageComponent }])],
+    });
+    // The row shows 0-200px; the current tab starts at 500px, the others at 0.
+    const layout = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.tagName === 'NAV') return rect(0, 200);
+        if (this.getAttribute('aria-current') !== 'page') return rect(0, 100);
+        return rect(500 - (this.parentElement?.scrollLeft ?? 0), 100);
+      });
+    try {
+      // A page reads its data first: its tabs appear when the router is done.
+      await TestBed.inject(Router).navigateByUrl('/m/settings');
+      const fixture = TestBed.createComponent(Host);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const nav = (fixture.nativeElement as HTMLElement).querySelector('nav') as HTMLElement;
+      expect(nav.scrollLeft).toBe(400);
+    } finally {
+      layout.mockRestore();
+    }
   });
 
   it('fades at the right only while the row can still scroll that way', async () => {

@@ -39,7 +39,11 @@ export interface UiTabLink {
   template: `
     <nav #bar [attr.aria-label]="label()" [class.more-right]="moreRight()" (scroll)="updateFade()">
       @for (tab of tabs(); track tab.label) {
-        <a [routerLink]="tab.link" routerLinkActive="on" ariaCurrentWhenActive="page"
+        <a
+          [routerLink]="tab.link"
+          routerLinkActive="on"
+          ariaCurrentWhenActive="page"
+          (isActiveChange)="$event && revealActive()"
           >{{ tab.label }}
           @if (tab.note) {
             <ui-tag tone="warn">{{ tab.note }}</ui-tag>
@@ -123,8 +127,12 @@ export class UiTabs {
       .subscribe(() => afterNextRender(() => this.revealActive(), { injector: this.injector }));
   }
 
-  /** Scrolls the row sideways (never the page) so the current tab is in view. */
-  private revealActive(): void {
+  /**
+   * Scrolls the row sideways (never the page) so the current tab is in view.
+   * routerLinkActive sets `aria-current` in a microtask and then emits
+   * `isActiveChange`, which the template hands to this.
+   */
+  protected revealActive(): void {
     const nav = this.bar()?.nativeElement;
     if (!nav) return;
     const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
