@@ -335,6 +335,10 @@ func TestStore_ErrorsNameNoInvalidPort(t *testing.T) {
 // Go reads the proxy variables once per process.
 const proxyChild = "S3STORE_PROXY_CHILD"
 
+// The child starts under a context that ends after childTimeout. exec kills
+// the child when that context ends, and the test then fails on ctx.Err().
+const childTimeout = 2 * time.Minute
+
 func TestStore_ErrorsNameNoProxyAddress(t *testing.T) {
 	if os.Getenv(proxyChild) != "" {
 		cfg := s3test.Config("b")
@@ -344,9 +348,12 @@ func TestStore_ErrorsNameNoProxyAddress(t *testing.T) {
 		fmt.Println("child error:", err)
 		return
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestStore_ErrorsNameNoProxyAddress$", "-test.v") // #nosec G204 -- this test binary.
+	ctx, cancel := context.WithTimeout(context.Background(), childTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestStore_ErrorsNameNoProxyAddress$", "-test.v") // #nosec G204 -- this test binary.
 	cmd.Env = append(os.Environ(), proxyChild+"=1", "HTTP_PROXY=http://127.0.0.1:1", "NO_PROXY=")
 	out, err := cmd.CombinedOutput()
+	require.NoError(t, ctx.Err(), "the child was still running after %s", childTimeout)
 	require.NoError(t, err, string(out))
 	require.Contains(t, string(out), "child error:")
 	assert.NotContains(t, string(out), "127.0.0.1")

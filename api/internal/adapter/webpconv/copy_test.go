@@ -156,13 +156,20 @@ func peak(f func()) int64 {
 // stops the program while it marks and sweeps.
 const measuringChild = "WEBPCONV_MEASURING_CHILD"
 
+// The child starts under a context that ends after childTimeout. exec kills
+// the child when that context ends, and the test then fails on ctx.Err().
+const childTimeout = 2 * time.Minute
+
 // Both conversions stay within what need() sets aside for them.
 func TestConvert_PeakMemoryStaysWithinNeed(t *testing.T) {
 	if os.Getenv(measuringChild) == "" {
-		cmd := exec.Command(os.Args[0], "-test.run=^TestConvert_PeakMemoryStaysWithinNeed$", "-test.v") // #nosec G204 -- this test binary.
+		ctx, cancel := context.WithTimeout(context.Background(), childTimeout)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestConvert_PeakMemoryStaysWithinNeed$", "-test.v") // #nosec G204 -- this test binary.
 		cmd.Env = append(os.Environ(), measuringChild+"=1", "GODEBUG=gcstoptheworld=2")
 		out, err := cmd.CombinedOutput()
 		t.Log(string(out))
+		require.NoError(t, ctx.Err(), "the measuring child was still running after %s", childTimeout)
 		require.NoError(t, err)
 		require.Contains(t, string(out), "--- PASS: TestConvert_PeakMemoryStaysWithinNeed")
 		return
