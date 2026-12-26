@@ -177,9 +177,6 @@ func (s *GroupBuyService) SetOrderPickup(ctx context.Context, in SetOrderPickupI
 			if err := gb.ApplyPickup(o, *in.Pickup); err != nil {
 				return nil, err
 			}
-			if o.PickupType != groupbuy.PickupTypeStore {
-				o.PickupExternalDoneAt = nil // only a store pickup has a store system to fill in
-			}
 		}
 		o.UpdatedAt = now
 		return told, nil

@@ -51,7 +51,8 @@ type PickupInput struct {
 // (PK-01); in external-link store mode the four recipient fields are
 // cleared (PK-05), otherwise the type's fields are required (PK-02); a new
 // type records the option's current fee, the same type keeps the recorded
-// fee; fields of other types are cleared. Errors are InvalidArgument.
+// fee; fields of other types are cleared, and a type other than store also
+// clears PickupExternalDoneAt. Errors are InvalidArgument.
 func (g *GroupBuy) ApplyPickup(o *Order, in PickupInput) error {
 	opt := g.PickupOption(in.Type)
 	if opt == nil {
@@ -95,6 +96,9 @@ func (g *GroupBuy) ApplyPickup(o *Order, in PickupInput) error {
 		o.ShippingFee = opt.Fee
 	}
 	o.RecipientName, o.RecipientPhone, o.Address, o.StoreBrand, o.StoreName = name, phone, address, brand, store
+	if in.Type != PickupTypeStore {
+		o.PickupExternalDoneAt = nil // only a store pickup has a store system to fill in
+	}
 	return nil
 }
 

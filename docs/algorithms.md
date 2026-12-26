@@ -397,7 +397,7 @@ type 必須是該團購 pickup_options 裡有的；不是 → 拒絕（InvalidAr
 type 與目前的不同（或原本沒選）→ order.pickup_type = type；order.shipping_fee = 該 pickup_option 目前的 fee
 type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改運費，不影響已經選好的人）
 清掉不屬於這個 type 的欄位（例如從宅配改成自取要清地址）
-存完的 type 不是店到店 → pickup_external_done_at 清成 NULL（UpdateMyPickup 與 SetOrderPickup；SaveMyOrder 帶取貨方式時不清這一欄）
+存完的 type 不是店到店 → pickup_external_done_at 清成 NULL（UpdateMyPickup、SetOrderPickup、帶取貨方式的 SaveMyOrder 都一樣）
 ```
 
 使用者端另有檢查：團購已封存，或訂單已有任何明細是發送完成 → 拒絕（PK-06，`FailedPrecondition`，沒有 reason；封存時連「我已填好」也拒絕）。管理端不檢查。

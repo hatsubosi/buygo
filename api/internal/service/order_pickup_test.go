@@ -315,6 +315,26 @@ func TestRule_PK05_ExternalLinkModeFlow(t *testing.T) {
 	})
 }
 
+// An order edit that leaves the store option drops the report that the
+// store system was filled in, as UpdateMyPickup does.
+func TestRule_PK05_SaveMyOrderLeavingStoreClearsExternalDone(t *testing.T) {
+	sh := newShop(t, withStoreLink(storeURL))
+	_, ctx := sh.buyer(t)
+	in := sh.order(want(sh.s, 1))
+	in.Pickup = storePickup
+	o := sh.save(t, ctx, in)
+	v, err := sh.svc.UpdateMyPickup(ctx, service.UpdateMyPickupInput{OrderID: o.Order.ID, ExternalDone: true})
+	require.NoError(t, err)
+	require.NotNil(t, v.Order.PickupExternalDoneAt)
+
+	in = sh.change(want(sh.s, 1))
+	in.Pickup = homePickup
+	v = sh.save(t, ctx, in)
+	require.Equal(t, groupbuy.PickupTypeHome, v.Order.PickupType)
+	assert.Nil(t, v.Order.PickupExternalDoneAt, "returned order")
+	assert.Nil(t, sh.myOrder(t, ctx).Order.PickupExternalDoneAt, "stored row")
+}
+
 // The member side of PK-06 (the manager side is tested with the manager RPCs): once an
 // item is delivered the member cannot send a pickup, by either RPC.
 func TestRule_PK06_PickupChangeWindow(t *testing.T) {

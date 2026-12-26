@@ -560,9 +560,6 @@ func (s *GroupBuyService) UpdateMyPickup(ctx context.Context, in UpdateMyPickupI
 			if err := gb.ApplyPickup(o, *in.Pickup); err != nil {
 				return nil, err
 			}
-			if o.PickupType != groupbuy.PickupTypeStore {
-				o.PickupExternalDoneAt = nil // only a store pickup has a store system to fill in
-			}
 		}
 		if in.ExternalDone {
 			if gb.StoreLink(o) == "" {

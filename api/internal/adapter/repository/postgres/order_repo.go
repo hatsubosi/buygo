@@ -625,7 +625,7 @@ func writeOrder(tx *gorm.DB, orderID string, w *groupbuy.OrderWrite) error {
 	if err := tx.Model(&model.Order{ID: orderID}).
 		Select("contact_platform", "contact_handle", "note", "pickup_type", "shipping_fee",
 			"recipient_name", "recipient_phone", "address", "store_brand", "store_name",
-			"notice_agreed_at", "updated_at").
+			"pickup_external_done_at", "notice_agreed_at", "updated_at").
 		Updates(m).Error; err != nil {
 		return err
 	}
