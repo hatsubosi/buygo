@@ -34,7 +34,7 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (rows().length === 0) {
-    @if (query() || filter()) {
+    @if (query().trim() || filter()) {
       <ui-empty message="沒有符合的訂單">
         <button uiButton="primary" type="button" (click)="clearFilters()">清除篩選</button>
       </ui-empty>

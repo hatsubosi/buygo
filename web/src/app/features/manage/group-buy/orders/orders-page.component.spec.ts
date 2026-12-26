@@ -310,4 +310,16 @@ describe('OrdersPageComponent', () => {
     expect(text(el.querySelector('ui-empty'))).toBe('還沒有人下單');
     expect(el.querySelector('ui-empty button')).toBeNull();
   });
+
+  it('has no clear button for a search of spaces when nobody has ordered', async () => {
+    const { el, fixture } = await setup(res([]));
+    const box = el.querySelector('[data-testid="orders-search"]') as HTMLInputElement;
+    box.value = '  ';
+    box.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, SEARCH_DELAY_MS + 20));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(text(el.querySelector('ui-empty'))).toBe('還沒有人下單');
+    expect(el.querySelector('ui-empty button')).toBeNull();
+  });
 });
