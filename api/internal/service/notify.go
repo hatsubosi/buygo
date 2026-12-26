@@ -114,7 +114,7 @@ func (s *AddressService) RequestConfirmation(ctx context.Context, address string
 			case cur.Email != "" && !cur.Confirmed:
 				to = cur.Email
 			default:
-				return nil, nil, invalid("請輸入信箱")
+				return nil, nil, invalid("請填寫信箱")
 			}
 			if err := notify.CheckAddress(to); err != nil {
 				return nil, nil, err

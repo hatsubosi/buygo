@@ -44,13 +44,13 @@ func checkWalkIn(in WalkInInput) walkInRequest {
 	case itemsErr != nil:
 		req.err = itemsErr
 	case req.name == "":
-		req.err = fmt.Errorf("%w: 請填名字", ErrInvalidArgument)
+		req.err = fmt.Errorf("%w: 請填寫名字", ErrInvalidArgument)
 	case len(in.Items) == 0:
 		req.err = fmt.Errorf("%w: 請至少選一個項目；要移除報名請用移除", ErrInvalidArgument)
 	case strings.ContainsFunc(req.name, lineBreaking):
 		req.err = fmt.Errorf("%w: 名字不能有控制字元", ErrInvalidArgument)
 	case !strings.ContainsFunc(req.name, visible):
-		req.err = fmt.Errorf("%w: 請填名字", ErrInvalidArgument)
+		req.err = fmt.Errorf("%w: 請填寫名字", ErrInvalidArgument)
 	case strings.ContainsFunc(req.note, controlInNote):
 		req.err = fmt.Errorf("%w: 備註不能有控制字元", ErrInvalidArgument)
 	default:

@@ -93,7 +93,7 @@ describe('NotificationSettingsComponent', () => {
     expect(el.textContent).toContain('你還沒有信箱');
     button('寄確認信到新信箱')!.click();
     await settle();
-    expect(el.textContent).toContain('請輸入信箱');
+    expect(el.textContent).toContain('請填寫信箱');
     expect(account.requestEmailConfirmation).not.toHaveBeenCalled();
 
     account.requestEmailConfirmation.mockRejectedValue(

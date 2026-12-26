@@ -194,14 +194,14 @@ export class ProfileComponent {
   protected nameError(): string {
     const c = this.form.controls.displayName;
     if (!c.touched || c.valid) return '';
-    return c.hasError('required') ? '請輸入顯示名稱' : `顯示名稱最多 ${MAX_NAME} 個字`;
+    return c.hasError('required') ? '請填寫顯示名稱' : `顯示名稱最多 ${MAX_NAME} 個字`;
   }
 
   protected handleError(): string {
     const c = this.form.controls.handle;
     if (!c.touched) return '';
     if (c.hasError('maxlength')) return `ID 最多 ${MAX_HANDLE} 個字`;
-    return this.handleMissing() ? '請輸入 ID' : '';
+    return this.handleMissing() ? '請填寫 ID' : '';
   }
 
   /** A platform without an ID is not a contact. */

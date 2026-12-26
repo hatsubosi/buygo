@@ -194,7 +194,7 @@ describe('ProfileComponent', () => {
     name.dispatchEvent(new Event('input'));
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
-    expect(el.textContent).toContain('請輸入顯示名稱');
+    expect(el.textContent).toContain('請填寫顯示名稱');
     expect(account.updateMe).not.toHaveBeenCalled();
   });
 });

@@ -69,7 +69,7 @@ export class NotificationSettingsComponent {
   protected async change(): Promise<void> {
     const email = this.form.controls.email.value.trim();
     if (!email) {
-      this.emailError.set('請輸入信箱');
+      this.emailError.set('請填寫信箱');
       return;
     }
     await this.request('new', email);

@@ -104,6 +104,6 @@ describe('TokensComponent', () => {
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(account.createAccessToken).not.toHaveBeenCalled();
-    expect(el.textContent).toContain('請輸入名稱');
+    expect(el.textContent).toContain('請填寫名稱');
   });
 });

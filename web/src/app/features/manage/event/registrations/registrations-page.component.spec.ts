@@ -714,7 +714,7 @@ describe('RegistrationsPageComponent', () => {
       expect(overlay().querySelector('[data-testid="lookup-id"]')).toBeNull();
       button('建立報名')?.click();
       await settle();
-      expect(text(overlay())).toContain('請填名字');
+      expect(text(overlay())).toContain('請填寫名字');
       expect(text(overlay())).toContain('至少選一個項目');
       expect(events.addWalkInRegistration).not.toHaveBeenCalled();
       await fill('  小安  ', settle);

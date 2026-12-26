@@ -118,7 +118,7 @@ export class TokensComponent implements OnInit {
   protected nameError(): string {
     const c = this.form.controls.name;
     if (!c.touched || c.valid) return '';
-    return c.hasError('required') ? '請輸入名稱' : `名稱最多 ${MAX_NAME} 個字`;
+    return c.hasError('required') ? '請填寫名稱' : `名稱最多 ${MAX_NAME} 個字`;
   }
 
   protected async create(): Promise<void> {

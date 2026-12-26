@@ -152,7 +152,7 @@ export class WalkInDialogComponent {
   protected readonly nameError = computed(() => {
     if (!this.submitted()) return '';
     const name = this.checked().name.trim();
-    if (!name) return '請填名字';
+    if (!name) return '請填寫名字';
     return [...name].length > MAX_NAME ? `名字最多 ${MAX_NAME} 個字` : '';
   });
   protected readonly noteError = computed(() =>
