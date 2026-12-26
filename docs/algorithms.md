@@ -99,7 +99,7 @@ effective_status(gb, now):
 
 | 從 | 到 | 誰 | 條件 |
 |---|---|---|---|
-| 草稿 | 開放中 | 創建者、管理員 | 至少一種取貨方式（團購）、至少一種付款方式、至少一項上架商品（團購開了「開放成員提出商品」時可以沒有）或活動項目 |
+| 草稿 | 開放中 | 創建者、管理員 | 至少一種取貨方式（團購）、至少一種付款方式、至少一項上架商品（團購開了「開放成員提出商品」時可以沒有）或活動項目；截止時間為空或在未來（可在同一個請求裡改） |
 | 開放中 | 已截止 | 創建者、管理員 | 無 |
 | 已截止 | 開放中 | 創建者、管理員 | 截止時間為空或在未來（可在同一個請求裡改） |
 | 開放中、已截止 | 草稿 | 創建者、管理員 | 沒有任何訂單或報名；團購也沒有待審核的提出（PX-34） |
@@ -110,21 +110,23 @@ effective_status(gb, now):
 - 表中「創建者」都包含系統管理員。其他轉換一律拒絕（`FailedPrecondition`）。
 - 已封存的團購不能改設定與商品：`UpdateGroupBuy`、`AddProduct`、`UpdateProduct`、`DeleteProduct`、`BatchAddProducts` 一律 `FailedPrecondition`
   （沒有 reason，訊息寫「團購已封存，請先還原成已截止」）。要改就先用上表最後一列還原。讀取不受影響；其他動作照各自的規則。
-- `UpdateGroupBuyStatus` 要求改成開放中時，GB-15、GB-16 的「至少一種」與「至少一項上架商品或開了代購」在鎖住團購列之後檢查（`proposals_open`，PX-01；代購商品不算上架商品，PX-18）。
+- `UpdateGroupBuyStatus` 從草稿改成開放中時，GB-15、GB-16 的「至少一種」與「至少一項上架商品或開了代購」在鎖住團購列之後檢查（`proposals_open`，PX-01；代購商品不算上架商品，PX-18）；從已截止改回開放中時不檢查這幾項。活動相同。
 - 套組（團購）：改成已截止、已封存時在同一筆交易裡結算（BD-27）；改回開放中時收回已結算、還沒下單的套組歸給主人的部分（BD-34）。步驟在 A-23。
 - 存的狀態是「開放中」但截止時間已過時，視為從「已截止」出發來判斷。此時要求改成「已截止」是允許的：把存的狀態改成已截止（結果不變，但之後改截止時間不會意外重新開放）。
 - 改設定（UpdateGroupBuy、UpdateEvent）時，若新的截止時間會讓實際狀態從已截止變回開放中，拒絕，並提示要用改狀態的動作重新開放。
 - **計價方式與來源幣別在團購已有任何訂單明細或待審核的提出、或開過任何一套套組後不能改**（GB-17、PX-34、BD-06）。原因：整單結算的明細沒有定住的單價，改成逐項定價後金額會變成 0。
-- `UpdateGroupBuy` 在鎖住團購列之後，依這個順序檢查，回第一個不符的（都是 `FailedPrecondition`、沒有 reason，訊息直接顯示給主辦人）：
+- `UpdateGroupBuy` 在鎖住團購列之後，依這個順序檢查，回第一個不符的（1 到 7 都是 `FailedPrecondition`、沒有 reason，訊息直接顯示給主辦人）：
   1. 已封存 → 拒絕（上面那一條）。
-  2. GB-17、PX-34：已有明細、或有待審核的提出，而計價方式或來源幣別變了 → 拒絕。
-  3. VP-09：團購設了 VIP 匯率而來源幣別變了 → 拒絕，訊息「請先清掉 VIP 匯率」。排在 GB-17 之後：已經有人下單時，清掉匯率也改不了幣別。
-  4. PR-12：新的計價方式是整單結算、原本不是，而這個團購有任何商品的 `exchange_rate` 或 `rounding_method` 非空 →
+  2. GB-18：存的狀態是開放中、實際已截止，而新的截止時間為空或在未來 → 拒絕。
+  3. GB-17、BD-06、PX-34：已有明細、開過套組、或有待審核的提出（依此順序），而計價方式或來源幣別變了 → 拒絕。
+  4. VP-09：團購設了 VIP 匯率而來源幣別變了 → 拒絕，訊息「請先清掉 VIP 匯率」。排在 GB-17 之後：已經有人下單時，清掉匯率也改不了幣別。
+  5. PR-12：新的計價方式是整單結算、原本不是，而這個團購有任何商品的 `exchange_rate` 或 `rounding_method` 非空 →
      拒絕，訊息「這些商品有自己的匯率或進位，請先到商品頁清掉：」加上商品名稱（依商品的排序，用「、」分隔，最多列 10 個，超過寫「等 N 項」）。
-  5. GB-20：舊的取貨方式裡有、新的 `pickup_options` 裡沒有的每一種 `type`，查 `SELECT count(*) FROM orders WHERE group_buy_id = ? AND pickup_type = ?`；
+  6. GB-20：舊的取貨方式裡有、新的 `pickup_options` 裡沒有的每一種 `type`，查 `SELECT count(*) FROM orders WHERE group_buy_id = ? AND pickup_type = ?`；
      任何一種大於 0 → 拒絕，訊息「有 N 張訂單選了〇〇，不能拿掉」（〇〇是自取、宅配、店到店；有兩種以上時每種一句）。只改運費、收件資料怎麼收、備註、連結不算拿掉。
-  6. GB-21：存的狀態不是草稿，而新的設定沒有任何取貨方式，或現金與轉帳都沒開 → 拒絕，訊息「團購已經開放過，取貨方式與付款方式都至少要留一種」。
+  7. GB-21：存的狀態不是草稿，而新的設定沒有任何取貨方式，或現金與轉帳都沒開 → 拒絕，訊息「團購已經開放過，取貨方式與付款方式都至少要留一種」。
      活動的 `UpdateEvent` 照同樣的寫法檢查付款方式那一半（EV-02）。
+  8. 重算價格之後：商品價格或 VIP 價超過 `money.MaxAmount` → `InvalidArgument`；有費用的幣別不是 TWD 也不是新的來源幣別 → `FailedPrecondition`；費用以新匯率換成台幣超過 `money.MaxAmount` → `InvalidArgument`。
   每一條各有規則測試；拒絕時資料完全不變（同一筆交易回滾）。
 - 代購設定（PX-01）：`GroupBuySettings.proxy` 是唯一一個「沒帶就不動」的欄位；`UpdateGroupBuy` 沒帶時原樣保留，`CreateGroupBuy` 沒帶時是關、20。它跟其他設定在同一個 `UPDATE` 裡寫入。所有讀得到團購的人都拿得到，不遮。
 - 取貨方式的備註（PK-08）：`note` 去掉前後空白後存；空字串存 NULL；超過 30 字（以字元計，OR-18）→ `InvalidArgument`。純文字，前端照「外部內容」顯示。
@@ -168,7 +170,7 @@ GetGroupBuy / GetEvent(id)
 **不在這個設定範圍內：圖片的網址**（封面與商品圖，含一段隨機的 ID）沒登入也打得開；知道網址的人看得到圖，但團購本身（名稱、商品、價格）看不到。已知，接受。
 改設定：`CreateGroupBuy`、`UpdateGroupBuy`、`CreateEvent`、`UpdateEvent` 帶 `visibility`，沒給當 `everyone`，不認得的值 `InvalidArgument`；權限與 AZ-01 照舊。它跟其他設定在同一個 `UPDATE` 裡寫入，所以鎖不變：`UpdateGroupBuy` 與 `UpdateEvent` 一開始對團購（活動）列 `FOR UPDATE`（第 1 層），建立只是新增；沒有新增任何鎖。
 
-封存後（GB-06，開發者 2026-12-14 決定）：有訂單或報名的本人仍然讀得到，拿到的欄位同上表；訂單與報名不能再改，付款仍然可以回報（A-6b）。
+封存後（GB-06，開發者 2026-12-14 決定）：有訂單或報名的本人仍然讀得到，拿到的欄位同上表；訂單與報名的內容，成員不能再改（改訂單、取消訂單、改取貨方式、改報名都拒絕），經營者也不能調整訂單明細（AJ-06）、推進或標失敗、出貨、重新計價，活動的管理員不能替人報名、修改或移除報名（RG-20）。經營者仍可改取貨方式與加減項；付款仍然可以回報（A-6b）。
 成員的訂單頁與活動頁這時不顯示催促的提示（選取貨方式、填超商系統、付款、收款時機改了），也沒有改取貨方式的按鈕；金額、付款紀錄與回報付款的按鈕照常。草稿沒有這個例外。
 
 ### A-1c 邀請連結
@@ -283,7 +285,7 @@ UpdateProduct(product_id, product, specs)：
 - 來源幣別 `source_currency`（團購與模板）：必須是三個大寫英文字母（`^[A-Z]{3}$`，ISO 4217 的寫法），可以是 `TWD`；不合就 `InvalidArgument`，不自動轉大寫。資料表也有同樣的 CHECK。
 - **金額上限**（2026-12-09 決定）：每一筆台幣金額的絕對值最多 1,000,000,000 元（`money.MaxAmount`）。適用於換算後的價格（新增、修改、批次新增商品，以及改匯率或進位時重算的每一個商品；超過就整筆拒絕，不重算）、取貨運費、會員與管理員的付款金額、加減項，之後的費用與整單結算的單價也照這條。超過一律 `InvalidArgument`。
   單價有上限還不夠：價格乘上數量也要有界，所以另外有兩條（2026-12-18 決定）：一張訂單或一張報名的一個項目最多 100,000 個（`groupbuy.MaxLineQuantity`、`event.MaxItemQuantity`，OR-20、RG-16），
-  一張訂單的商品金額、一張報名的合計也是絕對值最多 `money.MaxAmount`（OR-21、RG-17）。單價、數量與合計都有界，一張訂單或一張報名的商品金額不超過 10 億，所以一個團購的加總遠低於 int64 與 bigint 的範圍。
+  一張訂單的商品金額加代購費（`goods + proxy_fee`，A-5）、一張報名的合計也最多 `money.MaxAmount`（OR-21、RG-17）；訂單只在這次寫入有新增明細時檢查。檢查通過的當下，一張訂單的商品金額加代購費、一張報名的合計都不超過 10 億；之後的改價可能讓訂單超過（見下）。
   這些檢查在儲存的交易裡、成員自己存與管理員代為調整共用同一段程式（`applyWants`、`applySeats`），不另外加鎖。
   已經存在的訂單不重新檢查：重新計價（A-10）、改匯率或進位、改商品價格都不看這個上限，所以這些動作之後訂單可能超過；超過的訂單只能被縮小，不能再增加明細。
 
@@ -356,6 +358,7 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
         檢查數量上限（A-4）
         新增一筆明細：quantity = delta、status = unordered、ordered_at = now、
                       unit_price = 逐項定價時是規格目前的 price_final（PR-13）；訂單主人在 VIP 名單上而鎖住的規格列有 vip_price_final 時用它（VP-03）；整單結算時為空
+                      unit_fee = 逐項定價時是規格目前的 proxy_fee_final；訂單主人在 VIP 名單上而鎖住的規格列有 vip_proxy_fee_final 時用它；整單結算時是 0
      delta < 0：
         need = -delta
         依 ordered_at 由晚到早、id 由大到小走過 mine 中 unordered 的明細：
@@ -372,7 +375,7 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
 ```
 
 **AdjustOrder（管理員代為調整）與上面相同，只有這幾點不同：**
-1. 不檢查團購是否實際開放中（已封存的仍然拒絕）。
+1. 不檢查團購是否實際開放中；草稿與已封存的仍然拒絕（`FailedPrecondition`）。
 2. 不檢查每人限購數量，但把超過的規格放進回應的 `over_limit_spec_ids`。
 3. 對方還沒有訂單時替他建立：對方必須是已存在、沒被停權的使用者；請求必須帶聯絡方式。管理員拿到對方的使用者 ID 的方法見 A-13「找使用者」。
 4. **管理員調整時不檢查注意事項的同意，也不要求取貨方式**（`notice_agreed_at`、`pickup_type` 留空；成員之後第一次自己儲存時會被要求補上，見上面的檢查）。
@@ -393,6 +396,7 @@ type 必須是該團購 pickup_options 裡有的；不是 → 拒絕（InvalidAr
 type 與目前的不同（或原本沒選）→ order.pickup_type = type；order.shipping_fee = 該 pickup_option 目前的 fee
 type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改運費，不影響已經選好的人）
 清掉不屬於這個 type 的欄位（例如從宅配改成自取要清地址）
+存完的 type 不是店到店 → pickup_external_done_at 清成 NULL
 ```
 
 使用者端另有檢查：團購已封存，或訂單已有任何明細是發送完成 → 拒絕（PK-06，`FailedPrecondition`，沒有 reason；封存時連「我已填好」也拒絕）。管理端不檢查。
@@ -418,7 +422,7 @@ type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改
      沒有已結算那一套的非失敗子項目                    # 不符 → FailedPrecondition，reason = BUNDLE_SETTLED（BD-18）
      所有非失敗明細都是 unordered                     # 不符 → FailedPrecondition，沒有 reason，訊息寫「已有商品下單完成，不能取消，請聯絡主辦人」
      沒有任何 status = 'confirmed' 的付款紀錄          # 不符 → FailedPrecondition，reason = HAS_CONFIRMED_PAYMENT
-     沒有任何已確定的分攤金額（cost_shares）          # 不符 → FailedPrecondition，reason = HAS_CONFIRMED_SHARE
+     沒有任何大於 0 的已確定分攤（cost_shares.amount > 0；0 元的不擋） # 不符 → FailedPrecondition，reason = HAS_CONFIRMED_SHARE
   DELETE FROM orders WHERE id = ?        # 明細、付款紀錄、加減項由外鍵一併刪除
 交易結束
 ```
@@ -429,13 +433,13 @@ type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改
 
 ## A-4 數量上限的檢查（併發）
 
-前提：呼叫的人已經在同一筆交易裡用 `FOR UPDATE` 鎖住這個規格的那一列。因為所有會增加數量的路徑（SaveMyOrder、AdjustOrder）都先鎖規格列，同一個規格的檢查與寫入是排隊進行的。
+前提：呼叫的人已經在同一筆交易裡用 `FOR UPDATE` 鎖住這個規格的那一列。因為所有要檢查這個上限的路徑（SaveMyOrder、AdjustOrder）都先鎖規格列，同一個規格的檢查與寫入是排隊進行的。
 
 ```
 spec.max_quantity 為空 → 通過
 used = SELECT COALESCE(SUM(quantity), 0) FROM order_items
        WHERE spec_id = ? AND status <> 'failed'
-used + delta > spec.max_quantity → 拒絕，錯誤訊息帶剩餘數量（max_quantity - used）
+used + delta > spec.max_quantity → 拒絕，錯誤訊息帶剩餘數量（max(max_quantity - used, 0)）
 ```
 
 活動的名額上限相同：鎖 `event_items` 的那一列，加總 `registration_items.quantity`。
@@ -493,7 +497,8 @@ confirmed <  payable 且 confirmed <= 0   → 尚未付款
 成員新增、修改不看團購的狀態：開放中、已截止、已封存都可以（只要那張訂單是他自己的）。
 管理員確認、退回、代記也不看狀態（PY-14）：已封存後才回報的付款，主辦人不必先還原就能處理。活動相同。
 PaymentInput 的檢查（PY-05）：paid_at 必填、不可以晚於現在；method = cash 時 account_last5 不論帶什麼都存 NULL；method = transfer 時必須是五個數字；
-成員送的 amount 必須大於 0（負數只有 AddOrderPayment 可以）。
+method 必須是該團購（或活動）目前有開的付款方式，管理員代記與退款也一樣，否則 InvalidArgument；
+成員送的 amount 必須大於 0（負數只有管理員代記的 AddOrderPayment、AddRegistrationPayment 可以，兩者都不收 0）。
 每個吃 payment_id 的 RPC 先確認這筆屬於對的那一種：團購的 RPC 要求 order_id 非空，活動的要求 registration_id 非空；
 不符就當成找不到（AZ-01）。
 ConfirmPayment(payment_id, expected_amount)：
@@ -518,7 +523,7 @@ AddOrderPayment（管理員代記）：
 - `from_status` 只能是：未下單、下單完成、海外抵達、海外發送。
 - `to_status` 只能是：下單完成、海外抵達、海外發送、國內抵達；而且順序要在 `from_status` 之後。
 - 順序：未下單 < 下單完成 < 海外抵達 < 海外發送 < 國內抵達 < 發送完成。
-- 已封存的團購拒絕；其他狀態都可以推進。
+- 已封存的團購拒絕寫入（`AdvanceStatus`、`FailSpecItems`），`PreviewAdvance` 照常可用；其他狀態都可以推進。
 
 ```
 allocate(tx, lines, from, to, write):
@@ -541,10 +546,10 @@ allocate(tx, lines, from, to, write):
             remain -= item.quantity
         否則（要拆）：
             write 時：item.quantity -= remain          # 原明細留在 from
-                      新增明細：同 order、product、spec、unit_price、ordered_at，
+                      新增明細：同 order、product、spec、unit_price、unit_fee、ordered_at、bundle_id、bundle_fallback，
                                 quantity = remain、status = to
             記錄 (order_id, spec_id, quantity = remain, split = true,
-                  left_behind = item.quantity - remain)
+                  left_behind = 原本的數量 - remain)
             remain = 0
   回傳記錄
 ```
@@ -571,7 +576,7 @@ allocate(tx, lines, from, to, write):
 
 標記失敗的預覽也用 `PreviewAdvance`：`to_status` 給「失敗」時，它照這一節的規則（來源狀態的限制、從最晚下單的開始）計算，回應的形狀相同。
 
-**單筆（FailOrderItem）**：請求 `order_item_id`、選填 `quantity`。套組的明細一律拒絕（BD-37）。明細不能是發送完成或失敗。沒給 `quantity` 或等於明細數量 → 整筆標失敗；小於 → 依 A-7 的拆法拆出一筆失敗的。
+**單筆（FailOrderItem）**：請求 `order_item_id`、選填 `quantity`。套組的明細一律拒絕（BD-37）。明細不能是發送完成或失敗。沒給 `quantity` 或等於明細數量 → 整筆標失敗；小於 → 依 A-7 的拆法拆出一筆失敗的。已封存的團購拒絕（`FailedPrecondition`）。`quantity` 小於 1 或大於明細數量 → `InvalidArgument`。
 
 失敗後不必做別的事：數量上限、每人限購、應付金額都是讀取時排除失敗明細。
 
@@ -581,10 +586,10 @@ allocate(tx, lines, from, to, write):
 
 ```
 交易開始
-  由 order_id 查到團購並檢查權限（AZ-01）
-  讀這張訂單的明細，取得要處理的那些明細碰到的規格；依 spec_id 由小到大 FOR UPDATE 鎖住
+  由 order_id 查到團購，檢查權限（AZ-01）；已封存 → 拒絕（FailedPrecondition）
+  讀這張訂單的明細，取得所有明細碰到的規格；依 spec_id 由小到大 FOR UPDATE 鎖住
   order = SELECT ... FOR UPDATE
-  targets = 請求有列 order_item_ids → 那些明細（必須都屬於這張訂單）
+  targets = 請求有列 order_item_ids → 那些明細（重複 → InvalidArgument；不屬於這張訂單 → NotFound）
             沒列 → 這張訂單所有 status = 'arrived_domestic' 的明細
   targets 是空的 → 拒絕（沒有可出貨的）
   每一筆的狀態必須是 ordered、arrived_overseas、shipped_overseas、arrived_domestic 之一，否則整筆拒絕
@@ -609,7 +614,7 @@ twd(cost):
   否則（必須等於團購的來源幣別）→ cost.amount × (gb.actual_exchange_rate ?? gb.exchange_rate)，四捨五入到整數
 
 shares(cost):
-  T = twd(cost)
+  T = twd(cost)                   # T 超過 money.MaxAmount → InvalidArgument（預覽也是）
   participants = 這個團購裡至少有一筆非失敗明細的訂單
   weight(order):
      by_amount   → goods(order)（A-5）
@@ -618,7 +623,7 @@ shares(cost):
   W = Σ weight
   W == 0 → 沒有人可分，回傳空（確定分攤時拒絕）
   每張訂單：share = (2 × T × weight + W) / (2 × W)       # 整數除法（無條件捨去）；這就是四捨五入、.5 進位
-                                                        # T、weight、W 都是非負的整數，用 64 位元整數即可
+                                                        # T、weight、W 都是非負的整數；T × weight 可能超過 int64，乘除用 math/big
 ```
 
 參與的訂單與各自的 weight 要用**同一條 SQL** 算出來（一次查詢、同一個時間點的資料），不要分開查再組合。
@@ -626,13 +631,13 @@ shares(cost):
 - 各自進位的結果加總可能比 `T` 多或少幾元；差額歸主辦人，獲利試算會如實反映。回應裡一併回傳 `T` 與各人合計，讓畫面能顯示這個差。
 - `PreviewCostShare`：只計算，不寫入。
 - `ConfirmCostShare` 先不用鎖查到團購、確認歸他管、費用可以確定；團購不是實際開放中而且有沒結算的套組時，**另開一筆交易**照 A-23 結算（BD-28）。
-- `ConfirmCostShare`：交易內 `FOR UPDATE` 鎖住該費用列 → `shared` 不是 true 或已確定過 → 拒絕 →
+- `ConfirmCostShare`：交易內團購列 `FOR SHARE`，再 `FOR UPDATE` 鎖住該費用列 → `shared` 不是 true 或已確定過 → 拒絕 →
   依 ID 由小到大 `FOR UPDATE` 鎖住這個團購所有的訂單列（這樣同時間的取消會排在後面，並因為「已有確定的分攤」被擋下）→
   重讀團購：還有活著而沒結算的套組 → 實際開放中回 `FailedPrecondition`（BD-35），否則 `CONFLICT` →
   沒鎖到的訂單不參與；其中有套組明細的 → `CONFLICT`（換主人、移給別人可能剛把它搬過去）→
   計算 → 寫入 `cost_shares` → 設 `share_confirmed_at = now`。
-- `UpdateCost`、`DeleteCost`：交易內 `FOR UPDATE` 鎖住該費用列，`share_confirmed_at` 非空 → 拒絕。
-- `UnconfirmCostShare`（決定）：交易內刪除該費用的所有 `cost_shares`，清空 `share_confirmed_at`。之後各人的應付金額自動少掉這一筆，以差額呈現。
+- `UpdateCost`、`DeleteCost`：交易內團購列 `FOR SHARE`，再 `FOR UPDATE` 鎖住該費用列，`share_confirmed_at` 非空 → 拒絕。
+- `UnconfirmCostShare`（決定）：交易內鎖法同上；沒確定過 → 拒絕（`FailedPrecondition`）；刪除該費用的所有 `cost_shares`，清空 `share_confirmed_at`。之後各人的應付金額自動少掉這一筆，以差額呈現。
 - 訂單被取消（刪除）時，它的 `cost_shares` 一起刪除。
 - 費用的每一個寫入都不看團購的狀態（CO-10）：已封存也可以記、改、刪、確定分攤與取消分攤。
 - 參與分攤只看「有沒有非失敗明細」，**不看**怎麼收到貨：海外交付（IT-16）、自取、宅配都一樣（CO-03）。不要加排除的條件。
@@ -643,7 +648,7 @@ shares(cost):
 
 ## A-10 重新計價
 
-只適用逐項定價的團購；整單結算的團購呼叫時拒絕。
+只適用逐項定價的團購；整單結算或已封存的團購呼叫時拒絕（`FailedPrecondition`），預覽與套用都一樣。
 
 ```
 preview:
@@ -655,9 +660,10 @@ preview:
   另外回傳整個團購的 old_proxy_fee_total、new_proxy_fee_total（proxy_fee(order) 換價前後的合計），
   以及 old_goods_total、new_goods_total：所有訂單的 goods(order)（A-5）換價前與換價後的合計
 apply:
-  交易內先依 ID 由小到大 FOR UPDATE 鎖住這個團購所有的規格列（開頭的規則 1），
+  交易內依序：團購列 FOR SHARE → 這個團購所有的規格列 FOR UPDATE（依 ID，開頭的規則 1）→ 所有的訂單列 FOR UPDATE（依 ID），
   再 UPDATE order_items SET unit_price = 該訂單主人目前的價格, unit_fee = 他目前的每件代購費（同上，LEFT JOIN group_buy_vips）
          WHERE 屬於這個團購 AND status <> 'failed' AND (單價或 unit_fee 和目前的不同)
+  鎖到之後才出現的規格與訂單不改，那些訂單也不列在回傳裡
   回傳實際套用後每個人的金額（和預覽同樣的欄位）
 ```
 
@@ -1039,7 +1045,7 @@ GetOrderByPickupCode(code)：
 **主打（GetHomeFeatured）**
 ```
 團購：visibility = everyone 且 status = open 且 (deadline 為空或 deadline > now)
-      排序：有截止時間的在前、截止時間由近到遠；都沒有截止時間時依建立時間新到舊
+      排序：有截止時間的在前、截止時間由近到遠；都沒有截止時間時依建立時間新到舊；截止時間相同時也依建立時間新到舊；仍相同時依 ID
       取第一個
 沒有 → 活動：同樣的條件與排序（用 registration_deadline），取第一個
 都沒有 → 回傳空
@@ -1048,7 +1054,7 @@ GetOrderByPickupCode(code)：
 **團購列表的排序**（`ListGroupBuys`，只列「所有人」看得到、實際開放中與實際已截止的；活動同）：
 1. 實際開放中的在前：有截止時間的依截止時間由近到遠，接著沒有截止時間的依建立時間新到舊。
 2. 實際已截止的在後：依截止時間由近到遠往回（最近截止的在前）；沒有截止時間的（主辦人手動改成已截止）排在這一段最後，依建立時間新到舊。
-3. 時間完全相同時依 ID 排，讓分頁結果穩定。
+3. 截止時間相同時依建立時間新到舊，再依 ID 排，讓分頁結果穩定。
 
 `ListManagerGroupBuys`（我經營的）依建立時間新到舊、再依 ID；`include_archived` 為否時不含已封存。
 `ManagerGroupBuy.item_quantity` = 這個團購所有訂單的**非失敗**明細數量合計；`order_count` = 訂單數（含沒有明細的空訂單）。
@@ -1430,7 +1436,7 @@ ProposeProduct：
   讀他在這個團購的訂單的聯絡方式與同意時間（不鎖）
   INSERT INTO proposers ... ON CONFLICT DO NOTHING      # 用這次帶的聯絡方式，沒帶用訂單的；兩個都沒有就不寫
   SELECT ... FROM proposers ... FOR UPDATE              # 同一人的提出在這裡排隊
-  沒有這一列 → InvalidArgument（沒有聯絡方式）；使用者已刪除 → Unauthenticated
+  使用者已刪除 → Unauthenticated；沒有這一列 → InvalidArgument（沒有聯絡方式）
   注意事項（PX-04）→ 在鎖底下數總筆數（PX-06）與待審核筆數（PX-05）
   聯絡方式或同意時間有變才 UPDATE proposers
   INSERT INTO proposals（version 1、source_currency = 團購現在的）
@@ -1457,7 +1463,7 @@ AcceptProposal（自己一筆交易：規格還不存在，不套用下單的寫
       提出者已刪除 → NotFound；審核的人已刪除 → Unauthenticated
       讀提出者的 suspended_at                        # 拿到鎖之後才讀
   4   有 proposers 列才 INSERT INTO orders ... ON CONFLICT (group_buy_id, user_id) DO NOTHING
-      SELECT ... FROM orders ... FOR UPDATE          # 選到 0 列（剛被取消）→ CONFLICT，整筆回滾
+      SELECT ... FROM orders ... FOR UPDATE          # 選到 0 列：有 proposers 列（訂單剛被取消）→ CONFLICT；沒有 proposers 列 → FailedPrecondition；都整筆回滾
       新訂單而且提出者停權 → FailedPrecondition
       重讀團購與訂單
       組商品與規格（先設 proposed_by 再算價與代購費）、檢查欄位與價格上限、加進讀到的團購
