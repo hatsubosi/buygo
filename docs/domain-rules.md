@@ -8,7 +8,7 @@
 ## 怎麼用
 
 - 每條規則至少一個後端測試，**表中列出它的測試名稱**；實際的函式名稱可加後綴區分多個情境，同一個編號也可能另有沒列在表中的測試。
-- 要用到資料庫的測試跑真的 PostgreSQL（Testcontainers）；純計算的規則可以是單元測試。`service` 套件裡 UP-05 的測試（`image_prune_test.go`）用假的圖片引用來源（`fakeRefs`）；`cmd/admin` 裡 UP-05 的測試與 `postgres` 套件的 `TestPictureRefs_*` 跑真的 PostgreSQL。
+- 要用到資料庫的測試跑真的 PostgreSQL（Testcontainers）；純計算的規則可以是單元測試。`service` 套件裡 UP-05 的測試（`image_prune_test.go`）用假的圖片引用來源（`fakeRefs`）；`cmd/admin` 裡 UP-05 的測試跑真的 PostgreSQL。
 - 標「併發」的規則要用同時送出的請求測（→ A-12）。
 - 標「決定」的是規劃時替開發者選的預設，清單在 [decisions.md](decisions.md)；改了要同步改這裡。
 - 「實際開放中」指：狀態是開放中，而且沒有截止時間或截止時間還沒到（→ A-1）。
