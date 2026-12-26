@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -692,6 +692,18 @@ describe('opening a new bundle', () => {
     await t.click('增加 B 款');
     return t;
   }
+
+  it('opens as a sheet on phones', async () => {
+    const t = await setup({ order: order() });
+    const open = vi
+      .spyOn(TestBed.inject(UiDialog), 'open')
+      .mockReturnValue({ closed: NEVER } as never);
+    await t.click('開新的一套（我當主人）');
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      OpenBundleDialog,
+      expect.objectContaining({ size: 'form', sheetOnPhone: true }),
+    );
+  });
 
   it('says what the owner takes on, with estimates, before anything is sent', async () => {
     const t = await setup({ order: order() });

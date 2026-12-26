@@ -334,7 +334,10 @@ export class ProposalReviewPageComponent implements OnInit {
         this.decide(() => this.groupBuys.rejectProposal(proposal.id, proposal.version, reason)),
     };
     this.dialog
-      .open<RejectProposalDialog, RejectProposalData, RejectResult>(RejectProposalDialog, { data })
+      .open<RejectProposalDialog, RejectProposalData, RejectResult>(RejectProposalDialog, {
+        data,
+        sheetOnPhone: true,
+      })
       .closed.subscribe((result) => this.after(result, '已拒絕'));
   }
 

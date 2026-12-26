@@ -744,7 +744,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
         }
       },
     };
-    this.dialog.open(StatusDialogComponent, { data }).closed.subscribe(() => {
+    const options = { data, sheetOnPhone: data.askDeadline };
+    this.dialog.open(StatusDialogComponent, options).closed.subscribe(() => {
       this.shownStatus.set(this.currentStatus());
     });
   }

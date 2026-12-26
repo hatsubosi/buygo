@@ -612,7 +612,7 @@ export class AdjustOrderPageComponent implements OnInit {
         this.take(res.order ?? null, false);
       },
     };
-    this.dialog.open(FailItemDialogComponent, { data });
+    this.dialog.open(FailItemDialogComponent, { data, sheetOnPhone: true });
   }
 
   protected openPickup(): void {
@@ -733,7 +733,7 @@ export class AdjustOrderPageComponent implements OnInit {
         void this.manager.refreshPendingPayments(this.id).catch(() => undefined);
       },
     };
-    this.dialog.open(PaymentDecisionDialogComponent, { data });
+    this.dialog.open(PaymentDecisionDialogComponent, { data, sheetOnPhone: mode === 'reject' });
   }
 
   /** Runs a call; a failure becomes an Error whose message the dialog shows. */

@@ -374,16 +374,18 @@ export class MyOrderPageComponent {
         }
       },
     };
-    this.dialogs.open(ReduceProposedDialog, { data }).closed.subscribe((done) => {
-      if (!done) return;
-      if (!cancelled) {
-        this.toast.show('已減少數量');
-        return;
-      }
-      this.cart.clear();
-      this.toast.show('已取消訂單');
-      void this.router.navigate(['/g', this.id()]);
-    });
+    this.dialogs
+      .open(ReduceProposedDialog, { data, sheetOnPhone: true })
+      .closed.subscribe((done) => {
+        if (!done) return;
+        if (!cancelled) {
+          this.toast.show('已減少數量');
+          return;
+        }
+        this.cart.clear();
+        this.toast.show('已取消訂單');
+        void this.router.navigate(['/g', this.id()]);
+      });
   }
 
   /** Gives up a bundle nobody else claims from; the order goes with its last line. */

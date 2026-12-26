@@ -35,10 +35,12 @@ import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { FailItemDialogComponent } from './fail-item-dialog';
+import { PaymentDecisionDialogComponent } from './payment-decision-dialog';
 import { AdjustOrderPageComponent } from './adjust-order-page.component';
 import type { AddProductsData } from './add-products-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 
 const GB = create(GroupBuySchema, {
   id: 'g1',
@@ -416,6 +418,30 @@ describe('AdjustOrderPageComponent', () => {
     button(overlay(), '標記 1 件失敗').click();
     await settle();
     expect(manager.failOrderItem).toHaveBeenCalledWith('i1', 1);
+  });
+
+  it('opens 標為失敗 and a rejection as sheets on phones, a confirmation centred', async () => {
+    const { el } = await setup();
+    const open = vi
+      .spyOn(TestBed.inject(UiDialog), 'open')
+      .mockReturnValue({ closed: NEVER } as never);
+    const press = (scope: string, label: string) =>
+      button(el.querySelector(scope) as HTMLElement, label).click();
+    press('[data-item="i1"]', '標為失敗');
+    expect(open).toHaveBeenLastCalledWith(
+      FailItemDialogComponent,
+      expect.objectContaining({ sheetOnPhone: true }),
+    );
+    press('[data-payment="p-conf"]', '退回');
+    expect(open).toHaveBeenLastCalledWith(
+      PaymentDecisionDialogComponent,
+      expect.objectContaining({ sheetOnPhone: true }),
+    );
+    press('[data-payment="p-pend"]', '確認');
+    expect(open).toHaveBeenLastCalledWith(
+      PaymentDecisionDialogComponent,
+      expect.objectContaining({ sheetOnPhone: false }),
+    );
   });
 
   it('adds a negative adjustment, then edits one with the same form', async () => {

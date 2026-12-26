@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
+import { NEVER } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LifecycleStatus,
@@ -19,8 +20,10 @@ import {
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../../core/event/event.service';
 import { Busy } from '../../../../core/layout/busy';
+import { PaymentDecisionDialogComponent } from '../../group-buy/orders/payment-decision-dialog';
 import { PAYMENT_SEARCH_DELAY_MS } from '../../group-buy/payments/payments-view';
 import { EventFrameState } from '../event-frame.state';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { EventPaymentsPageComponent } from './event-payments-page.component';
 
@@ -235,6 +238,20 @@ describe('EventPaymentsPageComponent', () => {
       ?.click();
     await settle();
     expect(el.querySelector('[data-order="r1"] [role="alert"]')).not.toBeNull();
+  });
+
+  it('opens the reason for a rejection as a sheet on phones', async () => {
+    const { el } = await setup();
+    const open = vi
+      .spyOn(TestBed.inject(UiDialog), 'open')
+      .mockReturnValue({ closed: NEVER } as never);
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => text(b) === '退回')
+      ?.click();
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      PaymentDecisionDialogComponent,
+      expect.objectContaining({ sheetOnPhone: true }),
+    );
   });
 
   // PY-14: an archived event's payments are still decided on.

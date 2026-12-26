@@ -198,6 +198,7 @@ async function setup(o: Options = {}) {
     el,
     events,
     frame,
+    dialog,
     opened,
     toast,
     navigate,
@@ -394,6 +395,19 @@ describe('EventSettingsComponent', () => {
     ctx.events.updateStatus.mockResolvedValue(event({ effectiveStatus: LifecycleStatus.CLOSED }));
     await data.run(undefined);
     expect(ctx.events.updateStatus).toHaveBeenCalledWith('e1', LifecycleStatus.CLOSED, undefined);
+  });
+
+  it('opens the status question as a sheet on phones only with a new deadline to ask', async () => {
+    const closing = await setup();
+    closing.click('已截止');
+    expect(closing.dialog.open.mock.calls[0][1]).toMatchObject({ sheetOnPhone: false });
+    TestBed.resetTestingModule();
+    const ev = event({ effectiveStatus: LifecycleStatus.CLOSED });
+    must(ev.settings).registrationDeadline = timestampFromDate(new Date(Date.now() - 3600e3));
+    const reopening = await setup({ ev });
+    reopening.click('開放中');
+    expect((reopening.opened[0].data as StatusDialogData).askDeadline).toBe(true);
+    expect(reopening.dialog.open.mock.calls[0][1]).toMatchObject({ sheetOnPhone: true });
   });
 
   it('offers deleting only before anyone registered', async () => {

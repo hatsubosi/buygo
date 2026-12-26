@@ -245,7 +245,7 @@ export class PaymentsPageComponent implements OnInit {
         }
       },
     };
-    this.dialog.open(PaymentDecisionDialogComponent, { data });
+    this.dialog.open(PaymentDecisionDialogComponent, { data, sheetOnPhone: true });
   }
 
   private decide(paymentId: string): void {

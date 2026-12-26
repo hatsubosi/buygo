@@ -3,6 +3,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
+import { NEVER } from 'rxjs';
 import { ErrorDetailSchema, LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
@@ -18,6 +19,8 @@ import { ManagerService } from '../../../../core/manager/manager.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { ProposalReviewPageComponent } from './proposal-review-page.component';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { RejectProposalDialog } from './reject-proposal-dialog';
 
 function must<T>(value: T | null | undefined): T {
   if (value === null || value === undefined) throw new Error('missing');
@@ -313,6 +316,18 @@ describe('ProposalReviewPageComponent', () => {
     await t.submit('接受');
     expect(t.dialog()?.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(
       '提出的人已被停權，不能替他建立訂單',
+    );
+  });
+
+  it('opens the reason for a rejection as a sheet on phones', async () => {
+    const t = await setup();
+    const open = vi
+      .spyOn(TestBed.inject(UiDialog), 'open')
+      .mockReturnValue({ closed: NEVER } as never);
+    await t.open('拒絕 玩偶 p1');
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      RejectProposalDialog,
+      expect.objectContaining({ sheetOnPhone: true }),
     );
   });
 

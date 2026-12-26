@@ -646,7 +646,8 @@ export class BundleProductComponent {
       },
     };
     this.failure.set(null);
-    this.dialogs.open(OpenBundleDialog, { data, size: 'form' }).closed.subscribe(() => {
+    const options = { data, size: 'form' as const, sheetOnPhone: true };
+    this.dialogs.open(OpenBundleDialog, options).closed.subscribe(() => {
       // Closed by leaving the page: the next one reads for itself.
       if (this.destroyed) return;
       if (this.cart.isOpened(id)) this.toast.show('已開新的一套');

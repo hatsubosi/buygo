@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
+import { NEVER } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LifecycleStatus,
@@ -22,7 +23,9 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { PaymentDecisionDialogComponent } from '../orders/payment-decision-dialog';
 import { PAGE_SIZE, PaymentsPageComponent } from './payments-page.component';
 import { PAYMENT_SEARCH_DELAY_MS } from './payments-view';
 
@@ -273,6 +276,18 @@ describe('PaymentsPageComponent', () => {
     await settle();
     expect(manager.rejectPayment).toHaveBeenCalledWith('o2-p', '金額不對');
     expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
+  });
+
+  it('opens the reason for a rejection as a sheet on phones', async () => {
+    const { el } = await setup();
+    const open = vi
+      .spyOn(TestBed.inject(UiDialog), 'open')
+      .mockReturnValue({ closed: NEVER } as never);
+    named(card(el, 'o2'), '退回 Kai 的 NT$860').click();
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      PaymentDecisionDialogComponent,
+      expect.objectContaining({ sheetOnPhone: true }),
+    );
   });
 
   it('shows the server text on the card and reads the order again when a confirm fails', async () => {

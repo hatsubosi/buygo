@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -32,6 +32,8 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { QrDrawer } from '../event/checkin-qr/checkin-qr-dialog';
 import { MyOrderPageComponent } from './my-order-page.component';
 import { PayPageComponent } from './pay-page.component';
+import { UiDialog } from '../../shared/ui/dialog/dialog.service';
+import { ReduceProposedDialog } from './reduce-proposed-dialog';
 
 function must<T>(value: T | null | undefined): T {
   if (value === null || value === undefined) throw new Error('missing');
@@ -666,6 +668,18 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
       order: order({ items: [proposed({ unitPrice: undefined, unitProxyFee: undefined })] }),
     });
     expect(t.el.querySelector('.goods li')?.textContent).not.toContain('代購費');
+  });
+
+  it('opens 減少數量 as a sheet on phones', async () => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    const open = vi
+      .spyOn(TestBed.inject(UiDialog), 'open')
+      .mockReturnValue({ closed: NEVER } as never);
+    must(t.button(REDUCE)).click();
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      ReduceProposedDialog,
+      expect.objectContaining({ sheetOnPhone: true }),
+    );
   });
 
   it('only goes down, says so first, and saves that one line with the contact', async () => {

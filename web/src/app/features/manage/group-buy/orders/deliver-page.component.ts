@@ -324,7 +324,7 @@ export class DeliverPageComponent {
         }
       },
     };
-    this.dialog.open(PaymentDecisionDialogComponent, { data });
+    this.dialog.open(PaymentDecisionDialogComponent, { data, sheetOnPhone: true });
   }
 
   /** The order after a payment decision; the ticks stay as they are. */

@@ -4,7 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { ConnectError, Code } from '@connectrpc/connect';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, NEVER } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ContactPlatform,
@@ -30,6 +30,8 @@ import {
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { DeliverPageComponent } from './deliver-page.component';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { PaymentDecisionDialogComponent } from './payment-decision-dialog';
 
 const GB = create(GroupBuySchema, {
   id: 'g1',
@@ -274,6 +276,18 @@ describe('DeliverPageComponent', () => {
       expect(box(el, 'a-dom').checked).toBe(ticked);
       expect(toast.show).toHaveBeenCalledWith('已確認 NT$85');
       expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
+    });
+
+    it('opens the reason for sending it back as a sheet on phones', async () => {
+      const { button } = await waiting();
+      const open = vi
+        .spyOn(TestBed.inject(UiDialog), 'open')
+        .mockReturnValue({ closed: NEVER } as never);
+      button('退回').click();
+      expect(open).toHaveBeenCalledExactlyOnceWith(
+        PaymentDecisionDialogComponent,
+        expect.objectContaining({ sheetOnPhone: true }),
+      );
     });
 
     it('sends it back with the reason, after asking, and keeps the ticks', async () => {

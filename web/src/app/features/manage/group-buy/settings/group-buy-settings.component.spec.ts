@@ -203,6 +203,7 @@ async function setup(o: Options = {}) {
     settle,
     groupBuys,
     uploads,
+    dialog,
     opened,
     toast,
     navigate,
@@ -384,6 +385,7 @@ describe('GroupBuySettingsComponent', () => {
     const data = ctx.opened[0].data as StatusDialogData;
     expect(data.title).toBe('改成開放中？');
     expect(data.askDeadline).toBe(false);
+    expect(ctx.dialog.open.mock.calls[0][1]).toMatchObject({ sheetOnPhone: false });
     ctx.groupBuys.updateStatus.mockRejectedValueOnce(
       new ConnectError('至少要開一種取貨方式', Code.FailedPrecondition),
     );
@@ -411,6 +413,7 @@ describe('GroupBuySettingsComponent', () => {
     const data = ctx.opened[0].data as StatusDialogData;
     expect(data.title).toBe('重新開放？');
     expect(data.askDeadline).toBe(true);
+    expect(ctx.dialog.open.mock.calls[0][1]).toMatchObject({ sheetOnPhone: true });
     ctx.groupBuys.updateStatus.mockResolvedValueOnce(
       groupBuy({ status: LifecycleStatus.OPEN, effectiveStatus: LifecycleStatus.OPEN }),
     );
