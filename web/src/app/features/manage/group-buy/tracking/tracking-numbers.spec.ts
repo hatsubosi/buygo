@@ -157,7 +157,7 @@ describe('TrackingNumbersComponent', () => {
     button(form(el), '新增').click();
     await settle();
     expect(manager.addTrackingNumber).not.toHaveBeenCalled();
-    expect(text(el.querySelector('form'))).toContain('請填追蹤號碼');
+    expect(text(el.querySelector('form'))).toContain('請填寫追蹤號碼');
   });
 
   it('edits a number in the form, then puts focus back on its 編輯', async () => {

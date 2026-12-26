@@ -87,7 +87,7 @@ export class TrackingNumbersComponent {
   protected readonly error = signal('');
 
   protected readonly numberError = computed(() =>
-    this.tried() && !(this.value().number ?? '').trim() ? '請填追蹤號碼' : '',
+    this.tried() && !(this.value().number ?? '').trim() ? '請填寫追蹤號碼' : '',
   );
   protected readonly full = computed(() => this.numbers().length >= this.cap());
 
