@@ -133,6 +133,19 @@ func TestRule_VP08_VipHiddenFromOthers(t *testing.T) {
 		assert.False(t, resp.Msg.GroupBuys[0].ViewerIsVip, name)
 	}
 
+	// The managers' list and the sysadmins' list carry the VIP rate.
+	for name, ctx := range map[string]context.Context{"manager": manager, "creator": creator} {
+		resp, err := h.ListManagerGroupBuys(ctx, connect.NewRequest(&v1.ListManagerGroupBuysRequest{}))
+		require.NoError(t, err)
+		require.Len(t, resp.Msg.GroupBuys, 1, name)
+		assert.Equal(t, "0.2", resp.Msg.GroupBuys[0].GroupBuy.VipExchangeRate, name)
+	}
+	admin := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
+	all, err := h.ListAllGroupBuys(admin, connect.NewRequest(&v1.ListAllGroupBuysRequest{}))
+	require.NoError(t, err)
+	require.Len(t, all.Msg.GroupBuys, 1)
+	assert.Equal(t, "0.2", all.Msg.GroupBuys[0].VipExchangeRate)
+
 	// A listed user of a group buy with no VIP rate is told nothing either.
 	_, err = h.SetGroupBuyVipRate(creator, connect.NewRequest(&v1.SetGroupBuyVipRateRequest{GroupBuyId: gbID}))
 	require.NoError(t, err)
