@@ -14,9 +14,10 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
-// The webhook address is a secret that is only written and sent to (NT-25):
-// it is in no GORM model and no domain object, and these statements are the
-// only ones that name its column.
+// The webhook address is a secret (NT-25): it is in no GORM model and no
+// domain object. The statements in this file store it and read it. Statements
+// in account_repo.go, archive_clear.go and notification_outbox.go set its
+// column to NULL or test whether it is NULL.
 
 // webhookFlags adds to the columns of table whether the row has a webhook
 // address and whether it stopped working, in the statement that loads it.

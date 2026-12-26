@@ -1416,7 +1416,7 @@ id 不是 36 字的 uuid → 204，不查資料庫
 
 **Discord 頻道**（`BUYGO_DISCORD_WEBHOOKS=true` 時才有；NT-25 到 NT-27）：
 
-- 網址存在 `group_buys`／`events` 的 `discord_webhook_url`，只有專用的語句讀寫，不進 GORM 模型與領域物件；帶網址的語句不寫進資料庫紀錄（`info` 等級與慢查詢會把值印出來）。
+- 網址存在 `group_buys`／`events` 的 `discord_webhook_url`，網址由 `discord_repo.go` 的語句存入與讀出，`account_repo.go`、`archive_clear.go`、`notification_outbox.go` 的語句把這一欄清成 `NULL` 或只看它是不是 `NULL`；不進 GORM 模型與領域物件；帶網址的語句不寫進資料庫紀錄（`info` 等級與慢查詢會把值印出來）。
 - 記列：`user_id` 空、`context_id` 與 `subject_id` 都是團購或活動。寫寄件匣的那一句 `INSERT` 自己用 `EXISTS` 篩掉沒有網址或已標失效的（不上鎖的讀取）。手動截止已過期的，在改狀態的交易裡 `UPDATE … SET deadline_closed_posted_for = deadline WHERE … IS DISTINCT FROM deadline`，沒改到就不記。
 - 發送的迴圈每分鐘一次，和寄信的迴圈互不等待；一次一句話認領一則（`FOR UPDATE SKIP LOCKED`、5 分鐘租約），不合併，沒有每日額度。先放棄建立超過 3 天的列（和寄信相同，不分種類）。
 - 送之前重讀團購或活動；送出用自己的 `http.Client`（不跟隨轉址、10 秒、回應讀 64 KiB），內容帶 `allowed_mentions: {"parse": []}`。結果依 NT-27 寫回；`gave_up` 之前先 `UPDATE … SET discord_webhook_failed_at WHERE id = ? AND discord_webhook_url = <剛才用的>`。
