@@ -24,6 +24,7 @@ import { UiCollapse } from '../../../shared/ui/collapse/collapse';
 import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiImagePick } from '../../../shared/ui/image-pick/image-pick';
+import { UiKeptTextComponent } from '../../../shared/ui/kept-text/kept-text';
 import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiMore } from '../../../shared/ui/more/more';
 import { UiPageHeader } from '../../../shared/ui/page/page';
@@ -85,6 +86,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiFold,
     UiIcon,
     UiImagePick,
+    UiKeptTextComponent,
     UiLogo,
     UiMore,
     UiInput,
