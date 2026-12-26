@@ -1,5 +1,5 @@
 # The whole local stack from an empty database plus seed, with the fake login
-# on, and the five end-to-end flows. Runs on main, and for one commit when
+# on, and the end-to-end flows. Runs on main, and for one commit when
 # deploy.yml calls it.
 name: End-to-end
 
@@ -48,7 +48,7 @@ jobs:
         working-directory: web
 
       # Uses the Google Chrome installed on the runner.
-      - name: Run the five flows
+      - name: Run the flows
         run: npx playwright test --project=flows
         working-directory: web
         env:

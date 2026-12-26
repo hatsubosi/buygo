@@ -10,10 +10,10 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 ## Commands
 
 - Build: `go build -buildvcs=false ./...`
-- Tests: `go test ./...` · with coverage: `go test -race -coverprofile=coverage.out ./...`
+- Tests: `go test ./...` · coverage as CI: `go test -race -coverprofile=coverage.out $(go list ./... | grep -v -e /gen/ -e '/scripts$')`
   Each package starts its own PostgreSQL container. When one fails within seconds on `pgtest: cannot start`
   (reaper `unexpected container status "created"`, or a Docker timeout), it is Docker, not the test: add `-p 4`.
-- Coverage gate: `scripts/check-coverage.sh`. A package's coverage counts only its own
+- Coverage gate, on that `coverage.out`: `scripts/check-coverage.sh 70`. A package's coverage counts only its own
   tests: code exercised from another package's tests still reads 0%, so test a service
   in `internal/service/` even when handler tests already cover it.
 - Migrations: `go run ./cmd/migrate up|down|status` (reads the server's `DB_*`
@@ -30,8 +30,8 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
   `scripts/gen_auth_policy.go`; writes `auth_policy_generated.go`).
 - Local database and full stack: `../deploy/` (see `../deploy/README.md`).
   `docker compose -f ../deploy/docker-compose.yml up -d db` gives Postgres 19
-  on 127.0.0.1:5432 for `go run`; `up --build -d` runs db, migrate, API and
-  the Caddy proxy on :8000. Seed: `docker compose -f ../deploy/docker-compose.yml run --rm api seed`.
+  on 127.0.0.1:5432 for `go run`; `up --build -d` runs db, storage, storage-init,
+  migrate, API and the Caddy proxy (on :8000). Seed: `docker compose -f ../deploy/docker-compose.yml run --rm api seed`.
 - Proto codegen does NOT run here: it runs from the repo root, see
   `../.agents/skills/proto-change/SKILL.md`. Go plugins are version-locked by
   the `tool` block in `go.mod`.

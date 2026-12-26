@@ -19,7 +19,15 @@ documents are in English. Most of the rule documents under `docs/` are in Tradit
   re-price orders and estimate profit.
 - Events: registration for items with limits, discounts when a member picks several items,
   attendance and QR check-in.
-- Announcements and a home page; an admin area for users and announcements.
+- Members proposing products to be bought for them (proxy buying), which a manager accepts or
+  rejects.
+- Bundles split among members: each member claims pieces of a set.
+- VIP exchange rates: a separate rate for the members on a group buy's VIP list.
+- QR codes for picking up orders, and walk-in registrations for events.
+- E-mail and Discord notifications.
+- Link previews for shared group buy and event pages.
+- Announcements and a home page; an admin area for users, all group buys, all events, templates
+  and announcements.
 - Access tokens, so that an organizer's own script or AI agent can call the API.
 - Image upload through the API; images are stored as WebP.
 
@@ -45,7 +53,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed
 ```
 
 The first build downloads images and compiles the Go and Angular code, which takes a few minutes.
-When it ends, `docker compose -f deploy/docker-compose.yml ps` lists `db`, `storage`, `api` and
+When it ends, `docker compose -f deploy/docker-compose.yml ps -a` lists `db`, `storage`, `api` and
 `proxy` as running, and `migrate` and `storage-init` as exited.
 
 Open <http://localhost:8000>. The home page shows the demo group buys and announcements.
@@ -89,7 +97,7 @@ rm deploy/.env.bak
 ```
 
 Then use `http://localhost:18000` instead of 8000 everywhere above. To run a second stack beside
-an existing one, see the section 「設定」 in [deploy/README.md](deploy/README.md) (Traditional Chinese).
+an existing one, see the section 「本機的設定」 in [deploy/README.md](deploy/README.md) (Traditional Chinese).
 
 ## Develop from source
 

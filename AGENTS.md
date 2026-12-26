@@ -11,8 +11,8 @@ then [docs/architecture.md](docs/architecture.md).
 - `api/` — Go backend (ConnectRPC, Clean Architecture, PostgreSQL + GORM). See `api/AGENTS.md`.
 - `web/` — Angular frontend (ConnectRPC TS client, Vitest). See `web/AGENTS.md`.
 - `proto/buygo/v1/` — the API contract; the only hand-written source of the API.
-- `deploy/` — the same three containers (PostgreSQL, API, Caddy) twice: compose for local
-  use and CI, `quadlet/` (rootless Podman) for production. A change to one needs the other: table in `deploy/README.md`.
+- `deploy/` — PostgreSQL, API, Caddy and image storage (optional in production), twice: compose
+  for local use and CI, `quadlet/` (rootless Podman) for production. A change to one needs the other: table in `deploy/README.md`.
   No Podman on your machine is no reason to leave a unit or script untried: `deploy/rehearsal/up.sh` runs them on AlmaLinux in Docker.
 - `scripts/` — repo-wide scripts (`check-generated.sh`, `check-breaking.sh`,
   `install-git-hooks.sh`, `git-hooks/`).

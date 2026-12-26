@@ -22,7 +22,7 @@ Playwright with the installed Chrome (no browser download). Commands run from `w
 ## Other setups
 
 - `flows` against a compose stack (any port): set both `E2E_STACK_URL` and `E2E_DEV_URL` to its origin. A second
-  stack beside the default one: `../../deploy/README.md`「設定」.
+  stack beside the default one: `../../deploy/README.md`「本機的設定」.
 - Beside an API already on :8080 (possibly built from older code): `createdb` a scratch database,
   `go run ./cmd/migrate up` into it, run the API with `PORT=8081 BUYGO_SITE_ORIGIN=http://localhost:4201`,
   `ng serve --port 4201 --proxy-config <copy of proxy.conf.json pointing at 8081>`, and set both addresses to :4201.
@@ -32,7 +32,7 @@ Playwright with the installed Chrome (no browser download). Commands run from `w
 
 ## Seed reset
 
-The specs that write (`flow-2`, `-3`, `-4`, `-8`, `-10`, `-11`, `-12`, `-13` and the three `*-pages` specs) first reset the database by running
+The specs that reset the database (`flow-2`, `-3`, `-4`, `-8`, `-10`, `-11`, `-12`, `-13` and the three `*-pages` specs) do it by running
 the shell command in `E2E_SEED_RESET` from the repo root, e.g.
 `docker compose -p <project> --env-file <file> -f deploy/docker-compose.yml run --rm api seed -reset`; unset, they
 fail. The config runs one worker so no test overlaps a reset; for the same reason, run one Playwright process per
@@ -50,7 +50,7 @@ The web server fills the preview tags into the page, so `flow-13` signs in, writ
 stack that sends to `outbox-receiver.mjs`, a stand-in for the mail server and Discord that writes each letter and
 post to a file; without `E2E_OUTBOX_DIR` it is skipped.
 
-The stack is a second one (`../../deploy/README.md`「設定」) whose env file, say `/abs/post.env`, also has:
+The stack is a second one (`../../deploy/README.md`「本機的設定」) whose env file, say `/abs/post.env`, also has:
 
 ```
 APP_ENV=development
