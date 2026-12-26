@@ -334,7 +334,9 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 它用現在跑的版本（`deployed.log` 最後一個 `ok`）的映像，也可以在後面加完整的提交雜湊，改用那一版的。全部沒問題時印出 `settings ok`，
 接著幾行說明開了什麼（環境、網站網址、哪些登入方式、圖片儲存、資料庫連線數、有沒有代理、寄信、Discord 頻道；不印任何密鑰）；有問題就一行一個全部列出，結束碼 1。
 被拒絕時（不論是這個指令，還是 Deploy 的那次工作：Actions 的紀錄裡看得到同樣的幾行，工作標為失敗）：照那幾行改 `.env`，再跑一次 `check-settings.sh`，印出 `settings ok` 再部署。
-網站沒有受影響。`check-settings.sh` 不寫任何紀錄。被拒絕的是部署（`deploy.sh`）時，`deployed.log` 多一行 `<雜湊> failed: the settings in .env were refused …`（行的格式不對時是 `the lines in .env were refused`），所以 `status.sh` 的 `deployed version` 在下一次部署成功之前會是 ATTENTION
+網站沒有受影響。`check-settings.sh` 不寫任何紀錄。被拒絕的是部署（`deploy.sh`）時看它停在哪一步。值帶了引號（`lib.sh` 一載入就查），或 `require_settings` 要的六個設定少了一個（`need` 遇到第一個缺的就停，只印那一個）：
+腳本在碰 `deployed.log` 之前結束，紀錄裡沒有這一次。之後的兩步，`.env` 的行不合格式、或 API 的檢查（`admin check-config`）不過，`deployed.log` 多一行 `<雜湊> failed: the lines in .env were refused …` 或
+`<雜湊> failed: the settings in .env were refused …`，這時 `status.sh` 的 `deployed version` 在下一次部署成功之前會是 ATTENTION
 （寫的是最後一次部署失敗，網站還是原來那一版）：這是對的，因為新的設定還沒有生效。
 **它查不出的**：格式正確、但其實不對的值（打錯的密鑰、不存在的桶、與資料庫不符的密碼、沒有開通的登入應用程式）。它們要到網站真的用到時才看得出來。
 退回到沒有這個檢查的舊版時，`deploy.sh` 會印 `NOTE: this version has no settings check` 並照舊往下做。
