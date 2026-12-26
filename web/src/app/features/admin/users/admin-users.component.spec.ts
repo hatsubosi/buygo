@@ -332,7 +332,7 @@ describe('AdminUsersComponent filters', () => {
   it('has the placeholder, accessible name and the five filters', async () => {
     const { el } = await setup([person('u1', '小明')]);
     expect(el.querySelector('input[type="search"]')!.getAttribute('placeholder')).toBe(
-      '搜尋顯示名稱或 Email',
+      '搜尋顯示名稱或信箱',
     );
     expect(el.textContent).toContain('搜尋使用者');
     const labels = Array.from(el.querySelectorAll('ui-filters button')).map((b) =>

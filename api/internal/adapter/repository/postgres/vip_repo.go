@@ -160,7 +160,7 @@ func (r *GroupBuyRepository) RemoveVip(ctx context.Context, groupBuyID, userID s
 		}
 		if keep {
 			// Rolls the DELETE back.
-			return fmt.Errorf("%w: 這位使用者已刪除帳號，而且在這個團購有訂單，不能從 VIP 名單移除", domainerr.ErrFailedPrecondition)
+			return fmt.Errorf("%w: 這是已刪除的使用者，而且在這個團購有訂單，不能從 VIP 名單移除", domainerr.ErrFailedPrecondition)
 		}
 		return nil
 	})

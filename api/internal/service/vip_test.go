@@ -871,7 +871,7 @@ func TestRule_VP07_DeletedVipWithOrderCannotBeRemoved(t *testing.T) {
 			err := sh.svc.RemoveGroupBuyVip(sh.orgCtx, sh.gb.ID, vip.ID)
 
 			require.ErrorIs(t, err, service.ErrFailedPrecondition)
-			assert.ErrorContains(t, err, "這位使用者已刪除帳號，而且在這個團購有訂單，不能從 VIP 名單移除")
+			assert.ErrorContains(t, err, "這是已刪除的使用者，而且在這個團購有訂單，不能從 VIP 名單移除")
 			assert.Equal(t, int64(80), sh.payable(t, o))
 			assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_vips WHERE user_id = ?`, vip.ID))
 		})
