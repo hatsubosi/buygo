@@ -32,8 +32,9 @@ Authorization: Bearer <TOKEN>
 
 - 帶了 `Authorization` 就只看權杖（不會再看 cookie），所以不需要 `Origin` 標頭。
 - 權杖等同你本人：你能做的事它都能做，只有下面幾種例外。權杖到期或被撤銷後會被拒絕，請回到 `/me/tokens` 重新產生。
-- **權杖不能呼叫**：系統管理員專用的方法、`UserService/CreateAccessToken`（不能用權杖再產生權杖）、
-  `UserService/UnlinkIdentity`、`UserService/AcceptManagerInvite`。這些方法的說明裡有「Not callable with an access token」。
+- **權杖不能呼叫**的有這幾類：系統管理員專用的方法；改帳號本身的方法（產生權杖、解除綁定登入方式、刪除自己、確認信箱、通知開關）；
+  交出或擴大管理權的方法（產生或接受管理員邀請、從常用名單加管理員、轉移團購或活動）；設定頻道的 webhook。
+  完整清單是[領域規則](../domain-rules.md)的 TK-05。
 - 每個方法的存取等級寫在 [api.md](api.md) 的 `Access:` 一行，例如 `Authenticated (creator or manager)` 表示只有那個團購的創建者或管理員能呼叫。
 
 ## 錯誤長什麼樣子
@@ -230,3 +231,4 @@ curl -s -X POST https://你的網站/api/buygo.v1.UploadService/UploadImage \
 
 之後要改某項商品，用 `GroupBuyService/UpdateProduct`：更新時要把既有規格的 `id` 帶回去（包含沒有名稱的預設規格），
 沒帶 `id` 的規格會被當成新規格，漏掉的規格會被刪除。
+例外：商品原本有預設規格時，名稱為空、沒帶 `id` 的那個規格就是原來的預設規格。

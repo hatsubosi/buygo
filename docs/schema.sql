@@ -505,9 +505,9 @@ CREATE TABLE registrations (
     created_at        timestamptz NOT NULL DEFAULT now(),
     updated_at        timestamptz NOT NULL DEFAULT now(),
     UNIQUE (event_id, user_id),   -- 空值互不相同：一個活動可以有很多筆現場報名
-    CHECK ((user_id IS NULL) = (walk_in_name IS NOT NULL)),
-    CHECK ((user_id IS NULL) = (contact_platform IS NULL)),
-    CHECK ((user_id IS NULL) = (contact_handle IS NULL))
+    CONSTRAINT registrations_walk_in_check CHECK ((user_id IS NULL) = (walk_in_name IS NOT NULL)),
+    CONSTRAINT registrations_walk_in_platform_check CHECK ((user_id IS NULL) = (contact_platform IS NULL)),
+    CONSTRAINT registrations_walk_in_handle_check CHECK ((user_id IS NULL) = (contact_handle IS NULL))
 );
 CREATE INDEX registrations_user_idx ON registrations (user_id);
 

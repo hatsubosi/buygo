@@ -32,11 +32,13 @@
 
 `bundles` 的列本身不是一層：只在握著團購列、而且**這項商品的每一個規格列**都 `FOR UPDATE` 時寫入（和別的規格一起依 ID 鎖；鎖住之後多出沒鎖到的規格就回 `CONFLICT`），指定主人時另外握著主人的訂單列。所以開一套與改這項商品、開滿套數的另一個人都排隊；認領只鎖自己要的規格，和同一個子項目的其他認領排隊。`bundles` 指向商品而不是團購，寫它的交易握著訂單鎖也不會回頭拿團購列。結算（A-23）是團購列、那幾項商品的全部規格（一次，依 ID）、主人的訂單（一次，依 ID）、明細。經營者對套組的寫入（A-23）是團購列 `FOR SHARE`、那幾項商品的全部規格、**一次**鎖住它會碰的全部訂單（主人與認領的人）。
 
+順序裡沒有列名的子表，寫入時靠上層的列鎖：`products` 握著團購列（`FOR SHARE` 或 `FOR UPDATE`）時寫，`pickup_options` 在 `UpdateGroupBuy` 握團購列 `FOR UPDATE` 時寫，`event_discounts` 在 `UpdateEvent` 握活動列 `FOR UPDATE` 時寫；`registration_items` 握著報名列時寫（改名額數另外先鎖 `event_items`，規則 1）。`group_buy_managers`、`event_managers` 在移除、從常用名單加入、轉移時握團購或活動列 `FOR UPDATE`，接受邀請時握 `FOR SHARE`；刪除自己（A-13c）直接刪，先動管理員列、再動邀請列。刪除自己時，他的 `user_identities`、`sessions`、`access_tokens` 是握著他的 `users` 列刪的。
+
 `tracking_numbers` 的列本身不上鎖，只在握著擁有者那一列的鎖時寫入：國內的號碼先拿訂單列 `FOR UPDATE`（第 4 層），海外的號碼先拿團購列 `FOR UPDATE`（第 1 層）；上限也在這把鎖底下數（A-19）。
 
 `group_buy_vips` 與 `favorite_vips` 相同：VIP 名單只在握著團購列 `FOR UPDATE`（第 1 層）時寫入，人數在這把鎖底下數（VP-10）；加入時先團購列、再 `users` 列、再常用 VIP 的列。`CreateGroupBuy` 先不上鎖讀出創建者的常用 VIP，把他們和創建者、管理員的 `users` 列依 ID 一次鎖完（已刪除的常用 VIP 略過），再對常用 VIP 的列 `FOR SHARE`，抄進名單的是這次還在的那些。有兩種寫入不拿既有團購列的鎖：`CreateGroupBuy`（寫的是同一筆交易剛建的團購，別人看不到它，VP-12），以及刪除自己（A-13c）：剛好同時把他加進別的團購時，它會刪掉沒鎖住的那個團購的名單列；刪的只是沒有訂單的列，不影響金額。下單、重新計價握團購列 `FOR SHARE`，所以整筆交易裡名單與 VIP 匯率不變（VP-11）。常用 VIP 比照常用管理員：先鎖擁有者的 `users` 列再數。
 
-**第 1 層（團購列）什麼時候要鎖**：凡是「先檢查團購的狀態或有沒有訂單，再寫入」的交易都要鎖，否則檢查和同時進來的下單會互相穿透：
+**第 1 層（團購列）什麼時候要鎖**：凡是「先檢查團購的狀態或有沒有訂單，再寫入」的交易都要鎖，否則檢查和同時進來的下單會互相穿透。下表是這個寫法的例子，不是全部：
 
 | 交易 | 鎖法 | 擋下的情況 |
 |---|---|---|
@@ -52,7 +54,16 @@
 | 結算的定時工作（A-23） | 交易一開始 `FOR SHARE` 鎖團購列，再用這次讀到的狀態與截止時間判斷要不要結算 | 和重新開放、改截止時間同時發生 |
 | `ConvertProposedProduct` | 交易一開始 `FOR UPDATE` 鎖團購列（A-22） | 轉換和同時的下單、新增商品、重新計價交錯 |
 | `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
-| `DeleteProduct`、`UpdateProduct` 刪規格 | 先依 ID 由小到大 `FOR UPDATE` 鎖住要刪的規格列，再查有沒有明細（PR-05） | 刪規格與同時的下單 |
+| `DeleteProduct`、`UpdateProduct`（含刪規格） | 團購列 `FOR SHARE`，再依 ID 由小到大 `FOR UPDATE` 鎖住這項商品的**全部**規格列（`lockProduct`），之後才讀、查有沒有明細（PR-05） | 改商品、刪規格與同時的下單 |
+| `CreateProduct`、`CreateProducts` | 交易一開始 `FOR SHARE` 鎖團購列，之後才讀團購 | 新增商品與改設定、改狀態同時發生 |
+| `RepriceOrders` | 團購列 `FOR SHARE` → 全部規格 → 全部訂單（各依 ID `FOR UPDATE`） | 重新計價與改設定、下單同時發生 |
+| `AdvanceStatus`、`FailSpecItems` | 寫入時團購列 `FOR SHARE`，再 `FOR UPDATE` 鎖規格列 | 移動明細與改設定、下單同時發生 |
+| `FailOrderItem`、`MarkOrderDelivered`、`CancelOrder` | 團購列 `FOR SHARE` → 規格列 `FOR UPDATE` → 訂單列（`FailOrderItem` 是 `FOR KEY SHARE`，另外兩個 `FOR UPDATE`） | 明細的寫入與改設定、下單同時發生 |
+| 費用的寫入（建立、修改、刪除、確認與取消確認分攤） | 團購列 `FOR SHARE`（`group_buy_costs` 的列在建立以外另外 `FOR UPDATE`） | 費用與改設定同時發生 |
+| `TransferGroupBuy`、`CreateManagerInvite`、`RemoveManager`、`AddManagersFromFavorites`、`SetGroupBuyDiscordWebhook` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才檢查 | 轉移、管理員與設定的寫入互相同時發生 |
+| `AcceptManagerInvite` | 團購列 `FOR SHARE`，之後才鎖 `users` 列與邀請列 | 接受邀請與移除管理員、轉移同時發生 |
+| 封存清除（A-13b） | 交易一開始 `FOR UPDATE` 鎖團購列（條件帶 `archived_at`），再鎖訂單列 | 清除與還原同時發生 |
+| 截止的掃描（NT-28） | `FOR NO KEY UPDATE SKIP LOCKED` 鎖團購列，條件在鎖的那一句裡 | 掃描與改截止時間、另一個實例的掃描同時發生 |
 
 `FOR SHARE` 互相不擋，所以很多人同時下單不會因為這把鎖排隊；只有改設定、改狀態、刪除時才會等。
 在 READ COMMITTED 下，等到鎖之後讀到的是對方提交後的最新值，所以「鎖住再讀」就夠了，不必重讀。
@@ -689,8 +700,10 @@ profit        = revenue - cost
 
 各家的端點與參數以各家的官方文件為準；這裡只定共通流程。
 
+### 環境變數
+
 用到的設定（只寫名稱，值放在不進版控的 `.env`）。**這是全系統新增環境變數的唯一清單**：`.env.example`、`deploy/` 的設定與部署文件的清單都照這裡的名稱；
-要新增設定時先加進這張表。資料庫連線沿用現有的 `DB_*` 變數，不在這裡重列。
+要新增設定時先加進這張表。表裡是程式讀的設定，加上備份與部署腳本讀的幾個 `BUYGO_*`；腳本與 compose 自己的其他變數寫在 `deploy/README.md` 或各腳本開頭。資料庫連線沿用現有的 `DB_*` 變數，不在這裡重列。
 
 | 變數 | 用途 |
 |---|---|
@@ -719,10 +732,13 @@ profit        = revenue - cost
 | `BUYGO_DISCORD_WEBHOOK_BASE` | 只給開發與端對端測試：頻道訊息改發到這個 `http(s)` 來源（不含路徑）而不是 `https://discord.com`；儲存的網址與它的檢查不變。`APP_ENV` 不是 `development` 時有設就拒絕啟動 |
 | `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份用的私有儲存桶與它自己的金鑰；只有主機上的備份腳本讀，API 不讀 |
 | `BUYGO_BACKUP_S3_ENDPOINT`、`BUYGO_BACKUP_S3_REGION` | 選填：備份桶的端點與區域，沒設時和圖片的相同；圖片存在自己的主機時端點必填，而且不能是這台主機。只有備份腳本讀 |
+| `BUYGO_BACKUP_PING_URL` | 選填：備份的結果通知到這個網址（成功請求它，失敗請求它加 `/fail`）；只有 `backup.sh` 讀，API 不讀（`deploy/README.md`〈備份與還原〉） |
 | `BUYGO_IMAGE_REGISTRY` | 兩個映像從哪裡拉；沒設是 `ghcr.io/hatsubosi`。只有正式的部署腳本讀，演練時換成臨時的登錄 |
 
 登入方式的授權頁、換權杖、取使用者資料的網址不是環境變數：寫成常數，測試時直接改設定結構裡的欄位。
 四個 `BUYGO_S3_*` 與 `BUYGO_IMAGE_PUBLIC_BASE_URL` 少任何一個時拒絕啟動，錯誤列出缺的全部名稱；只有 `APP_ENV=development` 且五個都沒設時，印警告並停用上傳（`UploadImage` 回 `FailedPrecondition`）。開發環境填了一部分不算停用，算設定錯誤。
+
+### 登入、session 與權杖的流程
 
 **開始（`GET /auth/{provider}/start?redirect=/路徑`，登入；`POST /auth/{provider}/link`，綁定）**
 ```
@@ -911,7 +927,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 
 ```
 交易開始
-  ev = 讀活動
+  ev = SELECT ... FROM events WHERE id = ? FOR SHARE（鎖住之後才讀活動）
   請求裡的每個 event_item_id 都必須是這個活動的項目，否則回 NotFound（AZ-01）
   第一次報名：effective_status 必須是 open；清單是空的 → 拒絕（InvalidArgument，沒有東西可報）
   修改：effective_status 必須是 open 而且 ev.allow_modification（管理員走 AdjustRegistration，不檢查這兩項，但已封存的活動不能改，RG-20）
@@ -970,7 +986,7 @@ SetAttendance(registration_id, entries)：
    由 registration_id 查到活動並確認呼叫者是經營者（AZ-01）；活動已封存 → FailedPrecondition
        （其他狀態都可以：活動通常在報名截止之後才舉行）
    entries 是空的、同一個 event_item_id 出現兩次 → InvalidArgument
-   交易開始；SELECT 報名 FOR UPDATE（和 A-14 鎖同一列，所以不會和改名額數的請求交錯）
+   交易開始；活動列 FOR SHARE，再 SELECT 報名 FOR UPDATE（和 A-14 鎖同一列，所以不會和改名額數的請求交錯）
    對每個 entry：這筆報名沒有這個項目 → NotFound；attended_quantity 不在 0 到 quantity 之間 → InvalidArgument
        entry.expected_attended_quantity 和資料庫現在的值不同 → 整個請求回滾，回 Aborted（CONFLICT）
            （另一位幫手剛改過。前端收到後重新讀這筆報名、顯示最新的數字，由使用者再按一次；不自動重送）
@@ -1000,6 +1016,7 @@ GetRegistrationByCheckinCode(code)：
 - 報到碼會出現在網址裡。整站的回應加上 `Referrer-Policy: same-origin`（在反向代理設定，見 `deploy/site.conf`），存取日誌不必特別遮：碼本身不是憑證。
 - 已封存的活動呼叫 `SetAttendance` → FailedPrecondition，沒有 reason，訊息寫「活動已封存，不能再改出席紀錄」。
 - QR 的內容是網址 `{BUYGO_SITE_ORIGIN}/checkin/{checkin_code}`。主辦人用手機內建的相機掃就會開到這一頁。報名與出席頁另有「掃報到碼」：在網頁裡開相機，讀到的字要是 `/checkin/<碼>` 的網址才拿那個碼呼叫 `GetRegistrationByCheckinCode`，回來的報名是這個活動的才顯示、登記照舊走 `SetAttendance`；掃碼本身不寫入任何東西，後端沒有為它加東西（`docs/frontend.md`「掃報到碼」，決定第 103 條）。
+
 ### A-14c 取貨碼（QR-03、QR-04）
 
 ```
@@ -1055,6 +1072,7 @@ GetOrderByPickupCode(code)：
 ```
 請求：group_buy_id、products[]（名稱、原始價格、說明、圖片網址、來源連結、覆寫的匯率與進位、
        specs[]：名稱、自訂的原始價格、數量上限、每人限購、圖片網址、來源連結）、dry_run
+products 超過 100 個（`MaxBatchProducts`）→ InvalidArgument，整個請求拒絕
 逐項驗證，把錯誤收集成 [(第幾項, 欄位, 訊息)]，不要遇到第一個錯就停：
    名稱必填；原始價格與覆寫的匯率照 A-2 的「十進位字串的解析」（超過位數、格式不對都算錯）；
    規格照 A-1e（有多個規格時每個都要有名稱、名稱不重複；只有一個而名稱是空的就是預設規格）；數量上限若有必須 >= 0、每人限購若有必須 > 0；
@@ -1101,6 +1119,7 @@ UR-01 適用所有網址欄位，不只批次建立：`AddProduct`、`UpdateProd
        20 秒要比伺服器的讀取、寫入逾時（各 30 秒）短得多（程式碼裡用編譯期檢查，差距至少 5 秒）：
        逾時之後連線就寫不出東西，用戶端只會看到空回應，或代理伺服器的 502，畫面變成「連不上伺服器」；
        回 ResourceExhausted 而不是 Unavailable，是因為畫面只對前者照樣顯示伺服器的句子（2026-12-18 決定）
+   拿到位子之後，閘門把這個請求的讀取逾時改成 2 分鐘、寫入逾時改成 4 分鐘，取代伺服器的 30 秒（手機傳 10 MiB 比較久；`cmd/server/upload_gate.go`）
 
 UploadImage(purpose, image)：
    image 是 0 位元組或大於 10 MiB → 拒絕
@@ -1150,7 +1169,9 @@ UploadImage(purpose, image)：
 取 PostgreSQL advisory lock（整個執行期間占一條連線；和 A-16d 同一把）；被占走 → 拒絕
 REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目前 schema 每個文字、JSON（含陣列）欄位裡所有 uuid 樣子的字串
    K 被引用 ＝ 某個鍵欄位等於 K，或 K 的檔案 uuid 在那些字串裡；單一鍵的再次詢問用同一條規則、一句 SQL
+   REF 裡一張圖片都沒有 → 拒絕（空的或接錯的資料庫不能決定刪什麼）
 列出整個桶（列不完整就拒絕）
+   清單裡有任何物件（`prune-clock` 除外）沒給修改時間 → 拒絕整次執行
    下面的 K 是 WebP 原圖的鍵，C 是 K 的 JPEG 副本（只有封面有，同名的 .jpg，PV-08）；副本的引用一律問 REF(K)
    「K 在原處」＝清單 − 這次搬走 ＋ 這次搬回；「K 在 trash/」＝清單的 trash/ ＋ 這次搬走 − 這次搬回 − 這次永久刪除
    原圖的某一步失敗，兩邊都算還在
@@ -1168,7 +1189,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 3. 刪除：要有 --last-backup 的時間 T，而且沒被 20% 擋下。trash/K，K 在這次的清單裡不在原處、這次也沒搬過它
    → 重新 HEAD 取 M；現在 − M ≥ 30 天、M + 15 天 < T ≤ 現在、再問一次 REF(K) 為否 → 刪
    原圖全部做完才做副本：trash/C，K 不在原處也不在 trash/，C 在清單裡不在原處、這次也沒搬過它 → 同樣的條件才刪
-失敗：任何一個物件處理失敗（HEAD、Get、Put、大小不符、刪除、儲存服務沒給修改時間）記在報告的 failed、其餘照做，結束時非零
+失敗：任何一個物件處理失敗（HEAD、Get、Put、大小不符、刪除、刪除前重新 HEAD 沒給修改時間）記在報告的 failed、其餘照做，結束時非零
       向資料庫再問一次失敗就停止整次執行；再問用的是拿著鎖的那條連線，連線沒了就問不到
 結束狀態：沒加 --apply 時超過 20% 仍是零；給了 --max-move 時報告仍會說超過了 20%
 ```
@@ -1213,124 +1234,6 @@ id 不是 36 字的 uuid → 204，不查資料庫
 
 「沒有卡片」的回答就是這個沒有那個標頭、沒有本文的 204，每一種情況的狀態、標頭與本文相同。片段是六個 `meta`：`og:title`、`og:description`、`og:image`、`og:image:type`、`og:image:width`、`og:image:height`（沒有 `og:url`）；值先清成一行再做 HTML 跳脫。文字與選圖照 PV-04、PV-06。
 
-## A-23 套組的一套（ListBundles、CancelMyBundle、OpenBundle，BD-12、BD-21、BD-43 到 BD-46）
-
-三個寫入都走 `SaveMyOrder` 那一套鎖（團購 `FOR SHARE` → 這項商品的全部規格依 ID `FOR UPDATE` → 那個人的訂單 `FOR UPDATE`），鎖完重讀團購與那一套。
-
-```
-CancelMyBundle(bundle_id)
-  那一套查到商品與團購；不是主人 → 看不到團購 NotFound，看得到 PermissionDenied
-  團購實際沒有開放 → NOT_OPEN
-  鎖；重讀那一套：不見了 → NotFound；主人不是我 → CONFLICT；失敗 → FailedPrecondition；已結算 → BUNDLE_SETTLED
-  別人在那一套有非失敗明細 → BUNDLE_OWNER
-  刪我在那一套的 unordered 明細（列數要對）→ DELETE 那一套 WHERE owner_id 是我、沒結算、沒失敗（要剛好 1 列）
-  訂單沒有任何明細、也不是別套的主人 → 先過 OR-12 的條件（不符整筆不寫），再刪訂單
-
-OpenBundle(id, product_id, user_id, contact?)
-  商品查到團購；canManage（AZ-01）；不是實際開放中 → NOT_OPEN；使用者不存在 → NotFound
-  鎖；有帶聯絡方式就 INSERT 訂單 ON CONFLICT DO NOTHING；沒有訂單 → InvalidArgument
-  鎖到之後讀使用者：已刪除 → NotFound；停權 → FailedPrecondition。不是套組 → InvalidArgument
-  id 已存在：同一個主人、同一項商品 → 回那一套；否則 CONFLICT
-  滿了 → BUNDLE_LIMIT；INSERT bundles（self_opened = false）；沒有明細
-  最壞情況的金額上限（BD-14）
-```
-
-`ListBundles`：登入、讀得到團購（封存的只剩經營者與有訂單的人），依商品順序、第幾套排序後分頁；這一頁的訂單與名稱用固定次數的查詢讀。使用者 ID、訂單、明細、狀態、單價只填給經營者，主人的三個金額只填給主人與經營者，沒填的欄位不在回應裡。
-
-### 經營者的寫入（BD-28、BD-32、BD-33、BD-36）
-
-```
-先不用鎖讀團購：看不到 NotFound、看得到不歸他管 PermissionDenied、封存 FailedPrecondition；欄位；請求的套都屬於這個團購，否則 NotFound
-團購實際沒有開放而且有沒結算的套 → 另開一筆交易照 settleAll 結算（BD-28）
-一筆交易：
-1. 團購 FOR SHARE
-2. 相關商品的全部規格，一次、依 ID FOR UPDATE
-3. 重讀團購：權限與封存再查一次；那一套不見了 → NotFound；失敗 → FailedPrecondition；沒結算而團購實際沒有開放 → CONFLICT
-4. 這些套的主人、與明細落在這些套裡的訂單，一次、依 ID FOR UPDATE
-
-AdvanceBundles
-5. 從未下單出發：鎖到訂單之後再讀團購（價格、VIP），每一套算出現在的 BundleSeen 和請求帶的比（主人、各子項目個數、金額）；
-   任何一套不同 → CONFLICT 帶全部不同的套
-6. 沒結算的套 settleOnly（at = now）；回來的套要和要求的完全一樣，否則 CONFLICT
-7. 每一套（與選到的每個子項目）在 from 要有明細；UPDATE order_items SET status = to WHERE id IN (…) AND status = from，列數要對
-8. 從未下單出發：UPDATE bundles SET ordered_at = now WHERE … AND ordered_at IS NULL AND failed_at IS NULL AND settled_at IS NOT NULL，列數要對
-9. 通知最後寫一次：第 6 步歸來的 `bundle_settled` 和 `arrived` 同一句
-```
-
-FailBundle（BD-38）
-5. 這些訂單改用 FOR KEY SHARE（不改訂單列；和交付、確認分攤的 FOR UPDATE 互擋）
-6. 有已交付的明細 → FailedPrecondition；之後才讀有沒有已確認的分攤，有而請求沒帶 expected_confirmed_share → CONFLICT
-7. UPDATE order_items SET status = 'failed' WHERE id IN (…) AND status NOT IN ('failed','delivered')，列數要對；
-   UPDATE bundles SET failed_at = now WHERE id = ? AND failed_at IS NULL，一列
-
-ChangeBundleOwner（BD-23、BD-24）
-3'. 重讀之後：失敗、已下單 → FailedPrecondition；主人或「結算了沒有」和看到的不同 → CONFLICT
-4'. 帶了聯絡方式就先 INSERT 新主人的訂單 … ON CONFLICT DO NOTHING，再用一個敘述依 ID FOR UPDATE 鎖新舊主人的訂單
-    （插入一定在鎖既有的列之前，兩個換主人同時跑不會互等）。
-    鎖到之後新主人已刪除自己 → NotFound：插入等著他的 `users` 列時刪除可能剛提交
-5. 新主人的上限（BD-14）；已結算的比歸來的個數、金額與 expected_receiver_amount；讀有沒有已確定的分攤
-6. 已結算：UPDATE order_items SET order_id = 新, unit_price = … WHERE id = ? AND order_id = 舊 AND bundle_fallback
-   AND status = 'unordered' AND quantity = 讀到的，各一列；兩張訂單的 updated_at
-7. UPDATE bundles SET owner_id = 新, self_opened = false WHERE id = ? AND owner_id = 舊 AND ordered_at IS NULL
-   AND failed_at IS NULL，一列
-8. `bundle_owner` 最後寫
-
-MoveBundleItem（BD-39）：第 2 步鎖的是那一項商品的全部規格
-3'. 重讀之後：沒結算（開放中 → FailedPrecondition，否則 CONFLICT）、已下單、失敗；主人不是看到的 → CONFLICT
-4'. 對方沒有訂單就先 INSERT，再依 ID 一次鎖原持有人、對方、主人的訂單；鎖到之後對方已刪除自己 → NotFound（同上）
-5. 讀那筆明細：不在、持有人或數量和看到的不同 → CONFLICT；之後是狀態、對象、數量、上限、分攤與兩邊金額
-6. 原明細減掉或刪除（WHERE … AND status = 'unordered' AND quantity = 讀到的，一列）、INSERT 一筆給對方；兩張訂單的 updated_at
-7. 對方應付變高的 amount_due 最後寫
-
-PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不鎖、不寫、不替人結算。
-
-訂單只分一批鎖：先鎖主人、再鎖認領者，會和只鎖訂單的 `ConfirmCostShare` 互等。結算時間與 `ordered_at` 在同一筆交易裡寫，所以開放中結算的套不會被之後的儲存收回；`ordered_at` 不清掉。
-
-### 結算（BD-25、BD-26、BD-29、BD-30）
-
-`settle`：呼叫的人已經握著團購列、決定要結算。兩個入口：`settleAll`（全部該結算的）與 `settleOnly`（只限給的那幾套；空清單什麼都不做，ID 不分大小寫）；都回實際結算了哪幾套，呼叫的人用來和要求的比對（已結算、已失敗的不在裡面）。
-
-`settle` 自己只鎖商品的規格與主人的訂單。呼叫的交易之後還要碰別人的訂單時（推進套組要搬認領者的明細），必須先一次依 ID 鎖好全部規格，再一次依 ID `FOR UPDATE` 鎖好它會碰的全部訂單（主人、認領者、新主人），然後才呼叫 `settle`：否則訂單分兩批拿，會和只鎖訂單、不鎖規格的 `ConfirmCostShare` 互等。
-
-```
-1. 找有「活著（沒失敗）、沒結算」的套（有指定就只看指定的）的商品；沒有就結束，什麼都不寫
-2. 鎖那些商品的全部規格，一次、依 ID FOR UPDATE；鎖到之後多出規格 → CONFLICT
-3. 重讀團購：仍活著、仍沒結算的套才留下（別的結算可能剛做完）
-4. 鎖主人們的訂單，一次、依 ID FOR UPDATE；少了任何一張 → 錯誤、整筆回滾
-5. 每套每個子項目：沒人認領 = 每套幾個 − 非失敗數量；小於 0 → 錯誤、整筆回滾
-   大於 0 的插入一筆（全部收齊後每 500 筆一批寫入）：主人的訂單、unordered、歸來的、unit_price = 現在的價格（VIP 用 VIP 價；整單結算是空的）、
-   unit_fee = 0、ordered_at = max(at, 那一套開的時間)
-6. UPDATE bundles SET settled_at = now WHERE id IN (…) AND settled_at IS NULL AND failed_at IS NULL，列數要等於套數
-7. 多了明細的訂單 updated_at = now
-```
-
-結算的三個入口在同一筆交易的最後寫 `bundle_settled`（寄信有開、歸來的大於 0 才有列）：`SettleDue` 的交易自己寫；`UpdateGroupBuyStatus` 的和頻道訊息合成一句寫；`AdvanceBundles` 的和 `arrived` 合成一句寫。
-
-第 2 到 6 步讓做幾次、幾個程式同時做都只有一次。不檢查金額上限、每人限購、主人停權（BD-30）。
-
-定時工作（每分鐘，每一份 API 都跑）：
-
-```
-找出有「活著、沒結算」的套，而且狀態是已截止、已封存，或開放中但 deadline <= now 的團購（沒有時間窗）
-每個團購各一筆交易：FOR SHARE 鎖團購 → 用這次讀到的狀態與截止時間再判斷一次（剛重新開放就離開）
-  → settleAll(at = 狀態是開放中 ? 截止時間 : now)
-一個失敗：記 log、做下一個，下一分鐘再試
-```
-
-手動截止與封存（BD-27）：`UpdateGroupBuyStatus` 握著團購列 `FOR UPDATE`，所有檢查過了之後呼叫 `settleAll(at = 截止時間已過 ? 截止時間 : now)`，和改狀態同一筆交易。
-
-重新開放（BD-34）：`UpdateGroupBuyStatus` 改成開放中（草稿出發的除外），或 `UpdateGroupBuy` 這次改了截止時間（和存著的不同，或清掉）而且存完是實際開放中（另一台時鐘較快的機器可能已經照舊的截止時間結算了；截止時間沒變的儲存不收回），在同一筆交易裡收回：
-
-```
-1. 找「已結算、沒下單、沒失敗、主人沒刪帳號」的套；沒有就結束
-2. 鎖那些商品的全部規格（依 ID FOR UPDATE），重讀那些套，再鎖主人們的訂單（依 ID）
-3. 刪掉那些套歸來的、未下單的明細（刪到的數量要等於事先數到的，否則 CONFLICT）；settled_at = NULL；訂單 updated_at = now
-```
-
-`UpdateGroupBuy` 寫完價格才收回，是第二批規格鎖；它握著團購列 `FOR UPDATE`，鎖規格的其他交易都要先拿團購列，所以不會互等。
-
-`FOR SHARE` 就夠：只有改狀態與改截止時間會改變「該不該結算」，兩者都拿 `FOR UPDATE`；兩個結算在規格列排隊。同一筆交易裡不可以把它升成 `FOR UPDATE`。
-
 ## A-17 錯誤的回報方式
 
 - 用 Connect 的錯誤碼：輸入不合法 `InvalidArgument`；狀態不允許 `FailedPrecondition`；找不到或沒有權限看 `NotFound`；
@@ -1349,7 +1252,7 @@ PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不�
 | `SUSPENDED` | `PermissionDenied` |
 | `CONFLICT` | `Aborted` |
 
-  新增 `reason` 時三個地方一起加：這張表、上面的清單、`common.proto` 的 `ErrorDetail` 註解。
+  新增 `reason` 時四個地方一起加：這張表、上面的清單、`common.proto` 的 `ErrorDetail` 註解、`api/internal/domain/domainerr/reason.go`。
 - 錯誤訊息本身用繁體中文、可以直接顯示給使用者；前端優先依 `reason` 顯示自己的文字。
 - 資料庫回報的死結（`40P01`）或序列化失敗（`40001`）只在一個地方轉成 `Aborted` 加 `CONFLICT`、訊息「資料剛被別人改過，請重新整理後再試一次」：handler 的 `mapError`（`error.go`），它看錯誤鏈上有沒有帶這兩個 SQLSTATE 的錯誤（用 `SQLState()` 方法，不引入驅動套件），所以每一個寫入都涵蓋，包含沒有自己轉換的交易；儲存庫裡的 `txError` 照舊轉同樣的答案，只是不再是唯一的一道。轉換時記一行 `slog` 的 warn（不是 error，正常的重試不該叫人起床）。外鍵（`23503`）與唯一（`23505`）違反不在這裡轉，由預期它們的儲存庫自己處理。
 - `Aborted` 的請求可以安全地重試一次。例外：`SetAttendance` 因為「我看到的已到數」不符而回的 `Aborted` 不要原樣重送（一定會再失敗），要先重新讀取再讓使用者決定（A-14b）。
@@ -1365,7 +1268,7 @@ PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不�
 | 欄位 | 為真的條件 |
 |---|---|
 | `Order.can_edit_items` | 團購實際開放中（成員自己還能用 `SaveMyOrder` 改數量） |
-| `Order.can_cancel` | A-3c 的四個條件全部成立（只讀取、不加鎖地評估一次） |
+| `Order.can_cancel` | A-3c 的條件全部成立（只讀取、不加鎖地評估一次） |
 | `Order.needs_pickup_choice` | `pickup_type` 為空，而且（團購的取貨時機是下單時，或這張訂單已有明細是國內抵達）。與 A-15 的「該選取貨方式」同一個條件，寫成同一個函式 |
 | `Order.payment_timing_changed` | 團購的 `payment_timing_changed_at` 非空，而且晚於這張訂單的 `created_at`（成員下單之後主辦人改過收款時機） |
 | `Registration.can_modify` | 活動實際開放中而且 `allow_modification` 為真（RG-08 的修改條件） |
@@ -1433,7 +1336,7 @@ PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不�
 | `confirm_email` | 要確認信 | 待確認的那一列還在、沒過期 |
 | `payment_confirmed`、`payment_rejected` | 管理者確認或退回**成員自己回報的**付款（`recorded_by` 是訂單或報名的本人）；代記的不寫 | 紀錄還在、仍是收件人的、狀態還是通知說的那個。封存後照寄 |
 | `amount_due` | 確定分攤、重新計價、加減項加／改／刪、管理者 `AdjustOrder`／`SetOrderPickup`／`AdjustRegistration`：比較寫入前後的應付，變高才寫 | 訂單或報名仍是收件人的；訂單：首頁的待辦有「補款」（`GroupBuy.Todos`）、不是草稿；報名：`Event.PayDue` > 0（封存的是 0）、活動不是草稿 |
-| `amount_due_reminder` | 經營者按「通知還沒付清的人」（`RemindUnpaidGroupBuy`、`RemindUnpaidEvent`）：一筆交易裡鎖團購或活動列（`FOR NO KEY UPDATE`，兩次按下在這裡排隊）、讀它全部的訂單或報名、只留現在寄得到的人（帳號正常、信箱已確認、開關開著；一般讀取，不加鎖）、有人可通知才寫 `unpaid_reminded_at`、最後寫寄件匣 | 仍是收件人的、還有沒回報的差額、不是草稿、沒封存（收款時機不管） |
+| `amount_due_reminder` | 經營者按「通知還沒付清的人」（`RemindUnpaidGroupBuy`、`RemindUnpaidEvent`；同一個團購或活動 24 小時內不能再按，NT-19）：一筆交易裡鎖團購或活動列（`FOR NO KEY UPDATE`，兩次按下在這裡排隊）、讀它全部的訂單或報名、只留現在寄得到的人（帳號正常、信箱已確認、開關開著；一般讀取，不加鎖）、有人可通知才寫 `unpaid_reminded_at`、最後寫寄件匣 | 仍是收件人的、還有沒回報的差額、不是草稿、沒封存（收款時機不管） |
 | `arrived` | 批次推進到 `arrived_domestic`（`AdvanceStatus`），和移動商品同一筆交易 | 訂單仍是收件人的、還有 `arrived_domestic` 的商品、團購沒封存 |
 | `store_link` | 訂單適用的超商連結從沒有變成有：`SetOrderPickup`、`UpdateGroupBuy`（改動團購之前先記下哪些超商訂單還沒有連結） | 首頁會列這張訂單的「到超商系統填寫」（`GroupBuy.Todos`） |
 | `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存（草稿照寄：管理者打得開） |
@@ -1573,3 +1476,123 @@ AcceptProposal（自己一筆交易：規格還不存在，不套用下單的寫
 - `RejectProposal`：團購 `FOR SHARE` → 提出 `FOR UPDATE` → 同上的檢查 → 原因最多 200 字 → 審核的人 `FOR KEY SHARE` → `UPDATE ... WHERE status = 'pending'` → 通知 `proposal_rejected`（最後）。
 - `ConvertProposedProduct`：團購 **`FOR UPDATE`** → 檢查（PX-21、已封存、已經是上架商品）→ 這項商品的規格 `FOR UPDATE`（依 ID）→ 有它明細的訂單 `FOR UPDATE`（依 ID）→ `proposed_by` 清成 NULL、`sort_order` = 上架商品的最大值加 1 → 這項商品規格的 `proxy_fee_final` 清 0、`vip_proxy_fee_final` 清 NULL → 它明細的 `unit_fee` 清 0（PX-32；先拿到規格鎖，之後沒有儲存能再寫進舊的代購費）。用 `FOR UPDATE` 是因為下單鎖規格時不鎖 `products`：只握 `FOR SHARE` 的話，等規格列的下單醒來仍照舊的 `proposed_by` 判斷。
 - 提出的 `cancelled`、`converted` 不存欄位，讀的時候算：已接受而提出者在這個團購的訂單沒有那項商品的明細（PX-17）；已接受而那項商品的 `proposed_by` 是 NULL（PX-33）。
+
+## A-23 套組的一套（ListBundles、CancelMyBundle、OpenBundle，BD-12、BD-21、BD-43 到 BD-46）
+
+三個寫入都走 `SaveMyOrder` 那一套鎖（團購 `FOR SHARE` → 這項商品的全部規格依 ID `FOR UPDATE` → 那個人的訂單 `FOR UPDATE`），鎖完重讀團購與那一套。
+
+```
+CancelMyBundle(bundle_id)
+  那一套查到商品與團購；不是主人 → 看不到團購 NotFound，看得到 PermissionDenied
+  團購實際沒有開放 → NOT_OPEN
+  鎖；重讀那一套：不見了 → NotFound；主人不是我 → CONFLICT；失敗 → FailedPrecondition；已結算 → BUNDLE_SETTLED
+  別人在那一套有非失敗明細 → BUNDLE_OWNER
+  刪我在那一套的 unordered 明細（列數要對）→ DELETE 那一套 WHERE owner_id 是我、沒結算、沒失敗（要剛好 1 列）
+  訂單沒有任何明細、也不是別套的主人 → 先過 OR-12 的條件（不符整筆不寫），再刪訂單
+
+OpenBundle(id, product_id, user_id, contact?)
+  商品查到團購；canManage（AZ-01）；不是實際開放中 → NOT_OPEN；使用者不存在 → NotFound
+  鎖；有帶聯絡方式就 INSERT 訂單 ON CONFLICT DO NOTHING；沒有訂單 → InvalidArgument
+  鎖到之後讀使用者：已刪除 → NotFound；停權 → FailedPrecondition。不是套組 → InvalidArgument
+  id 已存在：同一個主人、同一項商品 → 回那一套；否則 CONFLICT
+  滿了 → BUNDLE_LIMIT；INSERT bundles（self_opened = false）；沒有明細
+  最壞情況的金額上限（BD-14）
+```
+
+`ListBundles`：登入、讀得到團購（封存的只剩經營者與有訂單的人），依商品順序、第幾套排序後分頁；這一頁的訂單與名稱用固定次數的查詢讀。使用者 ID、訂單、明細、狀態、單價只填給經營者，主人的三個金額只填給主人與經營者，沒填的欄位不在回應裡。
+
+### 經營者的寫入（BD-28、BD-32、BD-33、BD-36）
+
+```
+先不用鎖讀團購：看不到 NotFound、看得到不歸他管 PermissionDenied、封存 FailedPrecondition；欄位；請求的套都屬於這個團購，否則 NotFound
+團購實際沒有開放而且有沒結算的套 → 另開一筆交易照 settleAll 結算（BD-28）
+一筆交易：
+1. 團購 FOR SHARE
+2. 相關商品的全部規格，一次、依 ID FOR UPDATE
+3. 重讀團購：權限與封存再查一次；那一套不見了 → NotFound；失敗 → FailedPrecondition；沒結算而團購實際沒有開放 → CONFLICT
+4. 這些套的主人、與明細落在這些套裡的訂單，一次、依 ID FOR UPDATE
+
+AdvanceBundles
+5. 從未下單出發：鎖到訂單之後再讀團購（價格、VIP），每一套算出現在的 BundleSeen 和請求帶的比（主人、各子項目個數、金額）；
+   任何一套不同 → CONFLICT 帶全部不同的套
+6. 沒結算的套 settleOnly（at = now）；回來的套要和要求的完全一樣，否則 CONFLICT
+7. 每一套（與選到的每個子項目）在 from 要有明細；UPDATE order_items SET status = to WHERE id IN (…) AND status = from，列數要對
+8. 從未下單出發：UPDATE bundles SET ordered_at = now WHERE … AND ordered_at IS NULL AND failed_at IS NULL AND settled_at IS NOT NULL，列數要對
+9. 通知最後寫一次：第 6 步歸來的 `bundle_settled` 和 `arrived` 同一句
+```
+
+```
+FailBundle（BD-38）
+5. 這些訂單改用 FOR KEY SHARE（不改訂單列；和交付、確認分攤的 FOR UPDATE 互擋）
+6. 有已交付的明細 → FailedPrecondition；之後才讀有沒有已確認的分攤，有而請求沒帶 expected_confirmed_share → CONFLICT
+7. UPDATE order_items SET status = 'failed' WHERE id IN (…) AND status NOT IN ('failed','delivered')，列數要對；
+   UPDATE bundles SET failed_at = now WHERE id = ? AND failed_at IS NULL，一列
+
+ChangeBundleOwner（BD-23、BD-24）
+3'. 重讀之後：失敗、已下單 → FailedPrecondition；主人或「結算了沒有」和看到的不同 → CONFLICT
+4'. 帶了聯絡方式就先 INSERT 新主人的訂單 … ON CONFLICT DO NOTHING，再用一個敘述依 ID FOR UPDATE 鎖新舊主人的訂單
+    （插入一定在鎖既有的列之前，兩個換主人同時跑不會互等）。
+    鎖到之後新主人已刪除自己 → NotFound：插入等著他的 `users` 列時刪除可能剛提交
+5. 新主人的上限（BD-14）；已結算的比歸來的個數、金額與 expected_receiver_amount；讀有沒有已確定的分攤
+6. 已結算：UPDATE order_items SET order_id = 新, unit_price = … WHERE id = ? AND order_id = 舊 AND bundle_fallback
+   AND status = 'unordered' AND quantity = 讀到的，各一列；兩張訂單的 updated_at
+7. UPDATE bundles SET owner_id = 新, self_opened = false WHERE id = ? AND owner_id = 舊 AND ordered_at IS NULL
+   AND failed_at IS NULL，一列
+8. `bundle_owner` 最後寫
+
+MoveBundleItem（BD-39）：第 2 步鎖的是那一項商品的全部規格
+3'. 重讀之後：沒結算（開放中 → FailedPrecondition，否則 CONFLICT）、已下單、失敗；主人不是看到的 → CONFLICT
+4'. 對方沒有訂單就先 INSERT，再依 ID 一次鎖原持有人、對方、主人的訂單；鎖到之後對方已刪除自己 → NotFound（同上）
+5. 讀那筆明細：不在、持有人或數量和看到的不同 → CONFLICT；之後是狀態、對象、數量、上限、分攤與兩邊金額
+6. 原明細減掉或刪除（WHERE … AND status = 'unordered' AND quantity = 讀到的，一列）、INSERT 一筆給對方；兩張訂單的 updated_at
+7. 對方應付變高的 amount_due 最後寫
+```
+
+PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不鎖、不寫、不替人結算。
+
+訂單只分一批鎖：先鎖主人、再鎖認領者，會和只鎖訂單的 `ConfirmCostShare` 互等。結算時間與 `ordered_at` 在同一筆交易裡寫，所以開放中結算的套不會被之後的儲存收回；`ordered_at` 不清掉。
+
+### 結算（BD-25、BD-26、BD-29、BD-30）
+
+`settle`：呼叫的人已經握著團購列、決定要結算。兩個入口：`settleAll`（全部該結算的）與 `settleOnly`（只限給的那幾套；空清單什麼都不做，ID 不分大小寫）；都回實際結算了哪幾套，呼叫的人用來和要求的比對（已結算、已失敗的不在裡面）。
+
+`settle` 自己只鎖商品的規格與主人的訂單。呼叫的交易之後還要碰別人的訂單時（推進套組要搬認領者的明細），必須先一次依 ID 鎖好全部規格，再一次依 ID `FOR UPDATE` 鎖好它會碰的全部訂單（主人、認領者、新主人），然後才呼叫 `settle`：否則訂單分兩批拿，會和只鎖訂單、不鎖規格的 `ConfirmCostShare` 互等。
+
+```
+1. 找有「活著（沒失敗）、沒結算」的套（有指定就只看指定的）的商品；沒有就結束，什麼都不寫
+2. 鎖那些商品的全部規格，一次、依 ID FOR UPDATE；鎖到之後多出規格 → CONFLICT
+3. 重讀團購：仍活著、仍沒結算的套才留下（別的結算可能剛做完）
+4. 鎖主人們的訂單，一次、依 ID FOR UPDATE；少了任何一張 → 錯誤、整筆回滾
+5. 每套每個子項目：沒人認領 = 每套幾個 − 非失敗數量；小於 0 → 錯誤、整筆回滾
+   大於 0 的插入一筆（全部收齊後每 500 筆一批寫入）：主人的訂單、unordered、歸來的、unit_price = 現在的價格（VIP 用 VIP 價；整單結算是空的）、
+   unit_fee = 0、ordered_at = max(at, 那一套開的時間)
+6. UPDATE bundles SET settled_at = now WHERE id IN (…) AND settled_at IS NULL AND failed_at IS NULL，列數要等於套數
+7. 多了明細的訂單 updated_at = now
+```
+
+結算的三個入口在同一筆交易的最後寫 `bundle_settled`（寄信有開、歸來的大於 0 才有列）：`SettleDue` 的交易自己寫；`UpdateGroupBuyStatus` 的和頻道訊息合成一句寫；`AdvanceBundles` 的和 `arrived` 合成一句寫。
+
+第 2 到 6 步讓做幾次、幾個程式同時做都只有一次。不檢查金額上限、每人限購、主人停權（BD-30）。
+
+定時工作（每分鐘，每一份 API 都跑）：
+
+```
+找出有「活著、沒結算」的套，而且狀態是已截止、已封存，或開放中但 deadline <= now 的團購（沒有時間窗）
+每個團購各一筆交易：FOR SHARE 鎖團購 → 用這次讀到的狀態與截止時間再判斷一次（剛重新開放就離開）
+  → settleAll(at = 狀態是開放中 ? 截止時間 : now)
+一個失敗：記 log、做下一個，下一分鐘再試
+```
+
+手動截止與封存（BD-27）：`UpdateGroupBuyStatus` 握著團購列 `FOR UPDATE`，所有檢查過了之後呼叫 `settleAll(at = 截止時間已過 ? 截止時間 : now)`，和改狀態同一筆交易。
+
+重新開放（BD-34）：`UpdateGroupBuyStatus` 改成開放中（草稿出發的除外），或 `UpdateGroupBuy` 這次改了截止時間（和存著的不同，或清掉）而且存完是實際開放中（另一台時鐘較快的機器可能已經照舊的截止時間結算了；截止時間沒變的儲存不收回），在同一筆交易裡收回：
+
+```
+1. 找「已結算、沒下單、沒失敗、主人沒刪帳號」的套；沒有就結束
+2. 鎖那些商品的全部規格（依 ID FOR UPDATE），重讀那些套，再鎖主人們的訂單（依 ID）
+3. 刪掉那些套歸來的、未下單的明細（刪到的數量要等於事先數到的，否則 CONFLICT）；settled_at = NULL；訂單 updated_at = now
+```
+
+`UpdateGroupBuy` 寫完價格才收回，是第二批規格鎖；它握著團購列 `FOR UPDATE`，鎖規格的其他交易都要先拿團購列，所以不會互等。
+
+`FOR SHARE` 就夠：只有改狀態與改截止時間會改變「該不該結算」，兩者都拿 `FOR UPDATE`；兩個結算在規格列排隊。同一筆交易裡不可以把它升成 `FOR UPDATE`。

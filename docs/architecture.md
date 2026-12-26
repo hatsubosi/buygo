@@ -14,6 +14,9 @@ A deployment has three long-running parts and, optionally, a fourth:
 - **PostgreSQL 19** holds all state that must survive a restart.
 - **Image storage** (optional): Cloudflare R2, or a SeaweedFS container on the same host. Local development uses SeaweedFS.
 
+The API also calls outside services: the OAuth providers, an SMTP server when mail is configured, and Discord webhooks when channel
+messages are on.
+
 The browser sees one origin. `deploy/site.conf` is shared by the local and the production Caddyfile:
 
 | Path                            | Goes to                                                                                                       |
@@ -40,23 +43,28 @@ flowchart LR
   A --> P[(PostgreSQL)]
   A -->|upload, HEAD| S
   A -.->|OAuth| O[Discord, LINE, Google]
+  A -.->|SMTP| M[Mail server]
+  A -.->|webhooks| D[Discord channels]
 ```
 
 ## Backend layers
 
 The backend (`api/internal/`) follows Clean Architecture. A package may import only what is listed.
 
-| Layer        | Path                                                                                                                                                      | May import                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Domain       | `domain/<area>/`                                                                                                                                          | the standard library, `shopspring/decimal` and other `domain/` packages. No GORM, ConnectRPC or outside services |
-| Service      | `service/`                                                                                                                                                | `domain/` only. It opens transactions and runs the rules; storage and clock are passed in as interfaces          |
-| Adapters     | `adapter/handler`, `adapter/interceptor`, `adapter/repository/postgres`, `adapter/storage/s3store`, `adapter/oauth`, `adapter/memory`, `adapter/webpconv` | `domain/` and `service/`                                                                                         |
-| Wiring       | `cmd/server` (and `cmd/migrate`, `cmd/seed`, `cmd/admin`)                                                                                                 | everything; it builds the object graph in `main.go`                                                              |
-| Test helpers | `testutil/`                                                                                                                                               | used by tests only                                                                                               |
+| Layer        | Path                                                                                                                                                                                                           | May import                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Domain       | `domain/<area>/`                                                                                                                                                                                               | the standard library, `shopspring/decimal` and other `domain/` packages. No GORM, ConnectRPC or outside services |
+| Service      | `service/`                                                                                                                                                                                                     | `domain/` only. It opens transactions and runs the rules; storage and clock are passed in as interfaces          |
+| Adapters     | `adapter/handler`, `adapter/interceptor`, `adapter/repository/postgres`, `adapter/storage/s3store`, `adapter/oauth`, `adapter/memory`, `adapter/webpconv`, `adapter/db`, `adapter/discord`, `adapter/smtpmail` | `domain/` and `service/`                                                                                         |
+| Wiring       | `cmd/server` (and `cmd/migrate`, `cmd/seed`, `cmd/admin`, `cmd/internal/settings`)                                                                                                                             | everything; it builds the object graph in `main.go`                                                              |
+| Test helpers | `testutil/`                                                                                                                                                                                                    | used by tests only                                                                                               |
 
 Handlers convert between the generated protobuf types (`api/gen/`) and domain types, and each has a compile-time check that
 it implements its generated handler interface, so a new RPC does not build until it is implemented. Repositories are the only
 place with SQL; their GORM models are in `adapter/repository/postgres/model`.
+
+`cmd/admin` has the host commands `promote`, `delete-user`, `check-config`, `prune-images` and `make-previews`
+(the comment at the top of `cmd/admin/main.go` describes each).
 
 ## Where the rules live
 
@@ -69,8 +77,7 @@ The current time always comes from an injected clock, so tests can fix it.
 
 A service method opens one PostgreSQL transaction at READ COMMITTED, and correctness comes from explicit row locks.
 Every transaction that locks several kinds of rows takes them in the fixed order given under "共通：鎖的順序" in
-[algorithms.md](algorithms.md) (group buy or event, costs, specs or items, orders or registrations, order items, payments, users,
-manager invites), and rows of one kind in ascending ID order, so concurrent writes queue instead of deadlocking.
+[algorithms.md](algorithms.md), and rows of one kind in ascending ID order, so concurrent writes queue instead of deadlocking.
 
 ## Authentication
 
@@ -82,8 +89,9 @@ manager invites), and rows of one kind in ascending ID order, so concurrent writ
   10-minute cookie `buygo_oauth` (HMAC-SHA256 with `BUYGO_COOKIE_KEY`), not on the server. A provider is on when its client ID is set.
 - **Dev login.** `GET /auth/dev/login` exists only with `APP_ENV=development` and `BUYGO_DEV_LOGIN=true`; the server refuses to start with it on elsewhere.
 - **Access tokens.** A user can create tokens that look like `bgo_...` and send them as `Authorization: Bearer`. When that
-  header is present only the token is checked. A token acts as its owner except for the system administrator methods and a few
-  account methods (see [api/README.md](api/README.md)).
+  header is present only the token is checked. A token acts as its owner except for the system administrator methods and the
+  methods listed in rule TK-05 of [domain-rules.md](domain-rules.md): account changes, manager invites and additions, transfers
+  and webhook settings (see also [api/README.md](api/README.md)).
 - **Authorization.** Each RPC has an access level written in its proto comment (`Access: Public`, `Authenticated` with an optional role note, or `Admin only`). A generator turns those
   comments into `auth_policy_generated.go`, which the interceptor uses; a method that is not in the table needs sign-in. Finer
   rules (creator, manager, member) are in the services.
@@ -115,16 +123,33 @@ The database stores instants. Each event stores its own IANA time zone; `BUYGO_D
 new event starts and is returned by `GetMe`. The frontend shows times through `shared/utils/local-time.ts` only, in the event's
 zone, and adds an offset note such as "(GMT+9)" when the visitor's device is in another zone.
 
-## Scheduled clean-up
+## Mail and channel messages
 
-There is no job runner. On start and every 24 hours each API process deletes expired sessions and expired invites and clears the personal
-data (recipient details, account last digits) of group buys and events archived for 90 days. Running it on several instances at once is harmless.
+A write that someone should hear about adds a row to the `notifications` table (the outbox) in the same transaction, and a loop
+sends it later: mail through `adapter/smtpmail`, Discord channel messages through `adapter/discord`. Mail is off without the SMTP
+settings and channel messages are on with `BUYGO_DISCORD_WEBHOOKS=true`; with one off, its loop does not run. The details are under
+A-20 in [algorithms.md](algorithms.md).
+
+## Periodic work
+
+There is no job runner. Each API process runs these loops itself (`cmd/server/main.go`), each once on start and then at its interval:
+
+| Every    | Work                                                                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1 minute | send due mail                                                                                                                     |
+| 1 minute | post due channel messages                                                                                                         |
+| 1 minute | scan deadlines, when mail or channel messages are on                                                                              |
+| 1 minute | settle bundles that are due                                                                                                       |
+| 24 hours | delete expired sessions and invites, clear the personal data of what was archived 90 days ago, purge old notification and mail rows |
+
+Several instances may run them at the same time.
 
 ## State in memory
 
-Everything a request needs is in PostgreSQL, so any instance can serve any request. Two counters live in each process
+Everything a request needs is in PostgreSQL, so any instance can serve any request. Three counters live in each process
 (`adapter/memory`): the rate limiter (per client address, an IPv6 /64 counting as one; default 100 requests per second with a burst of
-200) and the daily upload quota (100 images per user per 24 hours). They reset on restart, and with N instances the limits can reach N times as much.
+200), the daily upload quota (100 images per user per 24 hours) and the upload slots per user (2 at once, beside a limit of 8 uploads at
+once in the process; `cmd/server/upload_gate.go`). They reset on restart, and with N instances the limits can reach N times as much.
 Several instances need the same `BUYGO_COOKIE_KEY`, migrations run once before the new version starts (the server does not
 migrate), and the proxy in front must be the only one that sets `X-Forwarded-For`. `deploy/README.md` (「API 開多份」) has the list.
 
@@ -133,9 +158,9 @@ migrate), and the proxy in front must be the only one that sets `X-Forwarded-For
 `web/` is an Angular application with standalone components, signals and lazy-loaded routes (`app.routes.ts`).
 
 - `core/` holds application services: `api/gen` (generated client), `providers` (the ConnectRPC transport, base path `/api`),
-  `auth` (current user, guards, error interceptor), `layout`, and one folder per area (`groupbuy`, `event`, `manager`, `home`, `user`, `upload`)
+  `auth` (current user, guards, error interceptor), `layout`, `scan` (reading QR codes), and one folder per area (`groupbuy`, `event`, `manager`, `home`, `user`, `upload`)
   that wraps the generated client.
-- `features/` holds the pages, grouped by area (`home`, `groupbuy`, `orders`, `event`, `manage`, `admin`, `checkin`, `auth`, `profile`, `legal`, `invite`), and `dev`, a page that shows the UI components.
+- `features/` holds the pages, grouped by area (`home`, `groupbuy`, `orders`, `event`, `manage`, `admin`, `checkin`, `pickup`, `auth`, `profile`, `email`, `legal`, `invite`), and `dev`, a page that shows the UI components.
 - `shared/` holds the UI components (`shared/ui`) and helpers (`shared/utils`).
 
 The API address is `/api` in every environment; `ng serve` proxies it to the API on port 8080. User text is rendered as plain text; `[innerHTML]` is not used.
