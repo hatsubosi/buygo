@@ -3,7 +3,7 @@
 照順序做，從上到下。每一項都有「確認：」，做完要看到那個結果才打勾。
 
 - 部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
-- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
+- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<要上線的分支>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
 - 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是 `<管理者>` 登入後先執行 `sudo -iu deploy`，再執行（第 4 節建好之後才能用；做完用 `exit` 回到管理者）。部署金鑰 `~/buygo-deploy` 只能部署，不能用來登入。
 - 這份清單走的是經過 Cloudflare 代理的做法（建議）。不要經過 Cloudflare 的話，先看 [README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)，那裡列出哪幾項要換掉。圖片不想放 R2、要放在自己主機的話，看 [README 的「自己存圖片」](README.md#自己存圖片)，也是一張要換掉的清單。
 - 密碼、金鑰、token 不要貼到聊天、commit 或 repo。這份清單裡沒有任何實際值。
@@ -48,7 +48,7 @@
 
 ## 2. 推送到 GitHub
 
-目前專案沒有 remote。所有工作都在分支 `feat/stage-7-launch`，`main` 是它的祖先，所以 `main` 可以直接快轉過去，不需要 PR。只有已 commit 的內容會上去；未追蹤的 `.claude/launch.json` 不會進 repo，也不要加進去。先執行 `/usr/bin/git status --short`，除了它之外要沒有其他輸出；有的話先請 agent 提交，不然切換分支會失敗。
+目前專案沒有 remote。工作在本機的分支上，一個疊在另一個上面，由你選要上線的那一個（最新的那一個包含其他全部）；下面寫成 `<要上線的分支>`。`main` 是它的祖先，所以 `main` 可以直接快轉過去，不需要 PR。先執行 `/usr/bin/git log --oneline -1 <要上線的分支>`，確認那是你要上線的最後一個提交。只有已 commit 的內容會上去；未追蹤的 `.claude/launch.json` 不會進 repo，也不要加進去。先執行 `/usr/bin/git status --short`，除了它之外要沒有其他輸出；有的話先請 agent 提交，不然切換分支會失敗。
 
 - [ ] **確認公開的 GitHub 儲存庫。** `hatsubosi/buygo` 在 2026-12-06 已經建好，是空的，看一眼「確認」那一項就好；要重建才照下面做。 Visibility 選 Public（專案以 AGPL-3.0 開源），名稱用 `buygo`：網站上的「原始碼」連結指到 `https://github.com/hatsubosi/buygo`（`web/src/app/core/layout/site-links.ts` 的 `SOURCE_URL`），名稱不同就要先改那裡。擁有者必須是 `hatsubosi`，因為映像名稱是 `ghcr.io/hatsubosi/...`。若 `hatsubosi` 不是你的個人帳號，你需要有在那裡建立儲存庫的權限。不要勾選加 README 或 .gitignore。
   - 去哪裡：GitHub 右上角 + → New repository，Owner 選 `hatsubosi`。
@@ -57,7 +57,8 @@
 - [ ] **本機把 `main` 快轉到功能分支，加 remote，推送 `main`。**
   - 去哪裡：你電腦上專案根目錄的終端機。
   - 指令：
-    - `/usr/bin/git switch main && /usr/bin/git merge --ff-only feat/stage-7-launch`
+    - `/usr/bin/git log --oneline -1 <要上線的分支>`（快轉之前再確認一次）
+    - `/usr/bin/git switch main && /usr/bin/git merge --ff-only <要上線的分支>`
     - `/usr/bin/git remote add origin git@github.com:hatsubosi/buygo.git`
     - `/usr/bin/git push -u origin main`
   - 確認：`merge --ff-only` 沒有報錯；GitHub 的儲存庫頁顯示分支 `main` 和你的提交。
@@ -74,7 +75,7 @@
   - 去哪裡：GitHub → Actions，篩選 `main` 分支。
   - 預期會跑的 workflow（依各檔的 `on:`）：
     - 每次推送 `main` 都跑：`Images`、`End-to-end`、`Gitleaks`。
-    - 有路徑篩選，檔案符合才跑：`Backend`（`api/**`、`proto/**`）、`Frontend`（`web/**`、`proto/**`、`deploy/**`）、`Proto`（`proto/**`、`buf*.yaml`、產生的檔案等）。
+    - 有路徑篩選，檔案符合才跑：`Backend`（`api/**`、`proto/**`）、`Frontend`（`web/**`、`proto/**`、`deploy/**`）、`Proto`（`proto/**`、`buf*.yaml`、產生的檔案等）、`Deploy scripts`（`deploy/**`、`web/src/index.html`、它自己的 workflow 檔）。
     - 不會自動跑：`Deploy`，只能手動執行（第 8 節）。
   - 確認：`Images`、`End-to-end`、`Gitleaks` 是綠的，實際跑起來的其他 workflow 也是綠的。沒跑起來的路徑篩選項目不算失敗。
 
@@ -300,11 +301,11 @@
 
 - [ ] **執行 Deploy workflow，填入完整提交雜湊。**
   - 去哪裡：GitHub → Actions → Deploy → Run workflow，分支選 `main`，tag 填第 2 節記下的 40 字元雜湊。它會先確認該提交在 `main` 上，再對同一個提交跑 End-to-end。
-  - 確認：check、e2e、deploy 三個工作都是綠的。
+  - 確認：check、e2e、digests、deploy 四個工作都是綠的。
 
 - [ ] **之後每次改 `.env`，先檢查再部署。**（deploy）現在 `check-settings.sh` 已經在主機上，用它試一次，也看一次平常的樣子。
   - 指令：`/opt/buygo/deploy/check-settings.sh`。
-  - 確認：第一行是 `settings ok`，後面幾行是環境、網站網址、登入方式、圖片儲存、資料庫連線數與代理，不含任何密鑰。
+  - 確認：第一行是 `settings ok`，後面幾行是環境、網站網址、登入方式、圖片儲存、資料庫連線數、代理、寄信與 Discord 頻道，不含任何密鑰。
 
 - [ ] **在主機看部署紀錄與容器狀態。**（deploy）
   - 指令：`tail -n 20 /opt/buygo/deploy/deployed.log && podman ps`。
@@ -342,8 +343,9 @@
 
 ## 9. 上線後確認與第一位系統管理員
 
-- [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭、分享連結的預覽圖標籤、回應經過 Cloudflare。
-  - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`。
+- [ ] **跑上線檢查（煙霧檢查）。** 它不登入，也不寫入任何資料。
+  - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`；沒經過 Cloudflare 就不加 `SITE_PROXY`，沒開三家登入就加 `LOGINS=google` 這類。細節見 [web/e2e/README.md](../web/e2e/README.md)。
+  - 它檢查：首頁回 200 而且畫得出標題；`/auth/providers` 回 `"dev_login":false` 並列出已開的登入方式；`/auth/dev/login` 回 404；每一家的 `/auth/{provider}/start` 都 302 到該家的授權網域；回應有 HSTS 與 `Referrer-Policy: same-origin`；分享連結的頁面有網址完整的 `og:image`；經過 Cloudflare 時回應帶 `cf-ray`。
   - 確認：最後一行是 `10 passed`。把輸出留著。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
 
 - [ ] **確認登入設定與假登入已關閉。**
@@ -359,12 +361,12 @@
   - 確認：指令印出你的 ID 與顯示名稱。在瀏覽器重新整理頁面（不需要重新登入：API 每個請求都重新讀取目前的角色，網頁啟動時再向 API 問一次），主選單出現「系統管理」。
 
 - [ ] **建立初始的匯率進位模板與規格模板。**
-  - 去哪裡：網站 → 系統管理 → 模板，按「新增匯率進位模板」與「新增規格模板」。
+  - 去哪裡：網站 → 系統管理 → 模板，在「匯率進位模板」與「規格模板」兩區各按「新增」。
   - 確認：兩個清單各看得到剛建的模板。
 
 - [ ] **授予需要的人「主辦人」角色。** 你自己不需要：系統管理員本來就能開團購（GB-01），而且系統管理員不能改自己的角色（AU-09）。
-  - 去哪裡：網站 → 系統管理 → 使用者，找到那個人。電腦版直接在「角色」欄選「主辦人」，再按確認框的「改為主辦人」；手機版點開那個人，選角色後按「變更角色」。對方要先登入過一次才找得到。
-  - 確認：該使用者的角色欄顯示「主辦人」。
+  - 去哪裡：網站 → 系統管理 → 使用者，找到那個人，在他那一列的「角色」下拉選單選「主辦人」，再按確認框的「改為主辦人」（電腦版與手機版相同）。對方要先登入過一次才找得到。
+  - 確認：該使用者的角色選單顯示「主辦人」。
 
 - [ ] **設定每天的備份排程。**（deploy）
   - 指令：`crontab -e`，加入這一行（時間是主機的時區）：
@@ -384,24 +386,23 @@
   - 確認：最後一行是 `all ok`，結束狀態是 0（`echo $?`）。有 `ATTENTION` 的那一行就是要處理的項目；`last backup` 的 ATTENTION 表示上面兩步的備份還沒有成功，`Cloudflare addresses` 的表示第 8 節手動跑的那一次還沒有紀錄。
     沒有東西會通知你出問題：把「每週一次跑 `status.sh`」放進你的行事曆。
 
-- [ ] **還原演練。** 這一節不做，在第 10 節做。
+還原演練在第 10 節做。
 
 ---
 
 ## 10. 第一次部署之後的確認
 
-完整的端對端測試（需要假登入）**不在正式主機上跑**，正式環境也絕不開假登入：它由部署前 CI 的端對端工作負責（同一個提交、同一份 compose、開發設定）。正式網址只跑不需要登入的煙霧檢查，需要登入的部分由你本人確認。
+完整的端對端測試（需要假登入）**不在正式主機上跑**，正式環境也絕不開假登入：它由部署前 CI 的端對端工作負責（同一個提交、同一份 compose、開發設定）。正式網址只跑不需要登入的煙霧檢查（第 9 節的上線檢查），需要登入的部分由你本人確認。
 
-- [ ] **煙霧檢查通過。** 不登入、不寫入資料。
-  - 你的電腦（`web/` 底下，第一次先 `npm ci`）：`SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`；沒經過 Cloudflare 就不加 `SITE_PROXY`，沒開三家登入就加 `LOGINS=google` 這類。細節見 `web/AGENTS.md`。
-  - 確認：首頁回 200 而且畫得出標題；`/auth/providers` 回 `"dev_login":false` 並列出已開的登入方式；`/auth/dev/login` 回 404；每一家的 `/auth/{provider}/start` 都 302 到該家的授權網域；回應有 HSTS 與 `Referrer-Policy: same-origin`；分享連結的頁面有網址完整的 `og:image`；經過 Cloudflare 時回應帶 `cf-ray`。全部通過。
 - [ ] **每一家有開的登入方式都登入成功一次。**
   - 去哪裡：瀏覽器開 `https://<網域>/login`，三家各用一個帳號登入，再登出。
   - 確認：每一家都回到網站、個人頁 `/me` 顯示你的名稱。
 - [ ] **在正式主機上做過一次備份與還原。**（deploy）
   - 去哪裡：步驟在 [deploy/README.md](README.md#備份與還原)。還原會取代整個資料庫，所以趁網站裡還沒有真的資料時做。
     先讀那一節開頭：備份之後刪除自己的帳號，還原後會回來，要由你再刪一次；演練時也照第 2a 步列一次，熟悉做法。
-  - 確認：還原後網站打得開、登入正常、剛才的備份檔與還原紀錄沒有錯誤；第 2a 步的指令都跑完，`deleted-since-backup.txt` 是空的（演練時沒有人刪除帳號），或裡面的帳號已經照第 3a 步刪掉。
+  - 先建一筆有封面的團購（下面「連結預覽」那一項要用的就可以），**建好之後**再跑一次備份，用這份備份演練：第 3b 步的 `prune-images.sh --apply` 在資料庫沒有引用任何圖片時拒絕執行。
+  - `restore.sh` 會寫下 `prune-hold`（暫停刪 `trash/` 裡的圖片），這之後 `status.sh` 的 `pictures clean-up` 是 ATTENTION，第 3b 步的 `--apply` 成功之後才回到 `OK`（[README 的「還原資料庫之後」](README.md#還原資料庫之後)）。
+  - 確認：第 3b 步的 `--apply` 結束狀態是 0，`status.sh` 的 `pictures clean-up` 是 `OK`；還原後網站打得開、登入正常、剛才的備份檔與還原紀錄沒有錯誤；第 2a 步的指令都跑完，`deleted-since-backup.txt` 是空的（演練時沒有人刪除帳號），或裡面的帳號已經照第 3a 步刪掉。
 - [ ] **連結預覽（第一次部署之後）。**
   - 先補做舊封面的預覽圖一次（deploy）：`podman exec buygo-api admin make-previews --apply`。新的主機沒有舊封面時，它什麼都不用做。
   - 貼四種連結到 LINE、Discord，Facebook 用 [Sharing Debugger](https://developers.facebook.com/tools/debug/)：有封面的團購、沒封面的團購、活動、「只限登入的人」的團購。

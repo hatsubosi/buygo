@@ -26,7 +26,7 @@
 set -euo pipefail
 
 DIR=/opt/buygo/deploy
-# The archive of the files is about 40 KB.
+# The archive of the files is about 90 KB.
 LIMIT=$((1024 * 1024))
 # What a deployment installs, besides quadlet/. ci-entry.sh comes along only
 # to be compared with this one.

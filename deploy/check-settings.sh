@@ -8,10 +8,11 @@
 # image run `admin check-config` with them, and removes the file. The image is
 # the one of the version now running (the last "ok" in deployed.log) unless a
 # hash is given; if that image is not on this host yet, podman fetches it. It
-# prints "settings ok" and what is on, or every problem; the exit status is 0
-# or 1. It cannot tell a well-formed but wrong secret, a bucket that does not
-# exist or a database password that does not match from a right one: those
-# show only when the site uses them.
+# prints "settings ok" and what is on, or every problem; the exit status is 0,
+# 1, or 2 when it could not check (no version to check with, a wrong argument,
+# the check did not run). It cannot tell a well-formed but wrong secret, a
+# bucket that does not exist or a database password that does not match from a
+# right one: those show only when the site uses them.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh

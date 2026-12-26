@@ -13,14 +13,7 @@
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 位址清單的起始版本 |
 | `cloudflare-ips-update.sh`、`cloudflare-ips-check.py`、`systemd/` | 主機每週以 root 更新 Cloudflare 的位址清單，見〈[Cloudflare 的位址](#cloudflare-的位址)〉 |
 | `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去；`second-host.sh` 再演練還原到全新的主機 |
-| `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
-| `test-preview-page.sh` | 測試 `site.conf` 把連結預覽的標籤填進 `index.html`，以及 API 沒回標籤、停掉、不回應或樣板失敗時訪客拿到什麼（要 Docker，不需要主機）：`bash deploy/test-preview-page.sh`；`BUYGO_PREVIEW_PAGE` 可指定建置好的那一頁。CI 同樣會跑 |
-| `test-status.sh` | 測試 `status.sh` 從紀錄檔判斷什麼算正常、什麼要注意（不需要主機）：`bash deploy/test-status.sh`。CI 同樣會跑 |
-| `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
-| `test-backup-ping.sh` | 測試 `backup.sh` 的備份通知（`BUYGO_BACKUP_PING_URL`）：沒設就不連網、成功與失敗各連哪個網址、對方連不上或回 500 時備份照常結束、網址不會印出來（要 `python3` 與 `curl`，不需要主機）：`bash deploy/test-backup-ping.sh`。CI 同樣會跑 |
-| `test-prune-wrapper.sh` | 測試 `prune-images.sh` 什麼時候讓指令真的刪圖片、還原後的暫停、和備份與還原共用的鎖、`restore-images.sh` 不帶 `trash/`（不需要主機；macOS 上要 `python3`）：`bash deploy/test-prune-wrapper.sh`。CI 同樣會跑 |
-| `test-env-lines.sh` | 測試部署會拒絕 `.env` 的哪些行（打錯的名稱、格式不對、Windows 換行）（不需要主機）：`bash deploy/test-env-lines.sh`。CI 同樣會跑 |
-| `test-cloudflare-ips.sh` | 測試每週的工作接受哪些 Cloudflare 位址清單（不需要主機與網路，要 `python3`）：`bash deploy/test-cloudflare-ips.sh`。CI 同樣會跑 |
+| `test-*.sh` | 腳本與 `site.conf` 的測試，不需要主機：`bash deploy/<檔名>`，各自測什麼寫在檔案開頭。`test-preview-page.sh` 要 Docker（`BUYGO_PREVIEW_PAGE` 可指定建置好的那一頁），`test-backup-ping.sh` 要 `python3` 與 `curl`，`test-cloudflare-ips.sh` 要 `python3`，`test-prune-wrapper.sh` 在 macOS 上要 `python3`。改到 `deploy/` 時 CI 會跑它們，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
 
 `docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
 瀏覽器開的網站只有一個來源 `http://localhost:8000`：
@@ -61,19 +54,11 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 兩個都成功 → `api` → `proxy`。
 `migrate` 失敗時 `api` 不會啟動，用 `docker compose -f deploy/docker-compose.yml logs migrate` 看原因。
 
-**2026-12-14 以前建立的本機資料庫要整個重建**：遷移檔合併成一份（`api/migrations/00013_baseline.sql`）之後，
-goose 的版本表對不上舊的遷移檔，`migrate` 會停在 `relation "users" already exists`，`api` 不啟動。
-重建會刪掉這組的所有資料與圖片（獨立的一組，下面每個指令都加上 `-p <名稱> --env-file <檔案>`）：
-
-```bash
-docker compose -f deploy/docker-compose.yml down -v
-docker compose -f deploy/docker-compose.yml up --build -d          # 會先跑 migrate up
-docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示範資料時
-```
+2026-12-14 以前建立的本機資料庫：`migrate` 會停在 `relation "users" already exists`，要先 `docker compose -f deploy/docker-compose.yml down -v`（會刪掉這組的資料與圖片；獨立的一組加上 `-p <名稱> --env-file <檔案>`）再照上面啟動。
 
 停止：`docker compose -f deploy/docker-compose.yml down`（資料留在 volume `buygo_db_data`；加 `-v` 會刪掉資料）。
 
-## 設定
+## 本機的設定
 
 - 密碼與金鑰只放在 `deploy/.env`，不進版控（根目錄 `.gitignore` 忽略 `.env`）。
 - 對外的連接埠與設定檔都能換，預設值照上面：`BUYGO_SITE_PORT`（網站，8000）、`BUYGO_STORAGE_PORT`（物件儲存，8333）、
@@ -116,7 +101,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示�
 ```bash
 cd api && cp .env.example .env    # DB_PASSWORD 與 deploy/.env 相同
 go run ./cmd/migrate up && go run ./cmd/server
-cd web && npm start               # http://localhost:4200，/api 與 /auth 轉到 localhost:8080
+cd web && npm start               # 另開一個終端機，在 repo 根目錄；http://localhost:4200，/api 與 /auth 轉到 localhost:8080
 ```
 
 前端的 `apiUrl` 在所有環境都是 `/api`，所以瀏覽器永遠只對同一個來源發請求。
@@ -202,7 +187,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 要自己負責的事：
 
 - **備份**：`backup.sh` 匯出資料庫之後，會把備份桶裡還沒有的圖片複製到 `images/` 底下。沒設 `BUYGO_BACKUP_S3_ENDPOINT`，
-  或它指向這台主機時，腳本會停下來：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
+  或位址是 `//storage:`、`//localhost`、`//127.` 這幾種時，腳本會停下來（主機自己的 IP 或網域它認不出來，要自己確認備份桶在別台機器上）：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
 - **磁碟**：每張圖通常是幾百 KB 以內；映像本身約 800 MB。可用空間低於 10% 時儲存服務不再收新圖，留空間給資料庫，上傳會失敗，看圖不受影響。偶爾用 `df -h` 看一下。
 - **圖片不會自己清掉**：和 R2 一樣，換掉或刪掉的圖片要手動清（〈[清掉沒人用的圖片](#清掉沒人用的圖片)〉）。`status.sh` 的 `pictures stored` 這一項列的是主機上的儲存容器，
   數字與門檻（5 GB、20,000 個物件）都和 R2 的一樣；這裡沒有 R2 的免費額度，限制是這台主機的硬碟（`disk` 兩項，80% 就 ATTENTION），到了怎麼辦見〈[每週看一次](#每週看一次statussh)〉。
@@ -374,13 +359,14 @@ systemctl --user show buygo-api -p NRestarts
 | 項目 | 本機 | 正式環境 |
 |---|---|---|
 | PostgreSQL 的版本與資料目錄 | `docker-compose.yml` 的 `db` | `quadlet/buygo-db.container` |
-| API 的啟動指令與健康檢查 | `docker-compose.yml` 的 `api` | `quadlet/buygo-api.container` |
+| API 的啟動指令 | `docker-compose.yml` 的 `api` | `quadlet/buygo-api.container` |
 | 健康檢查失敗時重啟 API（`HealthOnFailure=kill`） | 沒有對應的設定：compose 的 `api` 沒有健康檢查、沒有 `restart` | `quadlet/buygo-api.container` |
 | API 的環境變數 | `.env.example`、`docker-compose.yml` | `.env.production.example`、`lib.sh` 的 `write_env`（與 `KNOWN_SETTINGS`） |
 | Caddy 的環境變數（圖片網址與儲存桶、連結預覽用的網站網址 `BUYGO_SITE_ORIGIN`） | `docker-compose.yml` 的 `proxy` | `lib.sh` 的 `write_env` |
 | 啟動前檢查設定（`admin check-config`） | 不需要：本機的設定是開發者自己改的，API 起不來時馬上看得到；API 啟動時照樣做同一個檢查 | `deploy.sh`、`check-settings.sh` |
-| 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket` |
-| 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
+| 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket`（SeaweedFS 的映像標籤也要和 `api/internal/testutil/s3test` 相同） |
+| aws-cli 映像的標籤 | `docker-compose.yml` 的 `storage-init` | `deploy.sh` 的 `aws_image`、`lib.sh` 的 `AWS_CLI_IMAGE` |
+| 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單、`status.sh` 的 `names` 與 `units`；它有自己的設定檔時再加 `lib.sh` 的 `write_env` |
 | PostgreSQL 的設定（`max_connections`、`shared_buffers`） | `docker-compose.yml` 的 `db` 的 `command` | `quadlet/buygo-db.container` 的 `Exec=` |
 | 記憶體上限（〈[記憶體](#記憶體)〉） | 不設：本機與 CI 不需要，設了只會讓本機的測試多一種失敗 | `quadlet/buygo-api.container`、`buygo-web.container`、`buygo-storage.container` 的 `Memory=` 與 `PodmanArgs=--memory-swap=` |
 | 部署時指名的映像（digest） | 不需要：本機與 CI 的端對端自己建映像，不經過登錄庫 | `.github/workflows/images.yml`（輸出 digest）、`deploy.yml`（傳給主機）、`ci-entry.sh`（檢查格式）、`deploy.sh`（拉、比對）、`rehearsal/up.sh`（演練） |
@@ -390,7 +376,7 @@ systemctl --user show buygo-api -p NRestarts
 | 清掉沒人用的圖片（`admin prune-images`） | 沒有包裝的腳本：`docker compose -f deploy/docker-compose.yml exec api admin prune-images`（本機沒有備份，不要加 `--last-backup`） | `prune-images.sh`、`lib.sh` 的 `prune_last_backup`；`restore.sh` 寫 `prune-hold` |
 | 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
 
-### 設定
+### 正式環境的 `.env`
 
 範本是 `.env.production.example`，放在主機的 `/opt/buygo/deploy/.env`，權限 `600`。各變數的意思以 A-13 的表為準
 （`docs/algorithms.md`）。
@@ -403,7 +389,7 @@ systemctl --user show buygo-api -p NRestarts
 | `BUYGO_COOKIE_KEY` | 簽登入流程 cookie 的金鑰（`openssl rand -base64 32`） |
 | `DB_USER`、`DB_NAME`、`DB_PASSWORD`、`DB_SSLMODE` | 資料庫；密碼只在第一次建立資料庫時生效 |
 | `BUYGO_S3_ENDPOINT` | R2 的端點 `https://<帳號 ID>.r2.cloudflarestorage.com`；圖片與備份共用 |
-| `BUYGO_S3_REGION` | 不用設（`auto`，R2 的值） |
+| `BUYGO_S3_REGION` | R2 不用設（沒設是 `auto`）；別家需要指定區域時填 |
 | `BUYGO_S3_BUCKET`、`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` | 圖片桶，與只能讀寫這個桶的金鑰 |
 | `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片桶自訂網域的網址，結尾沒有斜線；一定要 `https` |
 | `BUYGO_BACKUP_S3_ENDPOINT`、`BUYGO_BACKUP_S3_REGION` | 選填：備份桶的端點與區域，沒設就和圖片的相同。[自己存圖片](#自己存圖片)時端點必填 |
@@ -415,15 +401,16 @@ systemctl --user show buygo-api -p NRestarts
 | `BUYGO_DISCORD_WEBHOOKS` | 選填；`true` 時團購與活動可以各設一個 Discord 頻道的 webhook，開放、快截止、已截止、到貨時發一則訊息；沒設就關 |
 | `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL`、`BUYGO_IMAGE_REGISTRY` | 選填；最後一個是映像從哪裡拉，沒設是 `ghcr.io/hatsubosi` |
 | `DB_MAX_OPEN_CONNS` | 選填；一份 API 最多開幾個資料庫連線（1 到 100，沒設是 20）。資料庫總共只收 40 個，要改先看〈[記憶體](#記憶體)〉 |
+| `RATE_LIMIT_RPS`、`RATE_LIMIT_BURST` | 選填；每個來源位址的流量限制，沒設是每秒 100 與瞬間 200；填了要大於 0（`BURST` 是整數） |
 
-不要設 `BUYGO_DEV_LOGIN` 與 `BUYGO_DISCORD_WEBHOOK_BASE`（只給開發用，設了 API 會拒絕啟動）。值照字面使用：不要加引號（腳本會拒絕），後面也不要接註解。
+不要設 `BUYGO_DEV_LOGIN` 與 `BUYGO_DISCORD_WEBHOOK_BASE`（只給開發用：`BUYGO_DEV_LOGIN` 設成 `true`、或 `BUYGO_DISCORD_WEBHOOK_BASE` 有值時，API 會拒絕啟動）。值照字面使用：不要加引號（腳本會拒絕），後面也不要接註解。
 `.env` 的每一行要不是空行或 `#` 開頭的註解，就是大寫名稱加 `=`；名稱不在上表（例如打錯 `BUYGO_DISCORD_CLIENT_SECERT`）、前面多了空白或 `export`、行尾是 Windows 換行，部署與 `check-settings.sh` 都會拒絕，並說是第幾行。
 
 #### 寄通知信
 
 向任何提供 SMTP 的郵件服務申請帳號（由你自己申請），照服務的說明填上面那幾個變數。只有 465 是從一開始就用 TLS；其他連接埠（包括別家的 TLS 專用埠）一律走 STARTTLS，沒有就不寄。登入只用 `AUTH PLAIN`，只提供 `LOGIN` 的服務不能用。寄件網域的 SPF、DKIM 照郵件服務的說明設定，不然信容易被當垃圾信。
 
-`BUYGO_MAIL_DAILY_LIMIT` 照服務的每日額度填。額度裡留一成（至少 5 封）給確認信，確認信最多用一半；沒設額度時確認信 24 小時最多 100 封。只有對方可能收到的信才算。額度用完的信會等到有額度再寄；
+`BUYGO_MAIL_DAILY_LIMIT` 照服務的每日額度填。額度裡留一成（至少 5 封）給確認信，確認信最多用一半；快截止的提醒也最多用一半；沒設額度時確認信 24 小時最多 100 封。只有對方可能收到的信才算。額度用完的信會等到有額度再寄；
 等超過 3 天就放棄，API 的紀錄會有一行警告和封數。例如一次通知 500 人、額度 100，要寄五天以上，後面的人會收不到：要嘛調高額度，要嘛接受。
 
 確認信另有上限：同一個信箱 24 小時 3 封、同一位使用者 5 封（換用他的另一個登入方式、刪除自己再登入都算同一位）。代價是有心人可以替別人的信箱把當天的 3 封用完，那個人當天收不到確認信；這是不讓本站被拿來轟炸信箱的代價，隔天就能再要。
@@ -527,7 +514,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
 
-1. 檢查 `.env` 的每一行（見正式環境的〈[設定](#設定-1)〉）。有問題就停，什麼都沒變。
+1. 檢查 `.env` 的每一行（見〈[正式環境的 `.env`](#正式環境的-env)〉）。有問題就停，什麼都沒變。
 2. 拉映像（[自己存圖片](#自己存圖片)時多兩個）。API 與 web 兩個**用要求裡的 digest 拉**（`<映像>@sha256:…`），再讀登錄庫裡標籤 `<雜湊>` 現在指到哪一份，
    必須就是那個 digest：標籤在 CI 建好之後被移動或重新推過，就在這裡停，什麼都沒變，印出
    `the tag <映像>:<雜湊> is sha256:<登錄庫現在的> in the registry, not sha256:<CI 建的> (the digest CI built); …`，記進 `deployed.log`。
@@ -581,9 +568,9 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 ```
 
 它用現在跑的版本（`deployed.log` 最後一個 `ok`）的映像，也可以在後面加完整的提交雜湊，改用那一版的。全部沒問題時印出 `settings ok`，
-接著幾行說明開了什麼（環境、網站網址、哪些登入方式、圖片儲存、資料庫連線數、有沒有代理；不印任何密鑰）；有問題就一行一個全部列出，結束碼 1。
+接著幾行說明開了什麼（環境、網站網址、哪些登入方式、圖片儲存、資料庫連線數、有沒有代理、寄信、Discord 頻道；不印任何密鑰）；有問題就一行一個全部列出，結束碼 1。
 被拒絕時（不論是這個指令，還是 Deploy 的那次工作：Actions 的紀錄裡看得到同樣的幾行，工作標為失敗）：照那幾行改 `.env`，再跑一次 `check-settings.sh`，印出 `settings ok` 再部署。
-網站沒有受影響；`deployed.log` 多一行 `<雜湊> failed: the settings in .env were refused …`，所以 `status.sh` 的 `deployed version` 在下一次部署成功之前會是 ATTENTION
+網站沒有受影響。`check-settings.sh` 不寫任何紀錄。被拒絕的是部署（`deploy.sh`）時，`deployed.log` 多一行 `<雜湊> failed: the settings in .env were refused …`（行的格式不對時是 `the lines in .env were refused`），所以 `status.sh` 的 `deployed version` 在下一次部署成功之前會是 ATTENTION
 （寫的是最後一次部署失敗，網站還是原來那一版）：這是對的，因為新的設定還沒有生效。
 **它查不出的**：格式正確、但其實不對的值（打錯的密鑰、不存在的桶、與資料庫不符的密碼、沒有開通的登入應用程式）。它們要到網站真的用到時才看得出來。
 退回到沒有這個檢查的舊版時，`deploy.sh` 會印 `NOTE: this version has no settings check` 並照舊往下做。
@@ -605,7 +592,7 @@ systemctl --user status 'buygo*'
 - `buygo-api` 的紀錄每分鐘重複 `Settling bundles failed`，訊息裡是同一個團購與套組 ID：那一套的資料壞了（主人沒有訂單，或認領超過每套的數量）。這個團購整批不會結算，手動截止與封存也會失敗，直到把那一套改正。
 - 全部停掉、全部啟動：`systemctl --user stop buygo-pod`、`systemctl --user start buygo-pod`。不要用 `podman stop`，systemd 會再把它啟動。
 - PostgreSQL 的小版更新：`deploy.sh` 每次都會拉新的映像，但資料庫不會因此重啟；`systemctl --user restart buygo-pod` 或主機重開之後才換上。
-- 舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`podman image prune -a --filter until=720h`。
+- 舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`podman image prune -a --filter until=720h`。`-a` 會連沒有容器在用的其他映像一起刪（`until` 比的是映像建立的時間），腳本用的 aws-cli 映像可能在內；刪掉之後到下一次備份把它拉回來之前，`status.sh` 的 `pictures stored` 是 ATTENTION。
 - **每週**跑一次 `/opt/buygo/deploy/status.sh`，要印出 `all ok`（〈[每週看一次](#每週看一次statussh)〉）。每個月再多做一件事：手動看備份桶（〈[備份與還原](#備份與還原)〉）。
 
 ### Cloudflare 的位址
@@ -630,7 +617,7 @@ Caddy 只相信它們說的訪客位址（`deploy.sh` 把清單寫進 `buygo-web
    不合格的清單記 `refused` 與原因，什麼都不動。
 4. 和使用中的一樣就記 `unchanged`；不一樣時先換防火牆（失敗就把舊的放回去，記 `failed`），再換 `/etc/buygo/cloudflare-ips.txt`，
    再換 Caddy：以 `deploy` 的身分執行寫死在腳本裡的指令，先用 `caddy validate` 確認 Caddy 接受，改 `env/web.env` 的那一行，重啟 `buygo-web`
-   （網站中斷幾秒，所以只在清單變了的時候，而且在半夜）。有部署正在跑時等它跑完。記 `changed: added …; removed …`。
+   （網站中斷幾秒，所以只在清單變了的時候，而且在半夜）。有經由 Actions 的部署正在跑時等它跑完（在主機上手動跑的 `deploy.sh` 不拿這個鎖）。記 `changed: added …; removed …`。
 5. 每次都把防火牆（執行中與永久的設定）與執行中的 Caddy 和清單比一次，不一樣就補上。所以換到一半失敗時（例如防火牆換好了、Caddy 沒有：
    新範圍進得來，但 Caddy 還不相信它們說的訪客位址），下一次會補完；記 `failed` 時那一行會寫出現在是什麼狀態。
 
@@ -717,7 +704,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
   Cloudflare 的「完全（嚴格）」就連不上來源。
 - **Cloudflare 的位址那一項只看紀錄**：防火牆是不是 `cloudflare` 模式，要 root 才查得到，`status.sh` 不用 root。所以不用另外判斷：最後一行是 `skipped`
   （防火牆不在 `cloudflare` 模式，例如[不經過 Cloudflare](#不經過-cloudflare)）時不看它多久沒跑；其他結果超過 9 天（每週一次，加兩天的餘裕）沒有新的一行就 ATTENTION。
-- **第一天**：部署之後、第一次備份之前，`last backup` 會是 `ATTENTION`（沒有備份），這不是故障；清單第 9 節手動跑完第一次備份就會變成 `OK`。
+- **第一天**：部署之後、第一次備份之前，`last backup` 會是 `ATTENTION`（沒有備份），圖片放 R2 時 `pictures stored` 也是（aws-cli 映像由第一次備份拉下來），這不是故障；清單第 9 節手動跑完第一次備份就會變成 `OK`。
   第一次手動跑 Cloudflare 位址更新（清單第 8 節）之前，`Cloudflare addresses` 也是沒有紀錄。照清單做完這兩步，之後第一次跑就是 `all ok`。
 - **它的限制**：主機掛了，它就跑不了，**沒有任何東西會通知你**，除非你去看。它也**看不到備份桶**：它只看 `backup.log` 說了什麼。
   所以每個月仍要手動對一次桶（〈[備份與還原](#備份與還原)〉）：`backup.log` 說 ok、桶裡卻沒有那個檔案，只有這樣才看得出來。
@@ -870,7 +857,7 @@ tail -n 20 /opt/buygo/deploy/backup.log
    ```
 
    一行一個 ID；什麼都沒印表示沒有，第 3a 步就不用做。
-3. 照最後一行的提示執行 `deploy.sh <雜湊>`，它會補上備份之後才有的遷移，並啟動 API。
+3. 照 `Restored.` 開頭那一行的提示執行 `deploy.sh <雜湊>`，它會補上備份之後才有的遷移，並啟動 API。
 
    3a. 第 2a 步的檔案裡有 ID 時，把那些帳號再刪一次（AU-20）：
 
@@ -921,6 +908,7 @@ tail -n 20 /opt/buygo/deploy/backup.log
 3. 第 6 節：`.env` 從範本開始，`DB_PASSWORD` 用新的隨機值，其餘用密碼管理工具裡的值；`BUYGO_COOKIE_KEY` 新舊都可以。`/opt/buygo/sites/` 的檔案放回去。
 4. 第 7 節：GitHub 的三個 secret 換成新主機的（IP、known hosts；部署金鑰換了的話也換它）。
 5. 第 8 節：**先部署一個版本**（版本的找法見上表 `deployed.log` 那一行）。這會建好單元檔與空的資料庫，下一步的還原需要它們。
+   部署完照清單第 8 節手動跑一次 Cloudflare 位址的工作（管理者）：`sudo systemctl start buygo-cloudflare-ips.service`。沒跑過時 `cloudflare-ips.log` 是空的，`status.sh` 的 `Cloudflare addresses` 是 ATTENTION；不經過 Cloudflare（`direct`）也一樣要跑，它記 `skipped`，算 OK。
 6. 取得備份：Cloudflare 儀表板 → R2 object storage → 備份桶 → Objects，下載最新的 `buygo-<UTC 時間>.dump`（名字裡的時間就是備份的時間：那之後的資料救不回來）。
    儀表板下載不了時，臨時建一把唯讀金鑰，用完就刪。再放到新主機，屬於 `deploy`：
 
@@ -930,11 +918,11 @@ tail -n 20 /opt/buygo/deploy/backup.log
    ```
 
 7. 還原：（deploy）`/opt/buygo/deploy/restore.sh /home/deploy/buygo-<時間>.dump`，輸入 `RESTORE`。它會停掉 API，存下現在（空的）資料庫，再匯入。
-8. 照它最後一行的提示執行 `deploy.sh <雜湊>`（雜湊是第 5 步部署的那一版）。
+8. 照它印出的 `Restored.` 開頭那一行的提示執行 `deploy.sh <雜湊>`（雜湊是第 5 步部署的那一版）。
 9. 自己存圖片的話先跑 `/opt/buygo/deploy/restore-images.sh`（〈[自己存圖片](#自己存圖片)〉）。然後（兩種都要）`/opt/buygo/deploy/prune-images.sh --apply`
    （〈[還原資料庫之後](#還原資料庫之後)〉）。在它成功之前，`status.sh` 的 `pictures clean-up` 是 ATTENTION，下一步不會出現 `all ok`。然後 `podman exec buygo-api admin make-previews --apply`（〈[補做連結預覽的圖](#補做連結預覽的圖)〉）。
 10. 備份：設好 crontab（清單第 9 節）並手動跑一次 `/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`，讓桶裡有新主機自己的備份。
-    跑 `/opt/buygo/deploy/status.sh`：**在這次備份之前**，`last backup` 一項是 ATTENTION（新主機的 `backup.log` 是空的），其他都是 OK；跑完備份後最後一行是 `all ok`。
+    跑 `/opt/buygo/deploy/status.sh`：**在這次備份之前**，`last backup` 是 ATTENTION（新主機的 `backup.log` 是空的），圖片放 R2 時 `pictures stored` 也是（新主機還沒拉過 aws-cli 映像，第一次備份才拉），其他項目是 OK；跑完備份後最後一行是 `all ok`。
 11. 刪掉主機上的 `.dump`（有個人資料）。
 12. **備份之後刪除自己帳號的人會回來，而這時沒有辦法知道是誰**：舊主機不在了，沒有比備份新的資料庫可以比對（上面的 2a、3a 兩步做不了；新主機現在的 `before-restore-….dump` 是空的資料庫）。
     他們的帳號留著，只能等他們自己再聯絡你。舊主機還活著的搬家（不是全毀）就不同：先在舊主機跑 `backup.sh`、停掉它的 API（`systemctl --user stop buygo-api`），

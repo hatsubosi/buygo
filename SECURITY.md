@@ -43,11 +43,12 @@ demo or test data when you can.
 
 ## Notes for people who run a site
 
-- Secrets live only in `deploy/.env` (local stack) or `/opt/buygo/deploy/.env` with mode `600` (production). They are never committed;
+- Secrets live only in `deploy/.env` (local stack) or `/opt/buygo/deploy/.env` with mode `600` (production). On the production host the deployment scripts also write
+  the passwords and keys into the containers' settings files in `/opt/buygo/deploy/env/` (`umask 077`). Secrets are never committed;
   CI runs gitleaks. The backup bucket has its own key and must stay private. The GitHub Actions secrets for deployment hold
   an SSH key and the host's address, not application secrets. Details: [deploy/README.md](deploy/README.md) (Traditional Chinese).
 - The dev login (`BUYGO_DEV_LOGIN=true`, only accepted when `APP_ENV=development`) lets anyone sign in as any user, including the
-  system administrator. Use it only on your own machine. The API refuses to start with it set when `APP_ENV` is not `development`; never expose a stack
+  system administrator. Use it only on your own machine. The API refuses to start with it set to `true` when `APP_ENV` is not `development`; never expose a stack
   that has it on to the internet.
 - Set `BUYGO_COOKIE_KEY` (`openssl rand -base64 32`) and keep it identical on every API instance.
 - Keep the host's ports 8080, 8443 and 5432 closed to the outside; `deploy/firewall.sh` opens only 80 and 443.
