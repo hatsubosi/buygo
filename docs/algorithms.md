@@ -57,7 +57,7 @@
 | `DeleteProduct`、`UpdateProduct`（含刪規格） | 團購列 `FOR SHARE`，再依 ID 由小到大 `FOR UPDATE` 鎖住這項商品的**全部**規格列（`lockProduct`），之後才讀、查有沒有明細（PR-05） | 改商品、刪規格與同時的下單 |
 | `CreateProduct`、`CreateProducts` | 交易一開始 `FOR SHARE` 鎖團購列，之後才讀團購 | 新增商品與改設定、改狀態同時發生 |
 | `RepriceOrders` | 團購列 `FOR SHARE` → 全部規格 → 全部訂單（各依 ID `FOR UPDATE`） | 重新計價與改設定、下單同時發生 |
-| `AdvanceStatus`、`FailSpecItems` | 寫入時團購列 `FOR SHARE`，再 `FOR UPDATE` 鎖規格列 | 移動明細與改設定、下單同時發生 |
+| `AdvanceStatus`、`FailSpecItems` | 寫入時團購列 `FOR SHARE`，再 `FOR UPDATE` 鎖規格列，再依 ID `FOR KEY SHARE` 鎖這些規格在來源狀態有明細的訂單列（A-7） | 移動明細與改設定、下單同時發生 |
 | `FailOrderItem`、`MarkOrderDelivered`、`CancelOrder` | 團購列 `FOR SHARE` → 規格列 `FOR UPDATE` → 訂單列（`FailOrderItem` 是 `FOR KEY SHARE`，另外兩個 `FOR UPDATE`） | 明細的寫入與改設定、下單同時發生 |
 | 費用的寫入（建立、修改、刪除、確認與取消確認分攤） | 團購列 `FOR SHARE`（`group_buy_costs` 的列在建立以外另外 `FOR UPDATE`） | 費用與改設定同時發生 |
 | `TransferGroupBuy`、`CreateManagerInvite`、`RemoveManager`、`AddManagersFromFavorites`、`SetGroupBuyDiscordWebhook` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才檢查 | 轉移、管理員與設定的寫入互相同時發生 |
@@ -118,6 +118,7 @@ effective_status(gb, now):
 - `UpdateGroupBuy` 在鎖住團購列之後，依這個順序檢查，回第一個不符的（1 到 7 都是 `FailedPrecondition`、沒有 reason，訊息直接顯示給主辦人）：
   1. 已封存 → 拒絕（上面那一條）。
   2. GB-18：存的狀態是開放中、實際已截止，而新的截止時間為空或在未來 → 拒絕。
+     這一項之後、下一項之前檢查封面圖片的鍵（A-16b；不符回的是那一節寫的錯誤，不是 `FailedPrecondition`）。
   3. GB-17、BD-06、PX-34：已有明細、開過套組、或有待審核的提出（依此順序），而計價方式或來源幣別變了 → 拒絕。
   4. VP-09：團購設了 VIP 匯率而來源幣別變了 → 拒絕，訊息「請先清掉 VIP 匯率」。排在 GB-17 之後：已經有人下單時，清掉匯率也改不了幣別。
   5. PR-12：新的計價方式是整單結算、原本不是，而這個團購有任何商品的 `exchange_rate` 或 `rounding_method` 非空 →
@@ -285,7 +286,7 @@ UpdateProduct(product_id, product, specs)：
 - 來源幣別 `source_currency`（團購與模板）：必須是三個大寫英文字母（`^[A-Z]{3}$`，ISO 4217 的寫法），可以是 `TWD`；不合就 `InvalidArgument`，不自動轉大寫。資料表也有同樣的 CHECK。
 - **金額上限**（2026-12-09 決定）：每一筆台幣金額的絕對值最多 1,000,000,000 元（`money.MaxAmount`）。適用於換算後的價格（新增、修改、批次新增商品，以及改匯率或進位時重算的每一個商品；超過就整筆拒絕，不重算）、取貨運費、會員與管理員的付款金額、加減項，之後的費用與整單結算的單價也照這條。超過一律 `InvalidArgument`。
   單價有上限還不夠：價格乘上數量也要有界，所以另外有兩條（2026-12-18 決定）：一張訂單或一張報名的一個項目最多 100,000 個（`groupbuy.MaxLineQuantity`、`event.MaxItemQuantity`，OR-20、RG-16），
-  一張訂單的商品金額加代購費（`goods + proxy_fee`，A-5）、一張報名的合計也最多 `money.MaxAmount`（OR-21、RG-17）；訂單只在這次寫入有新增明細時檢查。檢查通過的當下，一張訂單的商品金額加代購費、一張報名的合計都不超過 10 億；之後的改價可能讓訂單超過（見下）。
+  一張訂單的商品金額加代購費（`goods + proxy_fee`，A-5）、一張報名的合計也最多 `money.MaxAmount`（OR-21、RG-17）；訂單在這次寫入有新增明細時檢查；成為一套的主人（開套、指定或換主人）時沒有新增明細也檢查，用 BD-14 的最壞情況。檢查通過的當下，一張訂單的商品金額加代購費、一張報名的合計都不超過 10 億；之後的改價可能讓訂單超過（見下）。
   這些檢查在儲存的交易裡、成員自己存與管理員代為調整共用同一段程式（`applyWants`、`applySeats`），不另外加鎖。
   已經存在的訂單不重新檢查：重新計價（A-10）、改匯率或進位、改商品價格都不看這個上限，所以這些動作之後訂單可能超過；超過的訂單只能被縮小，不能再增加明細。
 
@@ -396,7 +397,7 @@ type 必須是該團購 pickup_options 裡有的；不是 → 拒絕（InvalidAr
 type 與目前的不同（或原本沒選）→ order.pickup_type = type；order.shipping_fee = 該 pickup_option 目前的 fee
 type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改運費，不影響已經選好的人）
 清掉不屬於這個 type 的欄位（例如從宅配改成自取要清地址）
-存完的 type 不是店到店 → pickup_external_done_at 清成 NULL
+存完的 type 不是店到店 → pickup_external_done_at 清成 NULL（UpdateMyPickup 與 SetOrderPickup；SaveMyOrder 帶取貨方式時不清這一欄）
 ```
 
 使用者端另有檢查：團購已封存，或訂單已有任何明細是發送完成 → 拒絕（PK-06，`FailedPrecondition`，沒有 reason；封存時連「我已填好」也拒絕）。管理端不檢查。
@@ -586,7 +587,7 @@ allocate(tx, lines, from, to, write):
 
 ```
 交易開始
-  由 order_id 查到團購，檢查權限（AZ-01）；已封存 → 拒絕（FailedPrecondition）
+  由 order_id 查到團購，團購列 FOR SHARE；檢查權限（AZ-01）；已封存 → 拒絕（FailedPrecondition）
   讀這張訂單的明細，取得所有明細碰到的規格；依 spec_id 由小到大 FOR UPDATE 鎖住
   order = SELECT ... FOR UPDATE
   targets = 請求有列 order_item_ids → 那些明細（重複 → InvalidArgument；不屬於這張訂單 → NotFound）

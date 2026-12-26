@@ -134,13 +134,13 @@ A-20 in [algorithms.md](algorithms.md).
 
 There is no job runner. Each API process runs these loops itself (`cmd/server/main.go`), each once on start and then at its interval:
 
-| Every    | Work                                                                                                                              |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 1 minute | send due mail                                                                                                                     |
-| 1 minute | post due channel messages                                                                                                         |
-| 1 minute | scan deadlines, when mail or channel messages are on                                                                              |
-| 1 minute | settle bundles that are due                                                                                                       |
-| 24 hours | delete expired sessions and invites, clear the personal data of what was archived 90 days ago, purge old notification and mail rows |
+| Every    | Work                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 minute | send due mail                                                                                                                                                 |
+| 1 minute | post due channel messages                                                                                                                                     |
+| 1 minute | scan deadlines, when mail or channel messages are on                                                                                                          |
+| 1 minute | settle bundles that are due                                                                                                                                   |
+| 24 hours | delete expired sessions and invites, clear the personal data of what was archived 90 days ago, purge old notification and mail rows and expired email changes |
 
 Several instances may run them at the same time.
 
