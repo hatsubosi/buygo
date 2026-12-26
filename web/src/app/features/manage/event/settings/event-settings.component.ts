@@ -225,6 +225,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
   );
   protected readonly saveWebhook = (url: string) =>
     this.events.setDiscordWebhook(this.id ?? '', url);
+  protected readonly testWebhook = () => this.events.sendDiscordTest(this.id ?? '');
 
   /** Open parts, unsaved changes, fields behind 「加上⋯」. A new event starts with what has to be filled in open. */
   protected readonly parts = new SettingsParts<Part>({

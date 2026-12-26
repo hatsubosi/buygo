@@ -131,6 +131,12 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc SetGroupBuyDiscordWebhook(SetGroupBuyDiscordWebhookRequest) returns (SetGroupBuyDiscordWebhookResponse);
 
+  // SendGroupBuyDiscordTest sends one test message to the group buy's Discord channel (rule NT-32).
+  // The request carries no address: it posts to the stored one.
+  // Not for access tokens (rule TK-05).
+  // Access: Authenticated (creator or manager)
+  rpc SendGroupBuyDiscordTest(SendGroupBuyDiscordTestRequest) returns (SendGroupBuyDiscordTestResponse);
+
   // UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy.
   // Access: Authenticated (creator or manager; archive and restore: creator only)
   rpc UpdateGroupBuyStatus(UpdateGroupBuyStatusRequest) returns (UpdateGroupBuyStatusResponse);
@@ -814,6 +820,14 @@ message SetGroupBuyDiscordWebhookRequest {
 }
 
 message SetGroupBuyDiscordWebhookResponse {
+  GroupBuy group_buy = 1;
+}
+
+message SendGroupBuyDiscordTestRequest {
+  string id = 1;
+}
+
+message SendGroupBuyDiscordTestResponse {
   GroupBuy group_buy = 1;
 }
 

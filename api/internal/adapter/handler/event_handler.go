@@ -133,6 +133,17 @@ func (h *EventHandler) SetEventDiscordWebhook(ctx context.Context, req *connect.
 	return connect.NewResponse(&v1.SetEventDiscordWebhookResponse{Event: toProtoEvent(v, h.images)}), nil
 }
 
+func (h *EventHandler) SendEventDiscordTest(ctx context.Context, req *connect.Request[v1.SendEventDiscordTestRequest]) (*connect.Response[v1.SendEventDiscordTestResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.SendDiscordTest(ctx, req.Msg.Id)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.SendEventDiscordTestResponse{Event: toProtoEvent(v, h.images)}), nil
+}
+
 func (h *EventHandler) UpdateEventStatus(ctx context.Context, req *connect.Request[v1.UpdateEventStatusRequest]) (*connect.Response[v1.UpdateEventStatusResponse], error) {
 	if err := checkID(req.Msg.Id); err != nil {
 		return nil, err

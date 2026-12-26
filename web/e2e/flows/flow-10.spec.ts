@@ -304,6 +304,13 @@ test('flow 10: addresses, letters and channel messages', async ({ browser, baseU
   await expect(address).toHaveValue('');
   expect(await host.content()).not.toContain(token);
 
+  // A test message goes to the stored address.
+  await block.getByRole('button', { name: '試發一則' }).click();
+  const tried = await nextPost('the test message');
+  expect(tried.path).toBe('/api/webhooks/123456789012345678');
+  expect(tried.body.content).toContain('試發，');
+  await expect(host.getByText('已發到頻道')).toBeVisible();
+
   // Only signed-in people read the page, yet the channel is told.
   const warning = block.getByText('這一頁只有登入的人看得到，但頻道裡的人仍會看到名稱和連結。');
   await expect(warning).toHaveCount(0);

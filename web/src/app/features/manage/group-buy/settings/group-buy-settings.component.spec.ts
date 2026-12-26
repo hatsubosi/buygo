@@ -107,6 +107,7 @@ async function setup(o: Options = {}) {
     addManagersFromFavorites: vi.fn().mockResolvedValue([]),
     updateStatus: vi.fn(),
     setDiscordWebhook: vi.fn().mockResolvedValue(undefined),
+    sendDiscordTest: vi.fn().mockResolvedValue({ discordWebhookFailed: false }),
     deleteGroupBuy: vi.fn().mockResolvedValue(undefined),
     listRateRoundingTemplates: vi.fn().mockResolvedValue([]),
     listVips: vi.fn().mockResolvedValue(o.vips ?? []),
@@ -1294,6 +1295,19 @@ describe('the Discord channel on the group buy settings page (NT-25)', () => {
     );
     expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(2);
     expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('sends a test message by its own call and reads the page again', async () => {
+    const t = await setup({ gb: groupBuy({ discordEnabled: true, discordWebhookSet: true }) });
+    must(
+      Array.from(block(t.el)?.querySelectorAll('button') ?? []).find(
+        (b) => b.textContent?.trim() === '試發一則',
+      ),
+    ).click();
+    await t.settle();
+    expect(t.groupBuys.sendDiscordTest).toHaveBeenCalledWith('g1');
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(2);
+    expect(t.toast.show).toHaveBeenCalledWith('已發到頻道');
   });
 
   it('says the state the server reports', async () => {

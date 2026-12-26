@@ -837,7 +837,7 @@ mode == login：
 - 請求帶了 `Authorization` 標頭就只走權杖驗證，不看 Cookie：不是 `Bearer bgo_…` 的格式、找不到、已撤銷、已過期 → `Unauthenticated`
   （不會退回去用 Cookie）。
 - 通過後讀使用者（角色、停權）。`last_used_at` 距今超過 1 分鐘才更新。
-- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`、`RequestEmailConfirmation`、`ConfirmEmail`、`UpdateNotificationSettings`、`SetGroupBuyDiscordWebhook`、`SetEventDiscordWebhook`，以及所有「限系統管理員」的 RPC。
+- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`、`RequestEmailConfirmation`、`ConfirmEmail`、`UpdateNotificationSettings`、`SetGroupBuyDiscordWebhook`、`SetEventDiscordWebhook`、`SendGroupBuyDiscordTest`、`SendEventDiscordTest`，以及所有「限系統管理員」的 RPC。
   做法：攔截器把「這次是用權杖」記在身分裡；前面那幾個 RPC 在 service 開頭檢查（團購與活動的在 `checkSession`，查任何資料之前就回 `PermissionDenied`），「限系統管理員」那一級在攔截器直接擋。
   轉移與從常用管理員加人都不需要對方同意，邀請連結誰都能接受，權杖外流不能因此把團購送給別人或加進管理員。`RemoveManager`、`RevokeManagerInvite` 與 `UpdateMe`、`RevokeAccessToken` 仍可用權杖呼叫。
 - 請求日誌不可以記 `Authorization` 與 `Cookie` 標頭。
@@ -1421,6 +1421,7 @@ id 不是 36 字的 uuid → 204，不查資料庫
 - 發送的迴圈每分鐘一次，和寄信的迴圈互不等待；一次一句話認領一則（`FOR UPDATE SKIP LOCKED`、5 分鐘租約），不合併，沒有每日額度。先放棄建立超過 3 天的列（和寄信相同，不分種類）。
 - 送之前重讀團購或活動；送出用自己的 `http.Client`（不跟隨轉址、10 秒、回應讀 64 KiB），內容帶 `allowed_mentions: {"parse": []}`。結果依 NT-27 寫回；`gave_up` 之前先 `UPDATE … SET discord_webhook_failed_at WHERE id = ? AND discord_webhook_url = <剛才用的>`。
 - 錯誤與紀錄只有團購或活動的 id、種類與狀態碼。
+- 試發（NT-32）不經過寄件匣。依序：登入與權杖、網站有開、不上鎖讀團購或活動查權限與封存、用迴圈那一句讀網址與失效標記、拿間隔的次數（`memory.NewRateLimiter(0.1, 1, …)`，以 id 為鍵，記在各個行程的記憶體）、送出。送出時沒有開著的交易或資料列鎖。成功不寫任何東西；被拒絕寫失效標記（`WHERE … discord_webhook_url = <剛才用的>`），再讀一次網址，已經不是剛才用的（或那一列不在了）就回 `FailedPrecondition`「網址剛換過，請再試發一次」；要求晚點、403、5xx 或沒有回應不寫任何東西。送完重讀一次團購或活動當回應。
 
 **截止的掃描**（NT-28）：每分鐘先不上鎖找出候選（走 `(status, 截止時間)` 的索引），一個一個各開交易：
 `SELECT … WHERE id = ? AND <同樣的條件> FOR NO KEY UPDATE SKIP LOCKED`，拿不到就下一分鐘再來；寫下標記、再把要記的列寫進寄件匣（最後一層鎖）。兩個程序同時掃，每個截止時間只有一個做到。

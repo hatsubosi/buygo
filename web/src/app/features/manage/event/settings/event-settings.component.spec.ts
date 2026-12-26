@@ -122,6 +122,7 @@ async function setup(o: Options = {}) {
     addManagersFromFavorites: vi.fn().mockResolvedValue([]),
     updateStatus: vi.fn(),
     setDiscordWebhook: vi.fn().mockResolvedValue(undefined),
+    sendDiscordTest: vi.fn().mockResolvedValue({ discordWebhookFailed: false }),
     deleteEvent: vi.fn().mockResolvedValue(undefined),
   };
   const opened: { component: unknown; data: unknown }[] = [];
@@ -969,6 +970,19 @@ describe('the Discord channel on the event settings page (NT-25)', () => {
     );
     expect(t.events.getEvent).toHaveBeenCalledTimes(2);
     expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('sends a test message by its own call and reads the page again', async () => {
+    const t = await setup({ ev: event({ discordEnabled: true, discordWebhookSet: true }) });
+    must(
+      Array.from(block(t.el)?.querySelectorAll('button') ?? []).find(
+        (b) => b.textContent?.trim() === '試發一則',
+      ),
+    ).click();
+    await t.settle();
+    expect(t.events.sendDiscordTest).toHaveBeenCalledWith('e1');
+    expect(t.events.getEvent).toHaveBeenCalledTimes(2);
+    expect(t.toast.show).toHaveBeenCalledWith('已發到頻道');
   });
 
   it('says the state the server reports', async () => {

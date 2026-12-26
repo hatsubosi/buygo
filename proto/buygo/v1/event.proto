@@ -51,6 +51,12 @@ service EventService {
   // Access: Authenticated (creator or manager)
   rpc SetEventDiscordWebhook(SetEventDiscordWebhookRequest) returns (SetEventDiscordWebhookResponse);
 
+  // SendEventDiscordTest sends one test message to the event's Discord channel (rule NT-32).
+  // The request carries no address: it posts to the stored one.
+  // Not for access tokens (rule TK-05).
+  // Access: Authenticated (creator or manager)
+  rpc SendEventDiscordTest(SendEventDiscordTestRequest) returns (SendEventDiscordTestResponse);
+
   // UpdateEventStatus opens, closes, reopens, archives or restores an event.
   // Access: Authenticated (creator or manager; archive and restore: creator only)
   rpc UpdateEventStatus(UpdateEventStatusRequest) returns (UpdateEventStatusResponse);
@@ -360,6 +366,14 @@ message SetEventDiscordWebhookRequest {
 }
 
 message SetEventDiscordWebhookResponse {
+  Event event = 1;
+}
+
+message SendEventDiscordTestRequest {
+  string id = 1;
+}
+
+message SendEventDiscordTestResponse {
   Event event = 1;
 }
 

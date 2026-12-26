@@ -204,6 +204,11 @@ export class EventService {
     await this.client.setEventDiscordWebhook({ id, webhookUrl });
   }
 
+  /** Sends one test message to the stored channel (NT-32). */
+  async sendDiscordTest(id: string): Promise<Event> {
+    return required((await this.client.sendEventDiscordTest({ id })).event);
+  }
+
   /** Removes a manager; a manager may remove themself. */
   async removeManager(eventId: string, userId: string): Promise<void> {
     await this.client.removeEventManager({ eventId, userId });

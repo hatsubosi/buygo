@@ -52,6 +52,9 @@ const (
 	// EventServiceSetEventDiscordWebhookProcedure is the fully-qualified name of the EventService's
 	// SetEventDiscordWebhook RPC.
 	EventServiceSetEventDiscordWebhookProcedure = "/buygo.v1.EventService/SetEventDiscordWebhook"
+	// EventServiceSendEventDiscordTestProcedure is the fully-qualified name of the EventService's
+	// SendEventDiscordTest RPC.
+	EventServiceSendEventDiscordTestProcedure = "/buygo.v1.EventService/SendEventDiscordTest"
 	// EventServiceUpdateEventStatusProcedure is the fully-qualified name of the EventService's
 	// UpdateEventStatus RPC.
 	EventServiceUpdateEventStatusProcedure = "/buygo.v1.EventService/UpdateEventStatus"
@@ -163,6 +166,11 @@ type EventServiceClient interface {
 	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator or manager)
 	SetEventDiscordWebhook(context.Context, *connect.Request[v1.SetEventDiscordWebhookRequest]) (*connect.Response[v1.SetEventDiscordWebhookResponse], error)
+	// SendEventDiscordTest sends one test message to the event's Discord channel (rule NT-32).
+	// The request carries no address: it posts to the stored one.
+	// Not for access tokens (rule TK-05).
+	// Access: Authenticated (creator or manager)
+	SendEventDiscordTest(context.Context, *connect.Request[v1.SendEventDiscordTestRequest]) (*connect.Response[v1.SendEventDiscordTestResponse], error)
 	// UpdateEventStatus opens, closes, reopens, archives or restores an event.
 	// Access: Authenticated (creator or manager; archive and restore: creator only)
 	UpdateEventStatus(context.Context, *connect.Request[v1.UpdateEventStatusRequest]) (*connect.Response[v1.UpdateEventStatusResponse], error)
@@ -314,6 +322,12 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+EventServiceSetEventDiscordWebhookProcedure,
 			connect.WithSchema(eventServiceMethods.ByName("SetEventDiscordWebhook")),
+			connect.WithClientOptions(opts...),
+		),
+		sendEventDiscordTest: connect.NewClient[v1.SendEventDiscordTestRequest, v1.SendEventDiscordTestResponse](
+			httpClient,
+			baseURL+EventServiceSendEventDiscordTestProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("SendEventDiscordTest")),
 			connect.WithClientOptions(opts...),
 		),
 		updateEventStatus: connect.NewClient[v1.UpdateEventStatusRequest, v1.UpdateEventStatusResponse](
@@ -478,6 +492,7 @@ type eventServiceClient struct {
 	listAllEvents                 *connect.Client[v1.ListAllEventsRequest, v1.ListAllEventsResponse]
 	updateEvent                   *connect.Client[v1.UpdateEventRequest, v1.UpdateEventResponse]
 	setEventDiscordWebhook        *connect.Client[v1.SetEventDiscordWebhookRequest, v1.SetEventDiscordWebhookResponse]
+	sendEventDiscordTest          *connect.Client[v1.SendEventDiscordTestRequest, v1.SendEventDiscordTestResponse]
 	updateEventStatus             *connect.Client[v1.UpdateEventStatusRequest, v1.UpdateEventStatusResponse]
 	deleteEvent                   *connect.Client[v1.DeleteEventRequest, v1.DeleteEventResponse]
 	transferEvent                 *connect.Client[v1.TransferEventRequest, v1.TransferEventResponse]
@@ -538,6 +553,11 @@ func (c *eventServiceClient) UpdateEvent(ctx context.Context, req *connect.Reque
 // SetEventDiscordWebhook calls buygo.v1.EventService.SetEventDiscordWebhook.
 func (c *eventServiceClient) SetEventDiscordWebhook(ctx context.Context, req *connect.Request[v1.SetEventDiscordWebhookRequest]) (*connect.Response[v1.SetEventDiscordWebhookResponse], error) {
 	return c.setEventDiscordWebhook.CallUnary(ctx, req)
+}
+
+// SendEventDiscordTest calls buygo.v1.EventService.SendEventDiscordTest.
+func (c *eventServiceClient) SendEventDiscordTest(ctx context.Context, req *connect.Request[v1.SendEventDiscordTestRequest]) (*connect.Response[v1.SendEventDiscordTestResponse], error) {
+	return c.sendEventDiscordTest.CallUnary(ctx, req)
 }
 
 // UpdateEventStatus calls buygo.v1.EventService.UpdateEventStatus.
@@ -699,6 +719,11 @@ type EventServiceHandler interface {
 	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator or manager)
 	SetEventDiscordWebhook(context.Context, *connect.Request[v1.SetEventDiscordWebhookRequest]) (*connect.Response[v1.SetEventDiscordWebhookResponse], error)
+	// SendEventDiscordTest sends one test message to the event's Discord channel (rule NT-32).
+	// The request carries no address: it posts to the stored one.
+	// Not for access tokens (rule TK-05).
+	// Access: Authenticated (creator or manager)
+	SendEventDiscordTest(context.Context, *connect.Request[v1.SendEventDiscordTestRequest]) (*connect.Response[v1.SendEventDiscordTestResponse], error)
 	// UpdateEventStatus opens, closes, reopens, archives or restores an event.
 	// Access: Authenticated (creator or manager; archive and restore: creator only)
 	UpdateEventStatus(context.Context, *connect.Request[v1.UpdateEventStatusRequest]) (*connect.Response[v1.UpdateEventStatusResponse], error)
@@ -846,6 +871,12 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		EventServiceSetEventDiscordWebhookProcedure,
 		svc.SetEventDiscordWebhook,
 		connect.WithSchema(eventServiceMethods.ByName("SetEventDiscordWebhook")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceSendEventDiscordTestHandler := connect.NewUnaryHandler(
+		EventServiceSendEventDiscordTestProcedure,
+		svc.SendEventDiscordTest,
+		connect.WithSchema(eventServiceMethods.ByName("SendEventDiscordTest")),
 		connect.WithHandlerOptions(opts...),
 	)
 	eventServiceUpdateEventStatusHandler := connect.NewUnaryHandler(
@@ -1014,6 +1045,8 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceUpdateEventHandler.ServeHTTP(w, r)
 		case EventServiceSetEventDiscordWebhookProcedure:
 			eventServiceSetEventDiscordWebhookHandler.ServeHTTP(w, r)
+		case EventServiceSendEventDiscordTestProcedure:
+			eventServiceSendEventDiscordTestHandler.ServeHTTP(w, r)
 		case EventServiceUpdateEventStatusProcedure:
 			eventServiceUpdateEventStatusHandler.ServeHTTP(w, r)
 		case EventServiceDeleteEventProcedure:
@@ -1099,6 +1132,10 @@ func (UnimplementedEventServiceHandler) UpdateEvent(context.Context, *connect.Re
 
 func (UnimplementedEventServiceHandler) SetEventDiscordWebhook(context.Context, *connect.Request[v1.SetEventDiscordWebhookRequest]) (*connect.Response[v1.SetEventDiscordWebhookResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.SetEventDiscordWebhook is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) SendEventDiscordTest(context.Context, *connect.Request[v1.SendEventDiscordTestRequest]) (*connect.Response[v1.SendEventDiscordTestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.SendEventDiscordTest is not implemented"))
 }
 
 func (UnimplementedEventServiceHandler) UpdateEventStatus(context.Context, *connect.Request[v1.UpdateEventStatusRequest]) (*connect.Response[v1.UpdateEventStatusResponse], error) {

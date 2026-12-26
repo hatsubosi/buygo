@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
@@ -56,3 +58,58 @@ func TestRule_NT25_HandlerSetsTheWebhook(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(text), token)
 }
+
+// TestRule_NT32_HandlerSendsATest: both RPCs post to the stored address and
+// answer without it.
+func TestRule_NT32_HandlerSendsATest(t *testing.T) {
+	token := strings.Repeat("hookSECRET_-", 4)
+	url := "https://discord.com/api/webhooks/123456789012345678/" + token
+
+	db, _, ctx := newGBHandler(t)
+	clk := clock.New(handlerT0)
+	channel, err := service.NewChannelService(postgres.NewNotificationRepository(db), silentPoster{},
+		memory.NewRateLimiter(0.1, 1, clk.Now), clk.Now, "https://buygo.example")
+	require.NoError(t, err)
+	h := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now,
+		service.WithDiscord(channel)), testImages)
+	gb := createGBProto(t, h, ctx, settingsProto())
+	send := func(id string) (*connect.Response[v1.SendGroupBuyDiscordTestResponse], error) {
+		return h.SendGroupBuyDiscordTest(ctx, connect.NewRequest(&v1.SendGroupBuyDiscordTestRequest{Id: id}))
+	}
+	_, err = send("not-a-uuid")
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = send(gb.Id)
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	_, err = h.SetGroupBuyDiscordWebhook(ctx, connect.NewRequest(&v1.SetGroupBuyDiscordWebhookRequest{Id: gb.Id, WebhookUrl: url}))
+	require.NoError(t, err)
+	resp, err := send(gb.Id)
+	require.NoError(t, err)
+	assert.True(t, resp.Msg.GroupBuy.DiscordWebhookSet)
+	assert.False(t, resp.Msg.GroupBuy.DiscordWebhookFailed)
+	text, err := protojson.Marshal(resp.Msg)
+	require.NoError(t, err)
+	assert.NotContains(t, string(text), token)
+	_, err = send(gb.Id)
+	assert.Equal(t, connect.CodeResourceExhausted, connect.CodeOf(err))
+
+	eh := NewEventHandler(service.NewEventService(postgres.NewEventRepository(db), clk.Now,
+		service.WithEventDiscord(channel)), testImages)
+	created, err := eh.CreateEvent(ctx, connect.NewRequest(&v1.CreateEventRequest{Settings: eventSettingsProto()}))
+	require.NoError(t, err)
+	_, err = eh.SendEventDiscordTest(ctx, connect.NewRequest(&v1.SendEventDiscordTestRequest{Id: "x"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = eh.SetEventDiscordWebhook(ctx, connect.NewRequest(&v1.SetEventDiscordWebhookRequest{
+		Id: created.Msg.Event.Id, WebhookUrl: url}))
+	require.NoError(t, err)
+	evResp, err := eh.SendEventDiscordTest(ctx, connect.NewRequest(&v1.SendEventDiscordTestRequest{Id: created.Msg.Event.Id}))
+	require.NoError(t, err)
+	assert.True(t, evResp.Msg.Event.DiscordWebhookSet)
+	text, err = protojson.Marshal(evResp.Msg)
+	require.NoError(t, err)
+	assert.NotContains(t, string(text), token)
+}
+
+// silentPoster takes every message.
+type silentPoster struct{}
+
+func (silentPoster) Post(context.Context, string, string) error { return nil }

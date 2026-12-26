@@ -129,6 +129,17 @@ func (h *GroupBuyHandler) SetGroupBuyDiscordWebhook(ctx context.Context, req *co
 	return connect.NewResponse(&v1.SetGroupBuyDiscordWebhookResponse{GroupBuy: toProtoGroupBuy(v, h.images)}), nil
 }
 
+func (h *GroupBuyHandler) SendGroupBuyDiscordTest(ctx context.Context, req *connect.Request[v1.SendGroupBuyDiscordTestRequest]) (*connect.Response[v1.SendGroupBuyDiscordTestResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.SendDiscordTest(ctx, req.Msg.Id)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.SendGroupBuyDiscordTestResponse{GroupBuy: toProtoGroupBuy(v, h.images)}), nil
+}
+
 func (h *GroupBuyHandler) UpdateGroupBuyStatus(ctx context.Context, req *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error) {
 	if err := checkID(req.Msg.Id); err != nil {
 		return nil, err

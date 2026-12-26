@@ -22,6 +22,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/discord"
+	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -69,7 +70,7 @@ func newChannelEnv(t *testing.T) *channelEnv {
 	t.Cleanup(srv.Close)
 	e.client = discord.New(srv.URL)
 	var err error
-	e.svc, err = service.NewChannelService(e.repo, e.client, e.clk.Now, "https://buygo.example")
+	e.svc, err = service.NewChannelService(e.repo, e.client, memory.NewRateLimiter(0.1, 1, e.clk.Now), e.clk.Now, "https://buygo.example")
 	require.NoError(t, err)
 	return e
 }
@@ -527,7 +528,8 @@ func TestRule_NT27_SoonOnlyForTheDeadlineScanned(t *testing.T) {
 			scan(t, sh.scanner(true))
 			sh.clk.Advance(notify.Delay)
 			h := &heard{}
-			l, err := service.NewChannelService(postgres.NewNotificationRepository(sh.db), h, sh.clk.Now, "https://buygo.example")
+			l, err := service.NewChannelService(postgres.NewNotificationRepository(sh.db), h,
+				memory.NewRateLimiter(0.1, 1, sh.clk.Now), sh.clk.Now, "https://buygo.example")
 			require.NoError(t, err)
 			_, err = l.SendDue(context.Background())
 			require.NoError(t, err)
@@ -553,7 +555,8 @@ func TestRule_NT27_SoonOnlyForTheEventDeadlineScanned(t *testing.T) {
 			require.NoError(t, e.db.Exec(`UPDATE events SET registration_deadline = ? WHERE id = ?`, at.Add(c.later), e.evID).Error)
 			e.clk.Advance(notify.Delay)
 			h := &heard{}
-			l, err := service.NewChannelService(postgres.NewNotificationRepository(e.db), h, e.clk.Now, "https://buygo.example")
+			l, err := service.NewChannelService(postgres.NewNotificationRepository(e.db), h,
+				memory.NewRateLimiter(0.1, 1, e.clk.Now), e.clk.Now, "https://buygo.example")
 			require.NoError(t, err)
 			_, err = l.SendDue(context.Background())
 			require.NoError(t, err)

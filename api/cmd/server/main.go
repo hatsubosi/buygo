@@ -50,17 +50,24 @@ func mailWiring(cfg *settings.Settings, notifications *postgres.NotificationRepo
 	return mailSvc, []service.GroupBuyOption{service.WithMail()}, []service.EventOption{service.WithEventMail()}, nil
 }
 
+// testSendLimiter allows one test message per group buy or event every 10
+// seconds, counted in this process (NT-32).
+func testSendLimiter(now func() time.Time) *memory.RateLimiter {
+	return memory.NewRateLimiter(0.1, 1, now)
+}
+
 // channelWiring builds the Discord loop and has the writes of group buys and
 // events record channel messages; with the feature off it gives none (NT-31).
 func channelWiring(cfg *settings.Settings, notifications *postgres.NotificationRepository) (*service.ChannelService, []service.GroupBuyOption, []service.EventOption, error) {
 	if !cfg.Discord {
 		return nil, nil, nil, nil
 	}
-	svc, err := service.NewChannelService(notifications, discord.New(cfg.DiscordBase), time.Now, cfg.SiteOrigin)
+	svc, err := service.NewChannelService(notifications, discord.New(cfg.DiscordBase),
+		testSendLimiter(time.Now), time.Now, cfg.SiteOrigin)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return svc, []service.GroupBuyOption{service.WithDiscord()}, []service.EventOption{service.WithEventDiscord()}, nil
+	return svc, []service.GroupBuyOption{service.WithDiscord(svc)}, []service.EventOption{service.WithEventDiscord(svc)}, nil
 }
 
 // deadlineWiring is the deadline scan: nil with neither mail nor channel

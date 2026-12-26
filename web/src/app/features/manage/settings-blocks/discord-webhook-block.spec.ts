@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
+import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { DiscordWebhookBlockComponent } from './discord-webhook-block';
 
 const URL = 'https://discord.com/api/webhooks/1/abc';
@@ -13,13 +14,16 @@ function must<T>(value: T | null | undefined): T {
 
 function setup(inputs: { set?: boolean; failed?: boolean; signedInOnly?: boolean } = {}) {
   const save = vi.fn().mockResolvedValue(undefined);
+  const test = vi.fn().mockResolvedValue({ discordWebhookFailed: false });
   const fixture = TestBed.createComponent(DiscordWebhookBlockComponent);
+  const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
   const changed = vi.fn();
   fixture.componentInstance.changed.subscribe(changed);
   fixture.componentRef.setInput('set', inputs.set ?? false);
   fixture.componentRef.setInput('failed', inputs.failed ?? false);
   fixture.componentRef.setInput('signedInOnly', inputs.signedInOnly ?? false);
   fixture.componentRef.setInput('save', save);
+  fixture.componentRef.setInput('test', test);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   const input = () => must(el.querySelector<HTMLInputElement>('input'));
@@ -34,7 +38,7 @@ function setup(inputs: { set?: boolean; failed?: boolean; signedInOnly?: boolean
     fixture.detectChanges();
   };
   const text = () => el.textContent ?? '';
-  return { el, input, button, type, settle, text, save, changed };
+  return { el, input, button, type, settle, text, save, test, toast, changed };
 }
 
 describe('DiscordWebhookBlockComponent (NT-25)', () => {
@@ -113,5 +117,79 @@ describe('DiscordWebhookBlockComponent (NT-25)', () => {
     expect(t.el.querySelector('[role="alert"]')?.textContent).toContain('這不是 Discord 的網址');
     expect(t.input().value).toBe('https://example.com');
     expect(t.changed).not.toHaveBeenCalled();
+  });
+});
+
+describe('DiscordWebhookBlockComponent test message (NT-32)', () => {
+  const NAME = '試發一則';
+
+  it('offers it only for a stored address that works', () => {
+    expect(setup().button(NAME)).toBeUndefined();
+    TestBed.resetTestingModule();
+    expect(setup({ set: true, failed: true }).button(NAME)).toBeUndefined();
+    TestBed.resetTestingModule();
+    const t = setup({ set: true });
+    const names = Array.from(t.el.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    expect(names).toEqual(['儲存網址', NAME, '清除']);
+  });
+
+  it('sends once, says it went to the channel and asks to be read again', async () => {
+    const t = setup({ set: true });
+    must(t.button(NAME)).click();
+    await t.settle();
+    expect(t.test).toHaveBeenCalledTimes(1);
+    expect(t.save).not.toHaveBeenCalled();
+    expect(t.toast).toHaveBeenCalledWith('已發到頻道');
+    expect(t.changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('claims no success when the address turned out not to work', async () => {
+    const t = setup({ set: true });
+    t.test.mockResolvedValue({ discordWebhookFailed: true });
+    must(t.button(NAME)).click();
+    await t.settle();
+    expect(t.toast).not.toHaveBeenCalled();
+    expect(t.changed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    Code.InvalidArgument,
+    Code.FailedPrecondition,
+    Code.ResourceExhausted,
+    Code.Unavailable,
+  ])('shows the server’s reason for code %s', async (code) => {
+    const t = setup({ set: true });
+    t.test.mockRejectedValue(new ConnectError('剛試發過，請過幾秒再試', code));
+    must(t.button(NAME)).click();
+    await t.settle();
+    expect(t.el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      '剛試發過，請過幾秒再試',
+    );
+    expect(t.toast).not.toHaveBeenCalled();
+    expect(t.changed).not.toHaveBeenCalled();
+  });
+
+  it('shows the shared sentence when a proxy answers for the server', async () => {
+    const t = setup({ set: true });
+    t.test.mockRejectedValue(new ConnectError('HTTP 502', Code.Unavailable));
+    must(t.button(NAME)).click();
+    await t.settle();
+    expect(t.el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      '連不上伺服器，請再試一次',
+    );
+  });
+
+  it('disables all three buttons while it is on its way', async () => {
+    const t = setup({ set: true });
+    let done: (v: { discordWebhookFailed: boolean }) => void = () => undefined;
+    t.test.mockReturnValue(new Promise((resolve) => (done = resolve)));
+    const disabled = () => Array.from(t.el.querySelectorAll('button')).map((b) => b.disabled);
+    must(t.button(NAME)).click();
+    await t.settle();
+    expect(disabled()).toEqual([true, true, true]);
+    done({ discordWebhookFailed: false });
+    await t.settle();
+    await t.settle();
+    expect(disabled()).toEqual([false, false, false]);
   });
 });

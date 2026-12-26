@@ -32,11 +32,20 @@ type EventService struct {
 	mailOn      bool // whether writes record mail notifications
 	// discordOn is whether the channel feature is switched on (NT-31).
 	discordOn bool
+	// tester posts test messages (NT-32).
+	tester ChannelTester
 }
 
-// WithEventDiscord switches the channel messages on for events (NT-31).
-func WithEventDiscord() EventOption {
-	return func(s *EventService) { s.discordOn = true }
+// WithEventDiscord switches the channel messages on for events (NT-31). tester is what
+// a test send goes through (NT-32); without one a test send is refused as with
+// channels off.
+func WithEventDiscord(tester ...ChannelTester) EventOption {
+	return func(s *EventService) {
+		s.discordOn = true
+		for _, t := range tester {
+			s.tester = t
+		}
+	}
 }
 
 // EventOption configures an EventService.

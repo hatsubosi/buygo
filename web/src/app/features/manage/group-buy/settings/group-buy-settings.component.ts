@@ -292,6 +292,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   );
   protected readonly saveWebhook = (url: string) =>
     this.groupBuys.setDiscordWebhook(this.id ?? '', url);
+  protected readonly testWebhook = () => this.groupBuys.sendDiscordTest(this.id ?? '');
 
   /** Open parts, unsaved changes, fields behind 「加上⋯」. A new group buy starts with what has to be filled in open. */
   protected readonly parts = new SettingsParts<Part | 'status'>({

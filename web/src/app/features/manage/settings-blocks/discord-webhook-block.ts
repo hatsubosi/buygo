@@ -1,15 +1,17 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Code } from '@connectrpc/connect';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { UiAlert } from '../../../shared/ui/alert/alert';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { rpcServerText } from '../../../shared/utils/rpc-error';
 
 /**
  * Discord 頻道 of a settings page (NT-25), shared by group buys and events.
  * The address is a secret: it is pasted in and saved by its own RPC, never
- * shown again, so this is no part of the page's form. The page names it (a
+ * shown again, so this is no part of the page's form. A stored address that
+ * works can be sent one test message (NT-32). The page names it (a
  * row that folds) and leaves it out when the feature is off.
  */
 @Component({
@@ -43,6 +45,11 @@ import { rpcServerText } from '../../../shared/utils/rpc-error';
       <button uiButton="secondary" type="button" [disabled]="busy()" (click)="store()">
         儲存網址
       </button>
+      @if (set() && !failed()) {
+        <button uiButton="text" type="button" [disabled]="busy()" (click)="sendTest()">
+          試發一則
+        </button>
+      }
       @if (set()) {
         <button uiButton="text-danger" type="button" [disabled]="busy()" (click)="clear()">
           清除
@@ -78,9 +85,12 @@ export class DiscordWebhookBlockComponent {
   readonly signedInOnly = input.required<boolean>();
   /** Stores the address; '' clears it. */
   readonly save = input.required<(url: string) => Promise<unknown>>();
-  /** Stored: read the group buy or event again. */
+  /** Sends the test message and gives back the group buy or event after it. */
+  readonly test = input.required<() => Promise<{ discordWebhookFailed: boolean }>>();
+  /** Stored or tested: read the group buy or event again. */
   readonly changed = output<void>();
 
+  private readonly toast = inject(UiToastService);
   protected readonly url = new FormControl('', { nonNullable: true });
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -99,18 +109,48 @@ export class DiscordWebhookBlockComponent {
     return this.send('');
   }
 
-  private async send(url: string): Promise<void> {
+  protected sendTest(): Promise<void> {
+    return this.run(async () => {
+      // No toast when what comes back is marked as failed: the alert above says so.
+      if (!(await this.test()()).discordWebhookFailed) this.toast.show('已發到頻道');
+    }, testErrorText);
+  }
+
+  private send(url: string): Promise<void> {
+    return this.run(
+      async () => {
+        await this.save()(url);
+        this.url.setValue('');
+      },
+      (err) => rpcServerText(err, [Code.InvalidArgument, Code.FailedPrecondition]),
+    );
+  }
+
+  /** One call at a time; `text` is the sentence for a call that failed. */
+  private async run(call: () => Promise<void>, text: (err: unknown) => string): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.save()(url);
-      this.url.setValue('');
+      await call();
       this.changed.emit();
     } catch (err) {
-      this.error.set(rpcServerText(err, [Code.InvalidArgument, Code.FailedPrecondition]));
+      this.error.set(text(err));
     } finally {
       this.busy.set(false);
     }
   }
+}
+
+/**
+ * The sentence for a test that failed. Unavailable is the code of the
+ * server's 「Discord 現在沒有回應」 and also of a proxy's answer such as
+ * "HTTP 502": its text is shown when it has Chinese in it.
+ */
+function testErrorText(err: unknown): string {
+  const codes = [Code.InvalidArgument, Code.FailedPrecondition, Code.ResourceExhausted];
+  if (err instanceof ConnectError && /\p{Script=Han}/u.test(err.rawMessage)) {
+    codes.push(Code.Unavailable);
+  }
+  return rpcServerText(err, codes);
 }

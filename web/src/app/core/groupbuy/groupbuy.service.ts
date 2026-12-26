@@ -217,6 +217,11 @@ export class GroupBuyService {
     await this.client.setGroupBuyDiscordWebhook({ id, webhookUrl });
   }
 
+  /** Sends one test message to the stored channel (NT-32). */
+  async sendDiscordTest(id: string): Promise<GroupBuy> {
+    return required((await this.client.sendGroupBuyDiscordTest({ id })).groupBuy);
+  }
+
   /** Removes a manager; a manager may remove themself (FM-04). */
   async removeManager(groupBuyId: string, userId: string): Promise<void> {
     await this.client.removeManager({ groupBuyId, userId });

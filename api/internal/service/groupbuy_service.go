@@ -25,11 +25,20 @@ type GroupBuyService struct {
 	mailOn bool        // whether writes record mail notifications
 	// discordOn is whether the channel feature is switched on (NT-31).
 	discordOn bool
+	// tester posts test messages (NT-32).
+	tester ChannelTester
 }
 
-// WithDiscord switches the channel messages on (NT-31).
-func WithDiscord() GroupBuyOption {
-	return func(s *GroupBuyService) { s.discordOn = true }
+// WithDiscord switches the channel messages on (NT-31). tester is what
+// a test send goes through (NT-32); without one a test send is refused as with
+// channels off.
+func WithDiscord(tester ...ChannelTester) GroupBuyOption {
+	return func(s *GroupBuyService) {
+		s.discordOn = true
+		for _, t := range tester {
+			s.tester = t
+		}
+	}
 }
 
 // WithMail records mail notifications with the group buy's writes (A-20).

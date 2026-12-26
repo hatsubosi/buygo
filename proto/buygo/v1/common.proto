@@ -29,8 +29,9 @@ option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 //   CreateAccessToken, UnlinkIdentity, AcceptManagerInvite, DeleteMe, TransferGroupBuy,
 //   TransferEvent, AddManagersFromFavorites, AddEventManagersFromFavorites,
 //   CreateManagerInvite, CreateEventManagerInvite, RequestEmailConfirmation, ConfirmEmail,
-//   UpdateNotificationSettings, SetGroupBuyDiscordWebhook or SetEventDiscordWebhook
-//   (rule TK-05); they are answered with PermissionDenied.
+//   UpdateNotificationSettings, SetGroupBuyDiscordWebhook, SetEventDiscordWebhook,
+//   SendGroupBuyDiscordTest or SendEventDiscordTest (rule TK-05); they are answered with
+//   PermissionDenied.
 // - Every URL field accepts https only, at most 2000 characters (rule UR-01).
 // - Never mark an RPC NO_SIDE_EFFECTS: every call must be a POST so the Origin check applies.
 
