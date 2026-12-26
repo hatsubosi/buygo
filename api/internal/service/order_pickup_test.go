@@ -327,6 +327,13 @@ func TestRule_PK05_SaveMyOrderLeavingStoreClearsExternalDone(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, v.Order.PickupExternalDoneAt)
 
+	// Saved again with the store option: the report stays.
+	in = sh.change(want(sh.s, 1))
+	in.Pickup = storePickup
+	v = sh.save(t, ctx, in)
+	assert.NotNil(t, v.Order.PickupExternalDoneAt, "returned order, still store")
+	assert.NotNil(t, sh.myOrder(t, ctx).Order.PickupExternalDoneAt, "stored row, still store")
+
 	in = sh.change(want(sh.s, 1))
 	in.Pickup = homePickup
 	v = sh.save(t, ctx, in)
