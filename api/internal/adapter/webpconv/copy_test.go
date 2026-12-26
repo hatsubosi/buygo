@@ -7,6 +7,8 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"os"
+	"os/exec"
 	"runtime"
 	"runtime/debug"
 	"runtime/metrics"
@@ -148,8 +150,23 @@ func peak(f func()) int64 {
 	return <-done - before
 }
 
+// peak's reading counts what the collector has not taken back yet. The
+// runtime takes gcstoptheworld from GODEBUG when a process starts, so the
+// measuring runs in a child started with gcstoptheworld=2: its collector
+// stops the program while it marks and sweeps.
+const measuringChild = "WEBPCONV_MEASURING_CHILD"
+
 // Both conversions stay within what need() sets aside for them.
 func TestConvert_PeakMemoryStaysWithinNeed(t *testing.T) {
+	if os.Getenv(measuringChild) == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestConvert_PeakMemoryStaysWithinNeed$", "-test.v") // #nosec G204 -- this test binary.
+		cmd.Env = append(os.Environ(), measuringChild+"=1", "GODEBUG=gcstoptheworld=2")
+		out, err := cmd.CombinedOutput()
+		t.Log(string(out))
+		require.NoError(t, err)
+		require.Contains(t, string(out), "--- PASS: TestConvert_PeakMemoryStaysWithinNeed")
+		return
+	}
 	photo := func() []byte {
 		m := image.NewYCbCr(image.Rect(0, 0, 7800, 5128), image.YCbCrSubsampleRatio420)
 		for i := range m.Y {
