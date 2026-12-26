@@ -275,4 +275,39 @@ describe('OrdersPageComponent', () => {
     expect(el.querySelector('[role="group"], input[type="search"], h2')).toBeNull();
     expect(el.textContent).not.toContain('替別人建單');
   });
+
+  it('clears the search and the filter from an empty result', async () => {
+    const { el, fixture, manager } = await setup();
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+    };
+    manager.listGroupBuyOrders.mockResolvedValue(res([]));
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選訂單"] button',
+    )[2].click();
+    await settle();
+    const box = el.querySelector('[data-testid="orders-search"]') as HTMLInputElement;
+    box.value = 'zzz';
+    box.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, SEARCH_DELAY_MS + 20));
+    await settle();
+    expect(text(el.querySelector('ui-empty'))).toBe('沒有符合的訂單清除篩選');
+    manager.listGroupBuyOrders.mockResolvedValue(res());
+    el.querySelector<HTMLButtonElement>('ui-empty button')?.click();
+    await settle();
+    expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filter: OrderFilter.UNSPECIFIED, query: '' }),
+    );
+    expect(box.value).toBe('');
+    expect(el.querySelectorAll('tr[data-order]')).toHaveLength(2);
+  });
+
+  it('has no clear button when nobody has ordered', async () => {
+    const { el } = await setup(res([]));
+    expect(text(el.querySelector('ui-empty'))).toBe('還沒有人下單');
+    expect(el.querySelector('ui-empty button')).toBeNull();
+  });
 });

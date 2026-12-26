@@ -143,6 +143,8 @@ export class PaymentsBoardComponent {
   readonly pick = output<string>();
   /** The search box's text after each keystroke; the page waits before it reads. */
   readonly queryChange = output<string>();
+  /** 清除搜尋 under a search that matches nobody; the chosen filter stays. */
+  readonly clearSearch = output<void>();
   readonly retry = output<void>();
   readonly more = output<void>();
   readonly confirmed = output<PaymentDecision>();

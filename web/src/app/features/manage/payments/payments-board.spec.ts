@@ -112,4 +112,17 @@ describe('PaymentsBoardComponent', () => {
     expect(setup({ totals: totals(), notFound: true }).block()).toBeNull();
     expect(setup({ totals: null, loadFailed: { reason: 'x' } }).block()).toBeNull();
   });
+
+  it('offers 清除搜尋 only when a search matches nobody', () => {
+    const { fixture, el } = setup();
+    expect(el.querySelector('ui-empty button')).toBeNull();
+    let cleared = 0;
+    fixture.componentInstance.clearSearch.subscribe(() => cleared++);
+    fixture.componentRef.setInput('query', 'zzz');
+    fixture.detectChanges();
+    const button = el.querySelector('ui-empty button') as HTMLButtonElement;
+    expect(text(button)).toBe('清除搜尋');
+    button.click();
+    expect(cleared).toBe(1);
+  });
 });

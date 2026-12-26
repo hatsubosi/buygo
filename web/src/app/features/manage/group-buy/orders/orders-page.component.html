@@ -34,7 +34,13 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (rows().length === 0) {
-    <ui-empty [message]="query() || filter() ? '沒有符合的訂單' : '還沒有人下單'" />
+    @if (query() || filter()) {
+      <ui-empty message="沒有符合的訂單">
+        <button uiButton="primary" type="button" (click)="clearFilters()">清除篩選</button>
+      </ui-empty>
+    } @else {
+      <ui-empty message="還沒有人下單" />
+    }
   } @else {
     <!-- Below 1100px: one block per person. -->
     <ui-sheet class="phone" data-testid="orders-list" uiReread>

@@ -87,7 +87,13 @@
     }
 
     @if (rows().length === 0) {
-      <ui-empty [message]="filtered() ? '沒有符合的報名' : '還沒有人報名'" />
+      @if (filtered()) {
+        <ui-empty message="沒有符合的報名">
+          <button uiButton="primary" type="button" (click)="clearFilters()">清除篩選</button>
+        </ui-empty>
+      } @else {
+        <ui-empty message="還沒有人報名" />
+      }
     } @else {
       <div class="list" [style.--reg-cols]="columns()" data-testid="registrations-table" uiReread>
         <!-- For the eye only: every button in a row already says its item. -->

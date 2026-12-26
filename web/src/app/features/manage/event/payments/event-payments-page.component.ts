@@ -105,6 +105,7 @@ export const EVENT_PAYMENT_FILTERS: {
       (reminded)="remindUnpaid()"
       (pick)="pick($any($event))"
       (queryChange)="search($event)"
+      (clearSearch)="clearSearch()"
       (retry)="load()"
       (more)="more()"
       (confirmed)="confirm($event.card, $event.record)"
@@ -190,6 +191,11 @@ export class EventPaymentsPageComponent implements OnInit {
     this.query.set(text);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.load(), PAYMENT_SEARCH_DELAY_MS);
+  }
+
+  protected clearSearch(): void {
+    this.query.set('');
+    void this.load();
   }
 
   /** Reads the first page again for the current filter and search. */

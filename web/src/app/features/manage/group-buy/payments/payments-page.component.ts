@@ -131,6 +131,11 @@ export class PaymentsPageComponent implements OnInit {
     this.timer = setTimeout(() => void this.load(), PAYMENT_SEARCH_DELAY_MS);
   }
 
+  protected clearSearch(): void {
+    this.query.set('');
+    void this.load();
+  }
+
   /** Reads the first page again for the current filter and search. */
   async load(): Promise<void> {
     clearTimeout(this.timer);

@@ -561,4 +561,25 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
     const { el } = await setup(options);
     expect(button(el)).toBeNull();
   });
+
+  it('clears a search that matches nobody and shows the cards again', async () => {
+    const { el, manager, settle } = await setup();
+    const box = el.querySelector('input[type="search"]') as HTMLInputElement;
+    manager.listGroupBuyOrders.mockResolvedValue(res([]));
+    box.value = 'zzz';
+    box.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, PAYMENT_SEARCH_DELAY_MS + 20));
+    await settle();
+    manager.listGroupBuyOrders.mockResolvedValue(res());
+    el.querySelector<HTMLButtonElement>('ui-empty button')?.click();
+    await settle();
+    expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith({
+      groupBuyId: 'g1',
+      filter: OrderFilter.PAYMENT_PENDING,
+      page: { limit: PAGE_SIZE, offset: 0 },
+    });
+    expect(box.value).toBe('');
+    expect(card(el, 'o1')).toBeTruthy();
+    expect(card(el, 'o2')).toBeTruthy();
+  });
 });

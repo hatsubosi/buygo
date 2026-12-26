@@ -210,6 +210,12 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     this.timer = setTimeout(() => void this.load(), SEARCH_DELAY_MS);
   }
 
+  protected clearFilters(): void {
+    clearTimeout(this.timer);
+    this.query.set('');
+    this.pick('all');
+  }
+
   /** Reads the items and the first page for the current chip and search. */
   async load(): Promise<void> {
     const generation = ++this.generation;

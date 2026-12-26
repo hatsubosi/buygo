@@ -341,4 +341,23 @@ describe('EventPaymentsPageComponent: 通知還沒付清的人', () => {
     const { el } = await setup();
     expect(button(el)).toBeNull();
   });
+
+  it('clears a search that matches nobody and shows the cards again', async () => {
+    const { el, events, settle } = await setup();
+    const box = el.querySelector('input[type="search"]') as HTMLInputElement;
+    events.listRegistrations.mockResolvedValue(res([]));
+    box.value = 'zzz';
+    box.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, PAYMENT_SEARCH_DELAY_MS + 20));
+    await settle();
+    events.listRegistrations.mockResolvedValue(res());
+    el.querySelector<HTMLButtonElement>('ui-empty button')?.click();
+    await settle();
+    expect(events.listRegistrations).toHaveBeenLastCalledWith('e1', {
+      paymentPendingOnly: true,
+      offset: 0,
+    });
+    expect(box.value).toBe('');
+    expect(el.querySelectorAll('[data-order]')).toHaveLength(2);
+  });
 });

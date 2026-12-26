@@ -151,6 +151,12 @@ export class OrdersPageComponent implements OnInit {
     this.timer = setTimeout(() => void this.load(), SEARCH_DELAY_MS);
   }
 
+  protected clearFilters(): void {
+    this.filter.set(OrderFilter.UNSPECIFIED);
+    this.query.set('');
+    void this.load();
+  }
+
   /** Reads the first page again for the current filter and search. */
   async load(): Promise<void> {
     clearTimeout(this.timer);

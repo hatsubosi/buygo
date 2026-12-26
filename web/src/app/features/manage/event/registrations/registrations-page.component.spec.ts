@@ -25,6 +25,7 @@ import { FavoritesService } from '../../../../core/user/favorites.service';
 import { EventFrameState } from '../event-frame.state';
 import {
   RegistrationsPageComponent,
+  SEARCH_DELAY_MS,
   STALE_TEXT,
   UNSURE_ADD_TEXT,
 } from './registrations-page.component';
@@ -828,5 +829,31 @@ describe('RegistrationsPageComponent', () => {
       );
       expect(add?.disabled).toBe(true);
     });
+  });
+
+  it('clears the search and the chip from an empty result', async () => {
+    const { el, events, settle } = await setup();
+    events.listRegistrations.mockResolvedValue(res([]));
+    chip(el, '未付清').click();
+    await settle();
+    const box = el.querySelector('[data-testid="registrations-search"]') as HTMLInputElement;
+    box.value = 'zzz';
+    box.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, SEARCH_DELAY_MS + 20));
+    await settle();
+    expect(text(el.querySelector('ui-empty'))).toBe('沒有符合的報名清除篩選');
+    events.listRegistrations.mockResolvedValue(res([reg('r1', '阿華'), reg('r2', 'Kai')]));
+    el.querySelector<HTMLButtonElement>('ui-empty button')?.click();
+    await settle();
+    expect(events.listRegistrations).toHaveBeenLastCalledWith('e1', { query: '', offset: 0 });
+    expect(box.value).toBe('');
+    expect(chip(el, '全部').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelectorAll('[data-registration]')).toHaveLength(2);
+  });
+
+  it('has no clear button when nobody has registered', async () => {
+    const { el } = await setup({ regs: [] });
+    expect(text(el.querySelector('ui-empty'))).toBe('還沒有人報名');
+    expect(el.querySelector('ui-empty button')).toBeNull();
   });
 });

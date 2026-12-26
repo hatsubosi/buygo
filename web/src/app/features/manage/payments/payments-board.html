@@ -73,7 +73,13 @@
       } @else if (loadFailed(); as failed) {
         <ui-load-error [reason]="failed.reason" (retry)="retry.emit()" />
       } @else if (cards().length === 0) {
-        <ui-empty [message]="query().trim() ? '沒有符合的人' : emptyText()" />
+        @if (query().trim()) {
+          <ui-empty message="沒有符合的人">
+            <button uiButton="primary" type="button" (click)="clearSearch.emit()">清除搜尋</button>
+          </ui-empty>
+        } @else {
+          <ui-empty [message]="emptyText()" />
+        }
       } @else {
         <div class="list" uiReread>
           <div class="cards" data-testid="payment-cards">
