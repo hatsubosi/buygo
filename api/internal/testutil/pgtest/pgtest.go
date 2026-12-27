@@ -100,6 +100,10 @@ func start(ctx context.Context) (ctr *tcpostgres.PostgresContainer, db *gorm.DB,
 	if err != nil {
 		return ctr, nil, fmt.Errorf("read connection string: %w", err)
 	}
+	// An address in place of the name, so that a connection is dialled without
+	// a lookup: on macOS, of two lookups of "localhost" started at the same
+	// moment, one was seen to wait for the resolver's five-second timeout.
+	dsn = strings.Replace(dsn, "@localhost:", "@127.0.0.1:", 1)
 
 	db, err = gorm.Open(gormpostgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
