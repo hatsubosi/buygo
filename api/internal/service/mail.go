@@ -344,8 +344,8 @@ func twd(amount int64) string {
 	return sign + "NT$" + s
 }
 
-// link is an address of the site; each part goes in escaped, as one segment
-// of the path.
+// link is an address of the site: the origin, then one JoinPath call for each
+// part, with the part passed through url.PathEscape.
 func (s *MailService) link(parts ...string) string {
 	u := s.origin
 	for _, part := range parts {
