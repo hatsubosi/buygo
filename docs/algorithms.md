@@ -1228,7 +1228,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 
 ### A-16e 連結預覽的標籤
 
-`GET /preview/{kind}/{id}`（PV-01～06），反向代理在送出分享得到的頁面之前問它。不經過登入攔截器，所以沒有呼叫者；照樣經過流量限制與安全標頭。
+`GET /preview/{kind}/{id}?p={商品}`（PV-01～06、PV-11），反向代理在送出分享得到的頁面之前問它。不經過登入攔截器，所以沒有呼叫者；照樣經過流量限制與安全標頭。
 
 ```
 kind 不是 g（團購）、e（活動）→ 204
@@ -1239,7 +1239,9 @@ id 不是 36 字的 uuid → 204，不查資料庫
 讀得到 → 204 加標頭 X-Buygo-Preview: base64(片段)
 ```
 
-「沒有卡片」的回答就是這個沒有那個標頭、沒有本文的 204，每一種情況的狀態、標頭與本文相同。片段是六個 `meta`：`og:title`、`og:description`、`og:image`、`og:image:type`、`og:image:width`、`og:image:height`（沒有 `og:url`）；值先清成一行再做 HTML 跳脫。文字與選圖照 PV-04、PV-06。
+`p` 是商品連結 `/g/{id}/p/{那一段}` 裡的那一段：`site.conf` 在它是 uuid 的形狀時放進 `p`，否則 `p` 是空的，訪客自己的查詢字串不帶過去。`og:url` 是 `BUYGO_SITE_ORIGIN` 加 `/g/{id}` 或 `/e/{id}`（id 照收到的寫）；團購而且 `p` 是 36 字的 uuid 時再加 `/p/{p}`，不查商品；活動不看 `p`。
+
+「沒有卡片」的回答就是這個沒有那個標頭、沒有本文的 204，每一種情況的狀態、標頭與本文相同。片段是七個 `meta`：`og:title`、`og:description`、`og:image`、`og:image:type`、`og:image:width`、`og:image:height`、`og:url`；通用卡片（`index.html` 自己的）沒有 `og:url`。值先清成一行再做 HTML 跳脫。文字與選圖照 PV-04、PV-06。
 
 ## A-17 錯誤的回報方式
 

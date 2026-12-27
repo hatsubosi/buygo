@@ -28,7 +28,7 @@ The browser sees one origin. `deploy/site.conf` is shared by the local and the p
 | anything else                   | the static web files; unknown paths fall back to `index.html` for the Angular router                          |
 
 Every page served as `index.html` to a `GET` goes through a Caddy template that fills in its link preview (Open Graph)
-tags; for a group buy or event link Caddy asks the API for them first (`/preview/{g|e}/{id}`), with none from the API the general
+tags; for a group buy or event link Caddy asks the API for them first (`/preview/{g|e}/{id}?p={product}`, whose answer carries the page's own `og:url`), with none from the API the general
 card is filled in, and when the API does not answer the file is sent as it is on disk.
 
 Caddy also sets the security headers (a Content-Security-Policy that allows scripts only from the site itself) and passes the

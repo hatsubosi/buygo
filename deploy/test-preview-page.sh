@@ -60,13 +60,20 @@ BROKEN_ID=00000000-0000-4000-8000-000000000500
 DOWN_ID=00000000-0000-4000-8000-000000000503
 CARD_ID=00000000-0000-4000-8000-000000000201
 SEEN_ID=abcdef00-0000-4000-8000-00000000000a
+PRODUCT_ID=ABCDEF00-0000-4000-8000-00000000000b
 
 # The tags the stand-in API gives for CARD_ID. The text after the marker is what
 # a hostile name could hold if the API did not escape it.
 # shellcheck disable=SC2016 # must arrive unexpanded
 HOSTILE='{{env "HOME"}} <!--% env "HOME" %--> {env.HOME} {http.request.uri}'
 FRAGMENT="<meta property=\"og:title\" content='card-marker $HOSTILE' />"
-B64="$(printf '%s' "$FRAGMENT" | base64 | tr -d '\n')"
+# The API gives each page its own address: here one answer per path and p, so
+# the page shows which of them the site asked for.
+# og_url <path>
+og_url() { printf '<meta property="og:url" content="%s%s" />' "$ORIGIN" "$1"; }
+# b64 <path>: the header value of the card whose address is that path.
+b64() { printf '%s%s' "$FRAGMENT" "$(og_url "$1")" | base64 | tr -d '\n'; }
+B64="$(b64 "/g/$CARD_ID")"
 
 # The site's files: the page, and stand-ins for files of the build.
 mkdir -p "$work/srv/docs/api"
@@ -86,9 +93,28 @@ cat >"$work/api.Caddyfile" <<EOF
 		output stdout
 		format json
 	}
-	@card path /preview/g/$CARD_ID /preview/e/$CARD_ID
+	@product {
+		path /preview/g/$CARD_ID
+		query p=$PRODUCT_ID
+	}
+	handle @product {
+		header X-Buygo-Preview "$(b64 "/g/$CARD_ID/p/$PRODUCT_ID")"
+		respond 204
+	}
+	@card {
+		path /preview/g/$CARD_ID
+		query p=
+	}
 	handle @card {
 		header X-Buygo-Preview "$B64"
+		respond 204
+	}
+	@event {
+		path /preview/e/$CARD_ID
+		query p=
+	}
+	handle @event {
+		header X-Buygo-Preview "$(b64 "/e/$CARD_ID")"
 		respond 204
 	}
 	@notfound path /preview/g/$NOTFOUND_ID
@@ -185,12 +211,16 @@ TITLE='property="og:title" content="BuyGo"'
 IMAGE="property=\"og:image\" content=\"$ORIGIN/social-card.png\""
 
 # P2: the API's tags are in the page, as text.
-for p in "/g/$CARD_ID" "/e/$CARD_ID" "/g/$CARD_ID/p/anything"; do
+for p in "/g/$CARD_ID" "/e/$CARD_ID" "/g/$CARD_ID/p/anything" "/g/$CARD_ID/p/$PRODUCT_ID"; do
   check "P2 $p: status" 200 "$(req card "$p")"
   check "P2 $p: the decoded fragment, hostile text as written" yes "$(has card "$FRAGMENT")"
   check "P2 $p: not the generic title" no "$(has card "$TITLE")"
   check "P2 $p: not the brand image" no "$(has card "$IMAGE")"
   check "P2 $p: Content-Length is the body's" "$(size "$work/card.b")" "$(header card Content-Length)"
+  # A segment that is no uuid has its group buy's address.
+  address="$p"
+  [ "$p" = "/g/$CARD_ID/p/anything" ] && address="/g/$CARD_ID"
+  check "P2 $p: og:url is $address" yes "$(has card "$(og_url "$address")")"
 done
 req card-gz "/g/$CARD_ID" -H 'Accept-Encoding: gzip' >/dev/null
 check "P2 gzip: compressed" gzip "$(header card-gz Content-Encoding)"
@@ -218,6 +248,7 @@ for enc in identity gzip; do
 done
 check "P3 generic title" yes "$(has ref-identity "$TITLE")"
 check "P3 brand image at the site's address" yes "$(has ref-identity "$IMAGE")"
+check "P3 the general card has no og:url" no "$(has ref-identity og:url)"
 check "P3 no template action is left" no "$(has ref-identity '<!--%')"
 check "P3 the security headers" yes "$(yesno grep -qF "$CSP" "$work/ref-identity.h")"
 check "P3 gzip: compressed" gzip "$(header ref-gzip Content-Encoding)"
@@ -243,11 +274,12 @@ conditional P7 / "$work/ref-identity.b"
 # P8: what reaches the API.
 visitor="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$curler")"
 secret=(-H 'Cookie: session=visitor-secret' -H 'Authorization: Bearer visitor-secret' -H 'X-Forwarded-For: 203.0.113.9')
-req seen "/g/$SEEN_ID/p/anything?utm=1&x=%7B" "${secret[@]}" >/dev/null
+req seen "/g/$SEEN_ID/p/anything?utm=1&p=$PRODUCT_ID&x=%7B" "${secret[@]}" >/dev/null
 sleep 0.5
 log "$api" | grep -F "/preview/g/$SEEN_ID" >"$work/seen.log"
 check "P8 one request reached the API" 1 "$(grep -c . "$work/seen.log")"
-check "P8 path /preview/g/<uuid>, no query" yes "$(yesno grep -qF "\"uri\":\"/preview/g/$SEEN_ID\"" "$work/seen.log")"
+check "P8 path /preview/g/<uuid>, an empty p, none of the visitor's query" yes \
+  "$(yesno grep -qF "\"uri\":\"/preview/g/$SEEN_ID?p=\"" "$work/seen.log")"
 check "P8 method GET" yes "$(yesno grep -qF '"method":"GET"' "$work/seen.log")"
 check "P8 no Cookie" no "$(yesno grep -qi '"Cookie"' "$work/seen.log")"
 check "P8 no Authorization" no "$(yesno grep -qi '"Authorization"' "$work/seen.log")"

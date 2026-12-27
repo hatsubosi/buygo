@@ -163,8 +163,27 @@ func TestRule_PV06_ImageChoice(t *testing.T) {
 			require.NoError(t, err, name)
 			require.NotNil(t, p, name)
 			got := *p
-			got.Title, got.Line = "", ""
+			got.Title, got.Line, got.PageURL = "", "", "" // PV-04, PV-11
 			assert.Equal(t, c.want, got, "%s, %s", name, kind)
 		}
 	}
+}
+
+func TestRule_PV11_PageAddress(t *testing.T) {
+	r := newPreviewRig(t)
+	s := r.service("")
+	ctx := context.Background()
+	start := utc("2030-05-01T03:00:00Z")
+
+	gb := r.groupBuy("T", "", nil)
+	p, err := s.GroupBuy(ctx, gb)
+	require.NoError(t, err)
+	require.NotNil(t, p)
+	assert.Equal(t, "https://buygo.test/g/"+gb, p.PageURL)
+
+	ev := r.event("E", "", start, start, "Asia/Taipei", "")
+	p, err = s.Event(ctx, ev)
+	require.NoError(t, err)
+	require.NotNil(t, p)
+	assert.Equal(t, "https://buygo.test/e/"+ev, p.PageURL)
 }

@@ -26,7 +26,7 @@
 | 其他 | 前端的靜態檔；找不到的路徑回 `index.html`，讓前端路由處理 |
 
 **連結預覽**：凡是以 `GET` 拿到 `index.html` 的頁面（首頁、前端路由、分享的連結）都經過 Caddy 的樣板填入 Open Graph 標籤（`site.conf`）。
-網址是一筆團購或活動時（`/g/<uuid>`、`/g/<uuid>/p/…`、`/e/<uuid>`），Caddy 先問 API 的 `GET /preview/{g|e}/<uuid>`（不帶 Cookie 與 Authorization），
+網址是一筆團購或活動時（`/g/<uuid>`、`/g/<uuid>/p/…`、`/e/<uuid>`），Caddy 先問 API 的 `GET /preview/{g|e}/<uuid>?p=<商品>`（不帶 Cookie 與 Authorization；`p` 只有商品連結那一段是 uuid 時有值，訪客自己的查詢字串不帶過去），
 API 給了標籤就填那一份，否則填通用的卡片（`BUYGO_SITE_ORIGIN` 底下的 `social-card.png`）。API 停掉或不回應時頁面照樣打得開：
 分享的團購與活動連結送出磁碟上原本的 `index.html`（通用的標題與說明，沒有圖），其他頁面照常是通用的卡片。
 

@@ -29,6 +29,9 @@ type Preview struct {
 	Title, Line         string
 	ImageURL, ImageType string
 	Width, Height       int
+	// PageURL is set by the service to the address of the group buy's or
+	// event's own page; the handler appends /p/<product> for a product link.
+	PageURL string
 }
 
 // PreviewCopies tells the size of the JPEG copy of a cover.
@@ -92,7 +95,7 @@ func (s *PreviewService) GroupBuy(ctx context.Context, id string) (*Preview, err
 	if gb.Deadline != nil {
 		parts = append(parts, gb.Deadline.In(s.zone).Format(previewDateLayout)+" 截止")
 	}
-	return s.preview(ctx, gb.Title, parts, gb.CoverImageKey)
+	return s.preview(ctx, "/g/"+id, gb.Title, parts, gb.CoverImageKey)
 }
 
 // Event is the preview of an event, nil when a guest cannot read it. ctx
@@ -111,19 +114,20 @@ func (s *PreviewService) Event(ctx context.Context, id string) (*Preview, error)
 	if end := ev.EndTime.In(zone).Format(previewDateLayout); end != date {
 		date += "–" + end
 	}
-	return s.preview(ctx, ev.Title, []string{date, oneLine(ev.Location)}, ev.CoverImageKey)
+	return s.preview(ctx, "/e/"+id, ev.Title, []string{date, oneLine(ev.Location)}, ev.CoverImageKey)
 }
 
-// preview puts the title, the parts of the line that are not empty and the
+// preview puts the address of path, the title, the parts of the line that are not empty and the
 // picture together: the cover's JPEG copy when it is recorded and has a
 // public address, else the brand picture.
-func (s *PreviewService) preview(ctx context.Context, title string, parts []string, cover string) (*Preview, error) {
+func (s *PreviewService) preview(ctx context.Context, path, title string, parts []string, cover string) (*Preview, error) {
 	p := &Preview{
 		Title:     oneLine(title),
 		ImageURL:  s.siteOrigin + previewCardPath,
 		ImageType: "image/png",
 		Width:     previewCardWidth,
 		Height:    previewCardHeight,
+		PageURL:   s.siteOrigin + path,
 	}
 	if p.Title == "" {
 		p.Title = previewNoTitle

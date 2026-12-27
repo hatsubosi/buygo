@@ -133,9 +133,17 @@ test('flow 13: link previews', async ({ browser, playwright }) => {
   // 2. What a chat service reads.
   const description = `${me.displayName} · 2035/06/15 截止`;
   let picture = '';
-  for (const path of [`/g/${groupBuy.id}`, `/g/${groupBuy.id}/p/x`]) {
+  // A product's link has its own address when the segment is a uuid; the
+  // product is not looked up.
+  const product = `/g/${groupBuy.id}/p/${randomUUID()}`;
+  for (const [path, address] of [
+    [`/g/${groupBuy.id}`, `/g/${groupBuy.id}`],
+    [`/g/${groupBuy.id}/p/x`, `/g/${groupBuy.id}`],
+    [product, product],
+  ]) {
     const html = (await page200(guest, path)).toString();
     expect(tag(html, 'og:title'), path).toBe(GROUP_BUY);
+    expect(tag(html, 'og:url'), path).toBe(`${origin}${address}`);
     expect(tag(html, 'og:description'), path).toBe(description);
     picture = tag(html, 'og:image') ?? '';
     expect(picture, path).toMatch(/\.jpg$/);
@@ -151,6 +159,7 @@ test('flow 13: link previews', async ({ browser, playwright }) => {
   expect(tag(eventHtml, 'og:title')).toBe(EVENT);
   expect(tag(eventHtml, 'og:description')).toBe('2035/07/01 · 台北');
   expect(tag(eventHtml, 'og:image')).toBe(card);
+  expect(tag(eventHtml, 'og:url')).toBe(`${origin}/e/${event.id}`);
 
   // 3. The shared page in a browser: the app renders, with its own tab title.
   const visitorContext = await browser.newContext({ baseURL: STACK });
@@ -167,6 +176,7 @@ test('flow 13: link previews', async ({ browser, playwright }) => {
   });
   const hidden = await page200(guest, `/g/${groupBuy.id}`);
   expect(tag(hidden.toString(), 'og:image')).toBe(card);
+  expect(tag(hidden.toString(), 'og:url')).toBeUndefined();
   expect(hidden.equals(await page200(guest, `/g/${randomUUID()}`))).toBe(true);
   expect(hidden.equals(await page200(guest, '/'))).toBe(true);
 

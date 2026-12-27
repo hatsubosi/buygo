@@ -142,6 +142,11 @@ func TestRule_PV02_HiddenAnswersAreIdentical(t *testing.T) {
 			// Refused before anything is asked, so nothing is logged.
 			"not a uuid, broken": ask(broken(false), path("never-asked")),
 			"too slow":           ask(broken(true), path(open)),
+			// The product of a link changes nothing of the above (PV-11).
+			"draft, with a product":    ask(s.server, path(s.insert(kind, "Secret", "draft", "everyone"))+"?p="+uuid.NewString()),
+			"deleted, with a product":  ask(s.server, path(deleted)+"?p="+uuid.NewString()),
+			"unknown, with no product": ask(s.server, path(uuid.NewString())+"?p="),
+			"error, with a product":    ask(broken(false), path(open)+"?p="+uuid.NewString()),
 		}
 		for name, a := range got {
 			a.Header.Del("Date")
@@ -249,6 +254,49 @@ func TestRule_PV05_NamesAreEscaped(t *testing.T) {
 		assert.Equal(t, cleaned, event["og:title"], "%q", given)
 		assert.True(t, strings.HasSuffix(event["og:description"], " · "+cleaned), "%q in %q", cleaned, event["og:description"])
 		assert.Equal(t, "https://buygo.test/social-card.png", event["og:image"])
-		assert.Len(t, event, 6)
+		assert.Len(t, event, 7)
 	}
+}
+
+func TestRule_PV11_OwnAddressInTheCard(t *testing.T) {
+	s := newPreviewSite(t)
+	gb := s.insert("g", "T", "open", "everyone")
+	ev := s.insert("e", "T", "open", "everyone")
+	product := uuid.NewString() // no such product: it is not looked up
+	upper := strings.ToUpper(gb)
+	group, event := "https://buygo.test/g/"+gb, "https://buygo.test/e/"+ev
+	for path, want := range map[string]string{
+		"g/" + gb:                                       group,
+		"g/" + gb + "?p=":                               group,
+		"g/" + gb + "?p=" + product:                     group + "/p/" + product,
+		"g/" + gb + "?p=anything":                       group,
+		"g/" + gb + "?p=%22%3E%3Cscript%3E":             group,
+		"g/" + gb + "?p=%7B" + product + "%7D":          group,
+		"g/" + upper + "?p=" + strings.ToUpper(product): "https://buygo.test/g/" + upper + "/p/" + strings.ToUpper(product),
+		"e/" + ev:                   event,
+		"e/" + ev + "?p=" + product: event,
+	} {
+		assert.Equal(t, want, tags(t, ask(s.server, "/preview/"+path))["og:url"], path)
+	}
+}
+
+// card answers every question with one preview.
+type card service.Preview
+
+func (c card) GroupBuy(context.Context, string) (*service.Preview, error) {
+	p := service.Preview(c)
+	return &p, nil
+}
+func (c card) Event(ctx context.Context, id string) (*service.Preview, error) {
+	return c.GroupBuy(ctx, id)
+}
+
+// The address starts with a setting, so it is escaped like the other values.
+func TestRule_PV11_AddressIsEscaped(t *testing.T) {
+	const address = `https://buygo.test/"><script>&amp;`
+	mux := http.NewServeMux()
+	handler.NewPreviewHTTPHandler(card{PageURL: address}).Register(mux)
+	id, product := uuid.NewString(), uuid.NewString()
+	assert.Equal(t, address, tags(t, ask(mux, "/preview/e/"+id))["og:url"])
+	assert.Equal(t, address+"/p/"+product, tags(t, ask(mux, "/preview/g/"+id+"?p="+product))["og:url"])
 }

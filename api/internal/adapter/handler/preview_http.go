@@ -70,6 +70,11 @@ func (h *PreviewHTTPHandler) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p != nil {
+		// A product's link (?p=) shows its group buy's card under its own
+		// address (PV-11). The product is not looked up.
+		if product := r.URL.Query().Get("p"); r.PathValue("kind") == "g" && checkID(product) == nil {
+			p.PageURL += "/p/" + product
+		}
 		w.Header().Set(PreviewHeader, base64.StdEncoding.EncodeToString([]byte(previewTags(p))))
 	}
 }
@@ -85,6 +90,7 @@ func previewTags(p *service.Preview) string {
 		{"og:image:type", p.ImageType},
 		{"og:image:width", strconv.Itoa(p.Width)},
 		{"og:image:height", strconv.Itoa(p.Height)},
+		{"og:url", p.PageURL},
 	} {
 		fmt.Fprintf(&b, `<meta property="%s" content="%s" />`, tag[0], html.EscapeString(tag[1]))
 	}
