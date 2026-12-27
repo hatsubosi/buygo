@@ -1425,6 +1425,7 @@ id 不是 36 字的 uuid → 204，不查資料庫
 
 **截止的掃描**（NT-28）：每分鐘先不上鎖找出候選（走 `(status, 截止時間)` 的索引），一個一個各開交易：
 `SELECT … WHERE id = ? AND <同樣的條件> FOR NO KEY UPDATE SKIP LOCKED`，拿不到就下一分鐘再來；寫下標記、再把要記的列寫進寄件匣（最後一層鎖）。兩個程序同時掃，每個截止時間只有一個做到。
+「快截止」的頻道列在同一筆交易裡先不上鎖查寄件匣：同一個團購或活動 1 小時內記過 `discord_opened`，或 24 小時內記過 `discord_deadline_soon` 而且那一列還沒結束或結果是 `sent`，就不記（標記照寫）。
 
 **清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（先依 `id` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。
 停權不清資料，寄的時候擋掉（停權期間的事標 `skipped`，不補寄）。每日清除：結束 30 天的 `notifications`（依 `id` `FOR UPDATE SKIP LOCKED`）、過期的 `email_changes`、48 小時前的 `mail_sends`。

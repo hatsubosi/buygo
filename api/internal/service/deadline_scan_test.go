@@ -123,6 +123,108 @@ func TestRule_NT28_OncePerDeadline(t *testing.T) {
 	}
 }
 
+// soonRows counts the "closes soon" channel messages of the group buy.
+func (sh *shop) soonRows(t *testing.T) int {
+	t.Helper()
+	n := 0
+	for _, p := range posts(t, sh.db) {
+		if p.Kind == "discord_deadline_soon" && p.SubjectID == sh.gb.ID {
+			n++
+		}
+	}
+	return n
+}
+
+func TestRule_NT28_ChannelRemindedOnceInADay(t *testing.T) {
+	// first is a shop whose group buy has had one "closes soon" message.
+	first := func(t *testing.T) (*shop, *service.DeadlineService) {
+		t.Helper()
+		sh := quiet(t)
+		sh.deadlineIn(t, 2*time.Hour)
+		s := sh.scanner(true)
+		require.Equal(t, 1, scan(t, s))
+		require.Equal(t, 1, sh.soonRows(t))
+		return sh, s
+	}
+	finish := func(t *testing.T, sh *shop, outcome string) {
+		t.Helper()
+		require.NoError(t, sh.db.Exec(`UPDATE notifications SET done_at = ?, outcome = ?
+			WHERE kind = 'discord_deadline_soon'`, sh.clk.Now(), outcome).Error)
+	}
+	// move waits, moves the deadline inside the window and scans: the new
+	// deadline is marked whether or not a message is written.
+	move := func(t *testing.T, sh *shop, s *service.DeadlineService, wait, in time.Duration) {
+		t.Helper()
+		sh.clk.Advance(wait)
+		sh.deadlineIn(t, in)
+		require.Equal(t, 1, scan(t, s))
+		soon, _, _ := deadlineMarks(t, sh.db, "group_buys", sh.gb.ID)
+		require.True(t, soon.Equal(sh.clk.Now().Add(in)))
+	}
+
+	t.Run("after a delivered one", func(t *testing.T) {
+		sh, s := first(t)
+		finish(t, sh, "sent")
+		move(t, sh, s, time.Minute, 3*time.Hour)
+		assert.Equal(t, 1, sh.soonRows(t))
+		move(t, sh, s, 2*time.Hour, 3*time.Hour)
+		assert.Equal(t, 1, sh.soonRows(t), "two hours later")
+	})
+	t.Run("while one is waiting", func(t *testing.T) {
+		sh, s := first(t)
+		move(t, sh, s, time.Minute, 3*time.Hour)
+		assert.Equal(t, 1, sh.soonRows(t))
+	})
+	// A claimed row is outside the index of waiting rows, which would keep an
+	// unclaimed one alone by itself.
+	t.Run("while one is being sent", func(t *testing.T) {
+		sh, s := first(t)
+		require.NoError(t, sh.db.Exec(`UPDATE notifications SET claimed_at = ?
+			WHERE kind = 'discord_deadline_soon'`, sh.clk.Now()).Error)
+		move(t, sh, s, time.Minute, 3*time.Hour)
+		assert.Equal(t, 1, sh.soonRows(t))
+	})
+	for _, outcome := range []string{"skipped", "gave_up"} {
+		t.Run("after one that was "+outcome, func(t *testing.T) {
+			sh, s := first(t)
+			finish(t, sh, outcome)
+			move(t, sh, s, time.Minute, 3*time.Hour)
+			assert.Equal(t, 2, sh.soonRows(t))
+		})
+	}
+	t.Run("a day later", func(t *testing.T) {
+		sh, s := first(t)
+		finish(t, sh, "sent")
+		move(t, sh, s, 24*time.Hour-time.Second, 3*time.Hour)
+		assert.Equal(t, 1, sh.soonRows(t))
+		move(t, sh, s, time.Second, 4*time.Hour)
+		assert.Equal(t, 2, sh.soonRows(t))
+	})
+	// The query for an earlier message has subject_id = the scanned one's id.
+	t.Run("another one's message does not count", func(t *testing.T) {
+		sh, s := first(t)
+		finish(t, sh, "sent")
+		require.NoError(t, sh.db.Exec(`UPDATE notifications SET subject_id = gen_random_uuid()
+			WHERE kind = 'discord_deadline_soon'`).Error)
+		require.Zero(t, sh.soonRows(t))
+		move(t, sh, s, time.Minute, 3*time.Hour)
+		assert.Equal(t, 1, sh.soonRows(t))
+	})
+	t.Run("closed is told for each deadline", func(t *testing.T) {
+		sh, s := first(t)
+		finish(t, sh, "sent")
+		for i := range 2 {
+			sh.clk.Advance(time.Minute)
+			sh.deadlineIn(t, -time.Minute)
+			require.Equal(t, 1, scan(t, s))
+			assert.Len(t, posts(t, sh.db), 2+i)
+			require.NoError(t, sh.db.Exec(`UPDATE notifications SET done_at = ?, outcome = 'sent'
+				WHERE done_at IS NULL`, sh.clk.Now()).Error)
+		}
+		assert.Equal(t, []string{"discord_deadline_soon", "discord_closed", "discord_closed"}, postKinds(t, sh.db))
+	})
+}
+
 // Who has just heard that it opened is not told in the same hour that it
 // closes soon.
 func TestRule_NT28_NoSoonRightAfterOpened(t *testing.T) {

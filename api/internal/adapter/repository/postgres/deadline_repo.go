@@ -126,13 +126,21 @@ func deadlineNotices(tx *gorm.DB, d notify.Due, now time.Time, letters, messages
 	}
 	var rows []notify.Pending
 	if messages {
-		var justOpened bool
-		err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM notifications WHERE kind = ? AND subject_id = ? AND user_id IS NULL
-			AND created_at > ?)`, string(notify.KindDiscordOpened), d.ID, now.Add(-time.Hour)).Scan(&justOpened).Error
+		// No channel row is written when the subject has a discord_opened row
+		// created within the last hour, or a discord_deadline_soon row
+		// created within the last 24 hours that is unfinished or has the
+		// outcome sent (NT-28).
+		var heard bool
+		err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM notifications WHERE subject_id = @id AND user_id IS NULL
+			AND (kind = @opened AND created_at > @hour
+				OR kind = @soon AND created_at > @day AND (done_at IS NULL OR outcome = @sent)))`,
+			map[string]any{"id": d.ID, "opened": string(notify.KindDiscordOpened), "hour": now.Add(-time.Hour),
+				"soon": string(notify.KindDiscordDeadlineSoon), "day": now.Add(-24 * time.Hour),
+				"sent": string(notify.OutcomeSent)}).Scan(&heard).Error
 		if err != nil {
 			return nil, err
 		}
-		if !justOpened {
+		if !heard {
 			rows = append(rows, notify.Post(notify.KindDiscordDeadlineSoon, d.ID, now))
 		}
 	}
