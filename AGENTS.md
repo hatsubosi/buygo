@@ -52,7 +52,7 @@ then [docs/architecture.md](docs/architecture.md).
 
 - Pre-commit hook (format and lint of staged files only: gofmt + go vet, prettier +
   eslint, buf lint): enable once per clone with `GIT=/usr/bin/git scripts/install-git-hooks.sh`.
-  Don't bypass it with `--no-verify`.
+  Don't bypass it with `--no-verify`. Prettier is for `web/` only: on `docs/*.md` it re-pads whole tables.
 - One logical change per commit, with the backend, frontend, tests and generated code it
   needs; every commit passes `go build`, `go test ./...` and `npm run build`.
   Format `area: imperative summary`, body says what and why.
