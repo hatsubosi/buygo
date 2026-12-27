@@ -1,0 +1,5 @@
+# Findings of gitleaks that are not secrets, one fingerprint a line
+# (commit:file:rule:line). The gitleaks workflow reads this file.
+
+# The made-up token deploy/test-backup-ping.sh puts in its ping address.
+873dec3935ab6964a5d9523169e8b2fdec8ffae1:deploy/test-backup-ping.sh:generic-api-key:119
