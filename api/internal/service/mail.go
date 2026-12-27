@@ -344,9 +344,14 @@ func twd(amount int64) string {
 	return sign + "NT$" + s
 }
 
-// link is an address of the site.
+// link is an address of the site; each part goes in escaped, as one segment
+// of the path.
 func (s *MailService) link(parts ...string) string {
-	return s.origin.JoinPath(parts...).String()
+	u := s.origin
+	for _, part := range parts {
+		u = u.JoinPath(url.PathEscape(part))
+	}
+	return u.String()
 }
 
 // message fills in what every letter carries. The Message-ID comes from the

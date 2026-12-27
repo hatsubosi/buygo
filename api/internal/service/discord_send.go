@@ -204,7 +204,7 @@ func (s *ChannelService) SendTest(ctx context.Context, id string) error {
 
 // message is one sentence with the name, and the page's address under it.
 func (s *ChannelService) message(sentence, title, path, id string) string {
-	return sentence + plainText(title) + "\n" + s.origin.JoinPath(path, id).String()
+	return sentence + plainText(title) + "\n" + s.origin.JoinPath(url.PathEscape(path), url.PathEscape(id)).String()
 }
 
 // words is the message, "" when what it would say is not so any more: one
