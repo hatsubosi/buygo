@@ -76,21 +76,13 @@ test('flow 13: link previews', async ({ browser, playwright }) => {
   const context = await browser.newContext({ baseURL: STACK });
   const host = await context.newPage();
   await devLogin(host, 'organizer1', 'organizer');
-  const { me } = await call<{ me: { displayName: string } }>(
-    host.request,
-    'UserService/GetMe',
-    {},
-  );
+  const { me } = await call<{ me: { displayName: string } }>(host.request, 'UserService/GetMe', {});
 
   // 1. The organizer uploads a cover, then creates and opens a group buy and an event.
-  const { imageKey } = await call<{ imageKey: string }>(
-    host.request,
-    'UploadService/UploadImage',
-    {
-      purpose: 'IMAGE_PURPOSE_COVER',
-      image: (await coverPicture(browser)).toString('base64'),
-    },
-  );
+  const { imageKey } = await call<{ imageKey: string }>(host.request, 'UploadService/UploadImage', {
+    purpose: 'IMAGE_PURPOSE_COVER',
+    image: (await coverPicture(browser)).toString('base64'),
+  });
   const { groupBuy } = await call<{ groupBuy: { id: string; settings: object } }>(
     host.request,
     'GroupBuyService/CreateGroupBuy',
@@ -132,7 +124,6 @@ test('flow 13: link previews', async ({ browser, playwright }) => {
 
   // 2. What a chat service reads.
   const description = `${me.displayName} · 2035/06/15 截止`;
-  let picture = '';
   // A product's link has its own address when the segment is a uuid; the
   // product is not looked up.
   const product = `/g/${groupBuy.id}/p/${randomUUID()}`;
@@ -145,7 +136,7 @@ test('flow 13: link previews', async ({ browser, playwright }) => {
     expect(tag(html, 'og:title'), path).toBe(GROUP_BUY);
     expect(tag(html, 'og:url'), path).toBe(`${origin}${address}`);
     expect(tag(html, 'og:description'), path).toBe(description);
-    picture = tag(html, 'og:image') ?? '';
+    const picture = tag(html, 'og:image') ?? '';
     expect(picture, path).toMatch(/\.jpg$/);
     const image = await guest.get(picture);
     expect(image.status(), picture).toBe(200);
