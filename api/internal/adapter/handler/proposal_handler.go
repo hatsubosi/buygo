@@ -22,7 +22,7 @@ func toProtoProposal(p *groupbuy.Proposal) *v1.Proposal {
 		Url: p.URL, Name: p.Name, SpecName: p.SpecName,
 		PriceOriginal: p.PriceOriginal.String(), SourceCurrency: p.SourceCurrency,
 		Quantity: safeIntToInt32(p.Quantity), Note: p.Note,
-		Status: v1.ProposalStatus(p.Status), Version: safeIntToInt32(p.Version),
+		Status: v1.ProposalStatus(safeIntToInt32(p.Status)), Version: safeIntToInt32(p.Version),
 		RejectReason: p.RejectReason, CreatedAt: timestamppb.New(p.CreatedAt), ProductId: p.ProductID,
 		Cancelled: p.Cancelled, Converted: p.Converted,
 	}
