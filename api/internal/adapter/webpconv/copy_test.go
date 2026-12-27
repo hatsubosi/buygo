@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"runtime/metrics"
@@ -160,12 +161,33 @@ const measuringChild = "WEBPCONV_MEASURING_CHILD"
 // the child when that context ends, and the test then fails on ctx.Err().
 const childTimeout = 2 * time.Minute
 
+// childBinary is the file the measuring child runs. In a build without the
+// race detector it is this test binary. In a build with it (raceBuild),
+// `go test -race=false -c` builds this package's tests into a temporary
+// directory, under a context of its own that ends after childTimeout, and
+// the child runs that file.
+func childBinary(t *testing.T) string {
+	t.Helper()
+	if !raceBuild {
+		return os.Args[0]
+	}
+	bin := filepath.Join(t.TempDir(), "webpconv.test")
+	ctx, cancel := context.WithTimeout(context.Background(), childTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "go", "test", "-buildvcs=false", "-race=false", "-c", "-o", bin, ".").CombinedOutput() // #nosec G204 -- the go command; the path is under t.TempDir().
+	t.Log(string(out))
+	require.NoError(t, ctx.Err(), "building the measuring child was still running after %s", childTimeout)
+	require.NoError(t, err)
+	return bin
+}
+
 // Both conversions stay within what need() sets aside for them.
 func TestConvert_PeakMemoryStaysWithinNeed(t *testing.T) {
 	if os.Getenv(measuringChild) == "" {
+		bin := childBinary(t)
 		ctx, cancel := context.WithTimeout(context.Background(), childTimeout)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestConvert_PeakMemoryStaysWithinNeed$", "-test.v") // #nosec G204 -- this test binary.
+		cmd := exec.CommandContext(ctx, bin, "-test.run=^TestConvert_PeakMemoryStaysWithinNeed$", "-test.v") // #nosec G204 -- what childBinary returned.
 		cmd.Env = append(os.Environ(), measuringChild+"=1", "GODEBUG=gcstoptheworld=2")
 		out, err := cmd.CombinedOutput()
 		t.Log(string(out))
