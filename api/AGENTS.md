@@ -9,8 +9,8 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 
 ## Commands
 
-- Build: `go build -buildvcs=false ./...`
-- Tests: `go test ./...` · coverage as CI: `go test -race -coverprofile=coverage.out $(go list ./... | grep -v -e /gen/ -e '/scripts$')`
+- Build: `go build -buildvcs=false ./...` · CI's scans: `go run github.com/securego/gosec/v2/cmd/gosec@latest -exclude-dir=gen -conf .gosec.json ./...` and `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` (an installed binary of either, built with a Go older than `go.mod`'s, fails on this module)
+- Tests: `go test ./...` · coverage as CI: `go test -race -timeout 60m -coverprofile=coverage.out $(go list ./... | grep -v -e /gen/ -e '/scripts$')`
   Each package starts its own PostgreSQL container. When one fails within seconds on `pgtest: cannot start`
   (reaper `unexpected container status "created"`, or a Docker timeout), it is Docker, not the test: add `-p 4`.
 - Coverage gate, on that `coverage.out`: `scripts/check-coverage.sh 70`. A package's coverage counts only its own

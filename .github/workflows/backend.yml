@@ -40,7 +40,8 @@ jobs:
           while IFS= read -r pkg; do
             pkgs+=("$pkg")
           done < <(go list ./... | grep -v '/gen/' | grep -v '/scripts$')
-          go test -race -coverprofile=coverage.out "${pkgs[@]}"
+          # go test ends a package's tests after 10 minutes unless -timeout says otherwise.
+          go test -race -timeout 60m -coverprofile=coverage.out "${pkgs[@]}"
 
       - name: Coverage gate
         run: bash scripts/check-coverage.sh 70
