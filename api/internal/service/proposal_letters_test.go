@@ -227,6 +227,17 @@ func TestRule_PX35_LetterTexts(t *testing.T) {
 	})
 }
 
+// The letter about a rejection is under the same switch as the one about an
+// acceptance: its unsubscribe link is the activity one.
+func TestRule_PX35_RejectedLetterIsAnActivityLetter(t *testing.T) {
+	sh, e := letterShop(t)
+	_, ctx := e.proposer(t, sh)
+	sh.reject(t, sh.secretThing(t, ctx))
+	sh.clk.Advance(notify.Delay)
+	require.Equal(t, 1, e.send(t))
+	assert.Contains(t, e.letters()[rejectedSubject].ListUnsubscribe, "/activity")
+}
+
 func TestRule_PX35_LetterRechecks(t *testing.T) {
 	// decided is one decision waiting to be mailed.
 	type decided struct {

@@ -261,6 +261,9 @@ func TestRule_EV04_ArchivedAccountDigitsClearedAfter90Days(t *testing.T) {
 		fixtures.RegistrationPayment(t, e.db, "ev-"+st, reg.ID, fixtures.PaymentRow{Status: st, Method: orderrow.MethodTransfer,
 			AccountLast5: "4021" + string(rune('0'+i)), Amount: 10, RecordedBy: u.ID})
 	}
+	rejected := fixtures.RegistrationPayment(t, e.db, "ev-rejected", reg.ID, fixtures.PaymentRow{Status: orderrow.PaymentRejected,
+		Method: orderrow.MethodTransfer, AccountLast5: "40219", Amount: 10, RecordedBy: u.ID})
+	require.NoError(t, e.db.Exec(`UPDATE payments SET reject_reason = '金額不符' WHERE id = ?`, rejected).Error)
 	to := func(st lifecycle.Status) {
 		t.Helper()
 		_, err := e.events.UpdateEventStatus(e.orgCtx, e.evID, st, nil, false)
@@ -293,6 +296,9 @@ func TestRule_EV04_ArchivedAccountDigitsClearedAfter90Days(t *testing.T) {
 	e.clk.Advance(time.Second)
 	assert.EqualValues(t, 1, clear())
 	assert.Equal(t, wantPays, rowsJSON(t, e.db, payJSON, e.evID), "only the digits go")
+	var reason string
+	require.NoError(t, e.db.Raw(`SELECT COALESCE(reject_reason, '') FROM payments WHERE id = ?`, rejected).Scan(&reason).Error)
+	assert.Equal(t, "金額不符", reason, "a rejected payment keeps its reason")
 	assert.Equal(t, regs, rowsJSON(t, e.db, regsJSON, e.evID))
 	assert.Zero(t, clear(), "a second run finds nothing")
 	assert.Equal(t, otherPays, rowsJSON(t, e.db, payJSON, otherID), "another event is left alone")

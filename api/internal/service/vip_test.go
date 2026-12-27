@@ -878,6 +878,45 @@ func TestRule_VP07_DeletedVipWithOrderCannotBeRemoved(t *testing.T) {
 	}
 }
 
+// Keeping the row (the test above) does not freeze the amount: a deleted VIP
+// follows the VIP rate like any other.
+func TestRule_VP07_RateChangeReachesADeletedVip(t *testing.T) {
+	// deletedVip has a settled order of 4 shirts at the VIP rate 0.2 (80; 100
+	// at the normal rate) and has deleted the account.
+	deletedVip := func(t *testing.T, mode groupbuy.PricingMode) (*shop, string) {
+		t.Helper()
+		e := newAccEnv(t)
+		sh := e.shop
+		if mode == groupbuy.PricingModeWholeOrder {
+			require.NoError(t, sh.db.Exec(`UPDATE group_buys SET pricing_mode = 'whole_order' WHERE id = ?`, sh.gb.ID).Error)
+		}
+		sh.vipRate(t, "0.2")
+		vip, ctx := sh.buyer(t)
+		sh.addVip(t, vip.ID)
+		o := sh.save(t, ctx, sh.order(want(sh.s, 4))).Order.ID
+		e.settle(t, ctx, o)
+		require.Equal(t, int64(80), sh.payable(t, o))
+		require.NoError(t, e.accounts.DeleteMe(ctx, vip.DisplayName))
+		return sh, o
+	}
+
+	t.Run("whole order", func(t *testing.T) {
+		sh, o := deletedVip(t, groupbuy.PricingModeWholeOrder)
+		sh.vipRate(t, "0.16")
+		assert.Equal(t, int64(64), sh.payable(t, o))
+		sh.vipRate(t, "")
+		assert.Equal(t, int64(100), sh.payable(t, o))
+	})
+	t.Run("per item", func(t *testing.T) {
+		sh, o := deletedVip(t, groupbuy.PricingModePerItem)
+		sh.vipRate(t, "0.16")
+		assert.Equal(t, int64(80), sh.payable(t, o), "a line keeps its price until it is re-priced")
+		_, err := sh.svc.RepriceOrders(sh.orgCtx, sh.gb.ID, false)
+		require.NoError(t, err)
+		assert.Equal(t, int64(64), sh.payable(t, o))
+	})
+}
+
 // A caller told to clear the VIP rate first would raise the VIPs' whole-order
 // amounts and then learn that the currency cannot change at all.
 func TestRule_VP09_OrderRuleAnswersFirst(t *testing.T) {
