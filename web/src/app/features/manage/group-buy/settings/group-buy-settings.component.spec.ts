@@ -470,7 +470,10 @@ describe('GroupBuySettingsComponent', () => {
     expect(ctx.button('刪除這個團購')).toBeUndefined();
     expect(ctx.el.textContent).toContain('已有人下單，所以不能刪除，只能封存。');
     ctx.click('封存這個團購');
-    expect((ctx.opened[0].data as StatusDialogData).danger).toBe(true);
+    const data = ctx.opened[0].data as StatusDialogData;
+    expect(data.danger).toBe(true);
+    expect(data.title).toBe('封存這個團購？');
+    expect(data.body).toContain('封存 90 天後會清掉收件資料與帳號後五碼，清掉就找不回來');
   });
 
   it('draws a missing cover as the flat colour of the group buy, and neutral while it is new', async () => {
