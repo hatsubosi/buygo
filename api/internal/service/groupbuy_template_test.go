@@ -38,7 +38,8 @@ func validSpecTemplate() service.SpecTemplateInput {
 func newTemplateSvc(t *testing.T) (*gorm.DB, *service.GroupBuyService) {
 	t.Helper()
 	db := pgtest.New(t)
-	next := time.Now()
+	// Cut to the microsecond, the precision PostgreSQL stores.
+	next := time.Now().Truncate(time.Microsecond)
 	tick := func() time.Time { next = next.Add(time.Second); return next }
 	return db, service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), tick)
 }
