@@ -314,7 +314,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
   `NOTE: deployed.log has no image digests for <雜湊>; pulling it by its tag, which is not checked against anything.`，照舊靠標籤拉。
   要明確指定也可以多給兩個參數：`deploy.sh <雜湊> <web 的 digest> <api 的 digest>`。
   比設定檢查早的版本也行：`deploy.sh` 印 `NOTE: this version has no settings check; going on without it.`，照舊往下做；主機上的腳本（`status.sh` 等）不會被舊版的換掉。
-  2026-12-18 在演練用 `d99d4a6`（設定檢查之前）試過：結束碼 0，網站回 200，`status.sh` 最後一行是 `all ok`，`deployed version` 是那一版。
+  2026-12-18 在演練用 `032b3de`（設定檢查之前）試過：結束碼 0，網站回 200，`status.sh` 最後一行是 `all ok`，`deployed version` 是那一版。
   不過這一版的單元檔不會裝回來：單元檔是主機現在的。
 
 第 5、6 步失敗時新版已經換上去，要自己決定退回或修設定。被 Deploy 拒絕的那一次會讓 `status.sh` 的 `deployed version` 停在 ATTENTION（寫的是最後一次部署失敗，網站還是原來那一版），直到下一次部署成功，不論是走哪一條路。
