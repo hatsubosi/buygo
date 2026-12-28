@@ -2,4 +2,4 @@
 # (commit:file:rule:line). The gitleaks workflow reads this file.
 
 # The made-up token deploy/test-backup-ping.sh puts in its ping address.
-873dec3935ab6964a5d9523169e8b2fdec8ffae1:deploy/test-backup-ping.sh:generic-api-key:119
+25ab24404e6a8d6669118d6fcaeefd8639586ffa51c78f170b9bde1de5fec57b:deploy/test-backup-ping.sh:generic-api-key:119
