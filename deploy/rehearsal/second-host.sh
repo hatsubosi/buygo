@@ -95,8 +95,8 @@ as_deploy mv /opt/buygo/deploy/backup.log /opt/buygo/deploy/backup.log.rehearsal
 # Step 7.
 printf 'RESTORE\n' | as_deploy /opt/buygo/deploy/restore.sh /home/deploy/restore-me.dump | tee "$work/restore.out"
 # Step 8: the version in the last line of the output.
-hash="$(sed -n 's/^Restored\. .*deploy\.sh \([0-9a-f]\{40\}\)$/\1/p' "$work/restore.out")"
-check "restore.sh names the version to deploy" 40 "${#hash}"
+hash="$(sed -n 's/^Restored\. .*deploy\.sh \([0-9a-f]\{64\}\)$/\1/p' "$work/restore.out")"
+check "restore.sh names the version to deploy" 64 "${#hash}"
 as_deploy /opt/buygo/deploy/deploy.sh "$hash" | tail -n 3
 # Step 9: until this run status.sh asks for it.
 as_deploy /opt/buygo/deploy/prune-images.sh --apply

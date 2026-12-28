@@ -33,10 +33,10 @@ LIMIT=$((1024 * 1024))
 FILES=(cloudflare-ips.txt lib.sh deploy.sh check-settings.sh backup.sh restore.sh restore-images.sh prune-images.sh status.sh ci-entry.sh)
 
 # request_fields <command>: "<hash> <web digest> <api digest>" from exactly
-# `deploy <40 lowercase hex> sha256:<64 lowercase hex> sha256:<64 lowercase hex>`,
+# `deploy <64 lowercase hex> sha256:<64 lowercase hex> sha256:<64 lowercase hex>`,
 # one space between the words, nothing before or after. Fails on anything else.
 request_fields() {
-  local re='^deploy ([0-9a-f]{40}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64})$'
+  local re='^deploy ([0-9a-f]{64}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64})$'
   [[ "$1" =~ $re ]] || return 1
   printf '%s %s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
 }
@@ -44,7 +44,7 @@ request_fields() {
 # old_request <command>: whether it is `deploy <hash>`, as the workflow sent it
 # before it sent digests. Only to say what is wrong.
 old_request() {
-  local re='^deploy [0-9a-f]{40}$'
+  local re='^deploy [0-9a-f]{64}$'
   [[ "$1" =~ $re ]]
 }
 
@@ -151,7 +151,7 @@ main() {
     if old_request "$request"; then
       refuse "the request has no image digests: send \"deploy <hash> <web digest> <api digest>\" (the Deploy workflow does); a version is never pulled by its tag alone here"
     fi
-    refuse "$(printf 'not "deploy <full commit hash> <sha256:web digest> <sha256:api digest>": %q' "${request:0:200}")"
+    refuse "$(printf 'not "deploy <full commit hash> <sha256:web digest> <sha256:api digest>": %q' "${request:0:224}")"
   fi
   read -r tag web_digest api_digest <<<"$fields"
   # Anything sent along is a mistake (an old client uploading files): it is

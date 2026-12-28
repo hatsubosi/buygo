@@ -192,8 +192,8 @@ deployed() {
   printf '%s' "$1" >deployed.log
   judge_deployed deployed.log
 }
-H1=0123456789abcdef0123456789abcdef01234567
-H2=fedcba9876543210fedcba9876543210fedcba98
+H1=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+H2=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 check "deployed ok" "OK         deployed version: $H2 (deployed 2026-12-17T10:00:00Z)" "$(deployed "2026-12-16T10:00:00Z $H1 ok
 2026-12-17T10:00:00Z $H2 ok
 ")"

@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 GIT="${GIT:-git}"
 BASE="${1:-main}"
 
-# GitHub sends forty zeros as the base when a branch is pushed for the first time.
+# GitHub sends an id of all zeros as the base when a branch is pushed for the first time.
 if [[ "$BASE" =~ ^0+$ ]]; then
   echo "No base commit: nothing to compare with."
   exit 0

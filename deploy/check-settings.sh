@@ -25,8 +25,8 @@ if [ -z "$tag" ]; then
     exit 2
   fi
 fi
-if ! [[ "$tag" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "usage: deploy/check-settings.sh [<full commit hash, 40 characters>]" >&2
+if ! [[ "$tag" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "usage: deploy/check-settings.sh [<full commit hash, 64 characters>]" >&2
   exit 2
 fi
 

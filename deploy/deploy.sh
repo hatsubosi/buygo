@@ -27,8 +27,8 @@ cd "$(dirname "$0")"
 
 TAG="${1:-}"
 digest_re='^sha256:[0-9a-f]{64}$'
-if ! [[ "$TAG" =~ ^[0-9a-f]{40}$ ]] || { [ "$#" != 1 ] && [ "$#" != 3 ]; }; then
-  echo "usage: deploy/deploy.sh <full commit hash, 40 characters> [<sha256:web digest> <sha256:api digest>]" >&2
+if ! [[ "$TAG" =~ ^[0-9a-f]{64}$ ]] || { [ "$#" != 1 ] && [ "$#" != 3 ]; }; then
+  echo "usage: deploy/deploy.sh <full commit hash, 64 characters> [<sha256:web digest> <sha256:api digest>]" >&2
   exit 2
 fi
 WEB_DIGEST="${2:-}"

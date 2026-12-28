@@ -69,7 +69,7 @@
 
 - [ ] **記下要上線的完整提交雜湊。** 第 8 節要用。
   - 去哪裡：專案根目錄的終端機：`/usr/bin/git rev-parse HEAD`。
-  - 確認：輸出是 40 個字元，和 GitHub 上 `main` 最新提交的雜湊相同。
+  - 確認：輸出是 64 個字元，和 GitHub 上 `main` 最新提交的雜湊相同。
 
 - [ ] **確認推送 `main` 觸發的 Actions 全部綠燈。**
   - 去哪裡：GitHub → Actions，篩選 `main` 分支。
@@ -300,7 +300,7 @@
 ## 8. 第一次部署
 
 - [ ] **執行 Deploy workflow，填入完整提交雜湊。**
-  - 去哪裡：GitHub → Actions → Deploy → Run workflow，分支選 `main`，tag 填第 2 節記下的 40 字元雜湊。它會先確認該提交在 `main` 上，再對同一個提交跑 End-to-end。
+  - 去哪裡：GitHub → Actions → Deploy → Run workflow，分支選 `main`，tag 填第 2 節記下的 64 字元雜湊。它會先確認該提交在 `main` 上，再對同一個提交跑 End-to-end。
   - 確認：check、e2e、digests、deploy 四個工作都是綠的。
 
 - [ ] **之後每次改 `.env`，先檢查再部署。**（deploy）現在 `check-settings.sh` 已經在主機上，用它試一次，也看一次平常的樣子。

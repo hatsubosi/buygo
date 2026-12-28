@@ -123,7 +123,7 @@ cd web && npm start               # 另開一個終端機，在 repo 根目錄�
   （`CF-Connecting-IP`），再把它交給 API 的流量限制器。主機每週自己更新這份清單，兩邊一起換，見〈[Cloudflare 的位址](#cloudflare-的位址)〉。
   不用 Cloudflare 也可以，見〈[不經過 Cloudflare](#不經過-cloudflare)〉。
 - 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
-  標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
+  標籤是**完整的提交雜湊**（64 個字元：這個儲存庫的物件格式是 SHA-256），沒有 `latest`。
 - 憑證由 Caddy 自動申請與更新（Let's Encrypt，從 80 埠驗證），`http://` 會轉到 `https://`。
 - **健康檢查失敗就重啟**：API 的健康檢查（`/health`，5 秒一次，連續 12 次失敗：馬上答錯的約 1 分鐘，卡住不答的每次要等滿 5 秒逾時，約 2 分鐘）標為不健康之後，Podman 會把它殺掉
   （單元檔的 `HealthOnFailure=kill`），systemd 再把它啟動；不然卡住不結束的 API 會一直停在那裡。
@@ -197,7 +197,7 @@ restrict,command="/opt/buygo/deploy/ci-entry.sh" ssh-ed25519 AAAA…
 ```
 
 `restrict` 關掉終端機、轉送埠與 agent、`~/.ssh/rc`；`command=` 讓 sshd 不管對方要求什麼，都只執行 `ci-entry.sh`。它只接受一種要求：
-`deploy <完整提交雜湊> <web 的 digest> <api 的 digest>`（雜湊是 40 個小寫的十六進位字元；digest 是 `sha256:` 加 64 個小寫的十六進位字元；
+`deploy <完整提交雜湊> <web 的 digest> <api 的 digest>`（雜湊是 64 個小寫的十六進位字元；digest 是 `sha256:` 加 64 個小寫的十六進位字元；
 各以一個空格隔開，前後沒有別的），而且標準輸入要是空的（`ssh -n`）。別的都以結束碼 2 拒絕，
 並記進主機的系統紀錄（`journalctl -t buygo-ci-entry`）。**沒有 digest 的 `deploy <雜湊>` 也被拒絕**（訊息是 `the request has no image digests`），不會退回只靠標籤。
 要求裡的字不會進到 shell、`eval` 或檔案。

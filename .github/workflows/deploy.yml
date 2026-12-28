@@ -31,7 +31,7 @@ jobs:
 
       - name: The tag is a commit on main
         run: |
-          [[ "$TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit hash: $TAG"; exit 1; }
+          [[ "$TAG" =~ ^[0-9a-f]{64}$ ]] || { echo "Not a full commit hash: $TAG"; exit 1; }
           git merge-base --is-ancestor "$TAG" origin/main || { echo "$TAG is not on main"; exit 1; }
         env:
           TAG: ${{ inputs.tag }}

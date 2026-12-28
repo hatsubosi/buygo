@@ -31,7 +31,7 @@ check() {
   fi
 }
 
-TAG=0123456789abcdef0123456789abcdef01234567
+TAG=89abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567
 WEB=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 API=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
@@ -50,10 +50,11 @@ check "a line break between the digests" refused "$(request "deploy $TAG $WEB"$'
 check "a command substitution" refused "$(request 'deploy $(id)')"
 # shellcheck disable=SC2016
 check "backquotes" refused "$(request 'deploy `id`')"
-check "39 characters" refused "$(request "deploy ${TAG%?} $WEB $API")"
-check "41 characters" refused "$(request "deploy ${TAG}0 $WEB $API")"
-check "upper case" refused "$(request "deploy 0123456789ABCDEF0123456789abcdef01234567 $WEB $API")"
-check "not hex" refused "$(request "deploy 0123456789abcdef0123456789abcdef0123456g $WEB $API")"
+check "63 characters" refused "$(request "deploy ${TAG%?} $WEB $API")"
+check "65 characters" refused "$(request "deploy ${TAG}0 $WEB $API")"
+check "40 characters" refused "$(request "deploy ${TAG:0:40} $WEB $API")"
+check "upper case" refused "$(request "deploy ${TAG/89abcdef/89ABCDEF} $WEB $API")"
+check "not hex" refused "$(request "deploy ${TAG%?}g $WEB $API")"
 check "a branch name" refused "$(request "deploy main $WEB $API")"
 check "two spaces" refused "$(request "deploy  $TAG $WEB $API")"
 check "two spaces before a digest" refused "$(request "deploy $TAG  $WEB $API")"
