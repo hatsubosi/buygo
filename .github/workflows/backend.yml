@@ -6,6 +6,8 @@ on:
     paths: ['api/**', 'proto/**', '.github/workflows/backend.yml']
   pull_request:
     paths: ['api/**', 'proto/**', '.github/workflows/backend.yml']
+  # Started by hand: Run workflow on the Actions page.
+  workflow_dispatch:
 
 jobs:
   test:

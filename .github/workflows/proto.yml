@@ -31,6 +31,8 @@ on:
       - 'api/internal/adapter/interceptor/auth_policy_generated.go'
       - 'api/scripts/gen_auth_policy.go'
       - 'web/src/app/core/api/gen/**'
+  # Started by hand: Run workflow on the Actions page.
+  workflow_dispatch:
 
 jobs:
   buf-lint:
@@ -62,6 +64,8 @@ jobs:
         with:
           setup_only: true
 
+      # A run started by hand has neither commit: BASE_SHA is empty and the
+      # script compares with main.
       - name: Proto is compatible with the base branch or the previous push
         run: bash scripts/check-breaking.sh "$BASE_SHA"
         env:

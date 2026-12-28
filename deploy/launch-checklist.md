@@ -77,6 +77,8 @@
     - 每次推送 `main` 都跑：`Images`、`End-to-end`、`Gitleaks`。
     - 有路徑篩選，檔案符合才跑：`Backend`（`api/**`、`proto/**`）、`Frontend`（`web/**`、`proto/**`、`deploy/**`）、`Proto`（`proto/**`、`buf*.yaml`、產生的檔案等）、`Deploy scripts`（`deploy/**`、`web/src/index.html`、它自己的 workflow 檔）。
     - 不會自動跑：`Deploy`，只能手動執行（第 8 節）。
+    - 2026-12-28 第一次推送時 `Backend` 與 `Proto` 沒有跑起來。兩個都可以手動執行：Actions → 選 `Backend` 或 `Proto` → Run workflow，分支選 `main`。
+    - 同一天 `Images` 在 Push 那一步失敗了兩次（`error from registry: denied`）：`buygo-api`、`buygo-web` 兩個套件第一次被推時各被拒絕一次，套件仍然建了出來，對失敗的那次執行按 Re-run failed jobs 之後通過。
   - 確認：`Images`、`End-to-end`、`Gitleaks` 是綠的，實際跑起來的其他 workflow 也是綠的。沒跑起來的路徑篩選項目不算失敗。
 
 - [ ] **確認映像已推上 GitHub Packages。**
