@@ -713,7 +713,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 | 第 4 節：新增 A 記錄 | 在你的 DNS 服務新增，直接指到主機的 IP；`dig +short <網域>` 要回傳主機的 IP。DNS 在 Cloudflare 的話選「僅 DNS」 |
 | 第 8 節：確認憑證 | 不會有 `cf-ray` 這一行；憑證還沒好時是連線錯誤，不是 525／526 |
 | 第 8 節：確認繞過 Cloudflare 連不到主機 | 80 與 443 會開著；8080、8443、5432 仍然不能開 |
-| 第 9 節：上線檢查 | 不加 `SITE_PROXY=cloudflare`；最後一行是 `9 passed` |
+| 第 9 節：上線檢查 | 不加 `SITE_PROXY=cloudflare`；最後一行少一項（三家登入都開時是 `9 passed`） |
 
 **隱私權政策要跟著改**：`/privacy` 寫的是經過 Cloudflare 的代理（建議的做法）。不經過它時，連線不再由 Cloudflare 代理，要改那幾句
 （`web/src/app/features/legal/privacy-page.component.html`）；清單開頭的「依實際部署核對隱私權政策」逐項列出要對照的東西。
@@ -722,7 +722,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 `sudo /usr/local/lib/buygo/firewall.sh`，每週的工作會跟著換。
 
 **測試機**用同一套做法，但要有自己的網域、儲存桶與金鑰，不要和正式環境共用。登入只申請一、兩家也可以：另外幾家的 `.env` 留空就不啟用，
-上線檢查加上 `LOGINS=google` 這樣的清單；清單第 6 節的「沒有輸出」會改成只印出留空的那幾個，第 9 節的 `/auth/providers` 只列出有啟用的。只想用假登入試功能的話，用本機的 compose 就好；正式的腳本不允許假登入，
+上線檢查加上 `LOGINS=google` 這樣的清單；清單第 6 節檢查空值的那個指令只印出留空的那幾個，第 9 節的 `/auth/providers` 只列出有啟用的。只想用假登入試功能的話，用本機的 compose 就好；正式的腳本不允許假登入，
 而 compose 那一組不可以開到公開網路：任何人都能用假登入變成系統管理員。
 
 ### 自己存圖片

@@ -3,7 +3,7 @@
 照順序做，從上到下。每一項都有「確認：」，做完要看到那個結果才打勾。
 
 - 部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
-- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<要上線的分支>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
+- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
 - 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是 `<管理者>` 登入後先執行 `sudo -iu deploy`，再執行（第 4 節建好之後才能用；做完用 `exit` 回到管理者）。部署金鑰 `~/buygo-deploy` 只能部署，不能用來登入。
 - 這份清單走的是經過 Cloudflare 代理的做法（建議）。不要經過 Cloudflare 的話，先看 [README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)，那裡列出哪幾項要換掉。圖片不想放 R2、要放在自己主機的話，看 [README 的「自己存圖片」](README.md#自己存圖片)，也是一張要換掉的清單。
 - 密碼、金鑰、token 不要貼到聊天、commit 或 repo。這份清單裡沒有任何實際值。
@@ -14,12 +14,12 @@
 
 ## 開始前先準備
 
-- [ ] **讀一遍隱私權政策與服務條款，準備聯絡網址。** 兩頁由 agent 照程式的實際行為寫成，不是法律意見；要改內容，得在第 2 節推送之前改完。聯絡網址會公開在這兩頁，用表單或社群頁，要看得到對方留下的訊息。
+- [ ] **讀一遍隱私權政策與服務條款，準備聯絡網址。** 兩頁由 agent 照程式的實際行為寫成，不是法律意見；要改內容，得在部署之前改完並推上 `main`。聯絡網址會公開在這兩頁，用表單或社群頁，要看得到對方留下的訊息。
   - 去哪裡：本機的 `/privacy` 與 `/terms`；聯絡網址在你選的表單或社群服務建立。
   - 確認：兩頁的內容你都同意；用沒登入的瀏覽器打得開聯絡網址，送一則測試訊息收得到。
 
 - [ ] **依實際部署核對隱私權政策。** `/privacy` 寫的是建議的部署：連線經過 Cloudflare 的代理、圖片與資料庫備份放在 Cloudflare、備份保留約 14 天、登入有 Discord、LINE、Google 三種。
-  你的部署不一樣時，要改那幾句，在第 2 節推送之前改完。逐項對照：
+  你的部署不一樣時，要改那幾句，在部署之前改完並推上 `main`。逐項對照：
   - 誰代理連線：經過 Cloudflare（第 1 節），還是訪客直接連到主機（[README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)）。
   - 圖片放哪裡：R2（第 3 節），還是自己的主機（[README 的「自己存圖片」](README.md#自己存圖片)）。
   - 備份放哪裡：`BUYGO_BACKUP_S3_ENDPOINT` 指到哪一家（R2 或別家的服務）。
@@ -46,48 +46,25 @@
 
 ---
 
-## 2. 推送到 GitHub
+## 2. 要部署的提交
 
-目前專案沒有 remote。工作在本機的分支上，一個疊在另一個上面，由你選要上線的那一個（最新的那一個包含其他全部）；下面寫成 `<要上線的分支>`。`main` 是它的祖先，所以 `main` 可以直接快轉過去，不需要 PR。先執行 `/usr/bin/git log --oneline -1 <要上線的分支>`，確認那是你要上線的最後一個提交。只有已 commit 的內容會上去；未追蹤的 `.claude/launch.json` 不會進 repo，也不要加進去。先執行 `/usr/bin/git status --short`，除了它之外要沒有其他輸出；有的話先請 agent 提交，不然切換分支會失敗。
-
-- [ ] **確認公開的 GitHub 儲存庫。** `hatsubosi/buygo` 在 2026-12-06 已經建好，是空的，看一眼「確認」那一項就好；要重建才照下面做。 Visibility 選 Public（專案以 AGPL-3.0 開源），名稱用 `buygo`：網站上的「原始碼」連結指到 `https://github.com/hatsubosi/buygo`（`web/src/app/core/layout/site-links.ts` 的 `SOURCE_URL`），名稱不同就要先改那裡。擁有者必須是 `hatsubosi`，因為映像名稱是 `ghcr.io/hatsubosi/...`。若 `hatsubosi` 不是你的個人帳號，你需要有在那裡建立儲存庫的權限。不要勾選加 README 或 .gitignore。雜湊演算法（hash algorithm）要是 SHA-256：這個專案的物件格式是 SHA-256，遠端是 SHA-1 的話推送會被拒絕（`the receiving end does not support this repository's hash algorithm`），而且建立之後不能改。
-  - 去哪裡：GitHub 右上角 + → New repository，Owner 選 `hatsubosi`。
-  - 確認：網址是 `https://github.com/hatsubosi/buygo`，頁面是空的儲存庫，名稱旁邊寫著 Public。`GIT_TRACE_PACKET=1 /usr/bin/git ls-remote https://github.com/hatsubosi/buygo.git 2>&1 | grep -o 'object-format=[a-z0-9]*' | sort -u` 印出 `object-format=sha256`（2026-12-28 查過是這樣）。
-
-- [ ] **本機把 `main` 快轉到功能分支，加 remote，推送 `main`。**
-  - 去哪裡：你電腦上專案根目錄的終端機。
-  - 指令：
-    - `/usr/bin/git log --oneline -1 <要上線的分支>`（快轉之前再確認一次）
-    - `/usr/bin/git switch main && /usr/bin/git merge --ff-only <要上線的分支>`
-    - `/usr/bin/git remote add origin git@github.com:hatsubosi/buygo.git`
-    - `/usr/bin/git push -u origin main`
-  - 確認：`merge --ff-only` 沒有報錯；GitHub 的儲存庫頁顯示分支 `main` 和你的提交。
-
-- [ ] **打開私下回報漏洞的功能。** `SECURITY.md` 請人用它，沒打開的話對方找不到按鈕。
-  - 去哪裡：GitHub 儲存庫 → Settings → Security and quality 底下的 Advanced Security → Private vulnerability reporting → Enable。
-  - 確認：沒登入你帳號的瀏覽器（用另一個 GitHub 帳號登入）在儲存庫的 Advisories 頁看得到「Report a vulnerability」。
+部署的是 `main` 上的某一個提交：要上線的內容都要已經 commit，並且推上 GitHub 的 `main`。每次部署（第 8 節）之前做這三項。
 
 - [ ] **記下要上線的完整提交雜湊。** 第 8 節要用。
-  - 去哪裡：專案根目錄的終端機：`/usr/bin/git rev-parse HEAD`。
+  - 去哪裡：專案根目錄的終端機，在 `main` 上：`/usr/bin/git rev-parse HEAD`。
   - 確認：輸出是 64 個字元，和 GitHub 上 `main` 最新提交的雜湊相同。
 
-- [ ] **確認推送 `main` 觸發的 Actions 全部綠燈。**
+- [ ] **確認那個提交的 Actions 全部綠燈。**
   - 去哪裡：GitHub → Actions，篩選 `main` 分支。
   - 預期會跑的 workflow（依各檔的 `on:`）：
     - 每次推送 `main` 都跑：`Images`、`End-to-end`、`Gitleaks`。
     - 有路徑篩選，檔案符合才跑：`Backend`（`api/**`、`proto/**`）、`Frontend`（`web/**`、`proto/**`、`deploy/**`）、`Proto`（`proto/**`、`buf*.yaml`、產生的檔案等）、`Deploy scripts`（`deploy/**`、`web/src/index.html`、它自己的 workflow 檔）。
     - 不會自動跑：`Deploy`，只能手動執行（第 8 節）。
-    - 2026-12-28 第一次推送時 `Backend` 與 `Proto` 沒有跑起來。兩個都可以手動執行：Actions → 選 `Backend` 或 `Proto` → Run workflow，分支選 `main`。
-    - 同一天 `Images` 在 Push 那一步失敗了兩次（`error from registry: denied`）：`buygo-api`、`buygo-web` 兩個套件第一次被推時各被拒絕一次，套件仍然建了出來，對失敗的那次執行按 Re-run failed jobs 之後通過。
   - 確認：`Images`、`End-to-end`、`Gitleaks` 是綠的，實際跑起來的其他 workflow 也是綠的。沒跑起來的路徑篩選項目不算失敗。
 
 - [ ] **確認映像已推上 GitHub Packages。**
   - 去哪裡：GitHub 的 hatsubosi → Packages。
-  - 確認：`buygo-api` 與 `buygo-web` 兩個套件都存在，而且有上面記下的雜湊當 tag。
-
-- [ ] **把兩個套件改成公開。** 第一次發佈的套件一律是私有的，就算儲存庫是公開的也一樣；改成公開後主機不用登入就能拉。改了就不能再改回私有。
-  - 去哪裡：`buygo-api`、`buygo-web` 各做一次：套件頁 → Package settings → Danger Zone → Change visibility → Public，輸入套件名稱確認。
-  - 確認：在你的電腦執行 `docker logout ghcr.io`，再 `docker pull --platform linux/amd64 ghcr.io/hatsubosi/buygo-api:<雜湊>` 與 `buygo-web` 那一個，都拉得下來。
+  - 確認：`buygo-api` 與 `buygo-web` 兩個套件都有上面記下的雜湊當 tag。
 
 ---
 
@@ -212,6 +189,8 @@
 
 ## 5. 登入方式（Discord、LINE、Google）
 
+三家各自獨立：`.env` 裡填了哪一家的 ID 與密鑰，哪一家就開；沒填的那幾家，`/auth/providers` 不會列出來，一家都沒填時沒有人能登入。只做你要開的那幾家的項目；可以先開一家，之後再加（第 11 節）。
+
 三家的回呼網址要完整寫出，和網站的 `https://<網域>` 完全一致，不能多斜線，不能用 http。網站要求的 scope（`api/internal/adapter/oauth/providers.go`）：Discord `identify email`，LINE `openid profile email`，Google `openid email profile`。
 
 - [ ] **Discord：加入正式的回呼網址。**
@@ -260,7 +239,7 @@
   - 指令：`openssl rand -base64 32`（給 `BUYGO_COOKIE_KEY`），`openssl rand -hex 24`（給 `DB_PASSWORD`）。
   - 確認：兩段輸出都有內容。值只貼進 `.env`，不要貼到聊天。
 
-- [ ] **填好 `.env`。**（deploy）`nano /opt/buygo/deploy/.env`。範本已填好 `APP_ENV`、`DB_USER`、`DB_NAME`、`DB_SSLMODE`。要你填的有 18 個：
+- [ ] **填好 `.env`。**（deploy）`nano /opt/buygo/deploy/.env`。範本已填好 `APP_ENV`、`DB_USER`、`DB_NAME`、`DB_SSLMODE`。三家登入都開時，要你填的有 18 個；沒開的那幾家，它的兩行留空：
   - `BUYGO_SITE_ORIGIN=https://<網域>`（結尾沒有斜線）、`BUYGO_CONTACT_URL`（聯絡網址，一定要 https）、`BUYGO_COOKIE_KEY`、`DB_PASSWORD`
   - `BUYGO_S3_ENDPOINT`、`BUYGO_S3_BUCKET`、`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY`（圖片桶與圖片金鑰）
   - `BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.<網域>`（一定要 https，結尾沒有斜線）
@@ -268,14 +247,14 @@
   - `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET`、`BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET`、`BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET`
   - 各變數的意思見 [algorithms.md 的 A-13](../docs/algorithms.md)。不要設 `BUYGO_DEV_LOGIN`。
   - 確認（只印名稱，不印值）：
-    - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 沒有輸出（這個指令在範本上會印出上面那 18 個名稱）。
+    - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 在三家登入都開時沒有輸出；有幾家沒開時，只印出那幾家的 `…_CLIENT_ID` 與 `…_CLIENT_SECRET`（這個指令在範本上會印出上面那 18 個名稱）。
     - `grep -c '^BUYGO_DEV_LOGIN' /opt/buygo/deploy/.env` 輸出 `0`（範本的註解裡有這個字，所以要用行首比對）。
     - `grep -v '^#' /opt/buygo/deploy/.env | grep -c "[\"']"` 輸出 `0`（值照字面使用，不能加引號）。
   - 這時主機上還沒有 `check-settings.sh`（腳本是第一次部署時從映像換上去的），所以現在沒有地方預先檢查。第一次部署的 `deploy.sh` 在改任何東西之前做同一個檢查（`admin check-config`，見 [README 的「日常部署」](README.md#日常部署與退回上一版)）：
     `.env` 有錯時 Deploy 工作變紅，日誌裡列出錯在哪（只寫哪個設定、錯在哪，不印值；`admin check-config` 一行一個全部列出，少了必填的設定或值帶引號時腳本在那之前就停：帶引號的名稱全部印在一行，少的設定只印第一個），主機上什麼都沒變，改好 `.env` 再執行一次就好。格式正確、其實不對的值（打錯的密鑰、不存在的桶）它看不出來。
 
 - [ ] **把 `.env` 的密鑰與部署金鑰留一份在主機以外。**（你的電腦）主機全毀時 `.env` 跟著不見；清單與丟了的後果在 [README 的「主機以外要留一份的東西」](README.md#主機以外要留一份的東西)。
-  - 去哪裡：你的密碼管理工具。放：備份桶的金鑰（`BUYGO_BACKUP_S3_*`）、圖片桶金鑰、三家登入的 ID 與密鑰、`BUYGO_COOKIE_KEY`（選擇性）、`~/buygo-deploy` 部署私鑰，以及 Cloudflare 與 GitHub 的登入。不要放儲存庫、聊天或雲端筆記。
+  - 去哪裡：你的密碼管理工具。放：備份桶的金鑰（`BUYGO_BACKUP_S3_*`）、圖片桶金鑰、你開的每一家登入的 ID 與密鑰、`BUYGO_COOKIE_KEY`（選擇性）、`~/buygo-deploy` 部署私鑰，以及 Cloudflare 與 GitHub 的登入。不要放儲存庫、聊天或雲端筆記。
   - 確認：密碼管理工具裡逐項找得到上面這些（只看有沒有，不要貼出來）；把 `.env` 的每個非空變數對一遍，沒有「只在主機上」的密鑰。
 
 ---
@@ -346,15 +325,15 @@
 ## 9. 上線後確認與第一位系統管理員
 
 - [ ] **跑上線檢查（煙霧檢查）。** 它不登入，也不寫入任何資料。
-  - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`；沒經過 Cloudflare 就不加 `SITE_PROXY`，沒開三家登入就加 `LOGINS=google` 這類。細節見 [web/e2e/README.md](../web/e2e/README.md)。
+  - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`；沒經過 Cloudflare 就不加 `SITE_PROXY`；沒有三家登入都開，就加 `LOGINS` 列出有開的幾家，用逗號分開（例如 `LOGINS=discord`、`LOGINS=discord,line`）。細節見 [web/e2e/README.md](../web/e2e/README.md)。
   - 它檢查：首頁回 200 而且畫得出標題；`/auth/providers` 回 `"dev_login":false` 並列出已開的登入方式；`/auth/dev/login` 回 404；每一家的 `/auth/{provider}/start` 都 302 到該家的授權網域；回應有 HSTS 與 `Referrer-Policy: same-origin`；分享連結的頁面有網址完整的 `og:image`；經過 Cloudflare 時回應帶 `cf-ray`。
-  - 確認：最後一行是 `10 passed`。把輸出留著。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
+  - 確認：三家登入都開時最後一行是 `10 passed`；每少開一家少一項，沒經過 Cloudflare 再少一項（只開一家又沒經過 Cloudflare 是 `7 passed`）。把輸出留著。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
 
 - [ ] **確認登入設定與假登入已關閉。**
   - 你的電腦：`curl -s https://<網域>/auth/providers`，再 `curl -s -o /dev/null -w "%{http_code}\n" https://<網域>/auth/dev/login`。
-  - 確認：第一個輸出含 `"dev_login":false` 並列出 discord、line、google；第二個輸出是 `404`。
+  - 確認：第一個輸出含 `"dev_login":false` 並列出你開的每一家（三家都開是 discord、line、google）；第二個輸出是 `404`。
 
-- [ ] **用三家之中任一家登入一次，複製自己的「使用者 ID」。** 三家各登入一次的完整測試在第 10 節做。
+- [ ] **用你開的任一家登入一次，複製自己的「使用者 ID」。** 每一家各登入一次的完整測試在第 10 節做。
   - 去哪裡：瀏覽器開 `https://<網域>`，登入後到個人頁 `/me`，「使用者 ID」旁按「複製」。
   - 確認：你已記下這串 ID。它不是密碼，但不要公開。
 
@@ -397,7 +376,7 @@
 完整的端對端測試（需要假登入）**不在正式主機上跑**，正式環境也絕不開假登入：它由部署前 CI 的端對端工作負責（同一個提交、同一份 compose、開發設定）。正式網址只跑不需要登入的煙霧檢查（第 9 節的上線檢查），需要登入的部分由你本人確認。
 
 - [ ] **每一家有開的登入方式都登入成功一次。**
-  - 去哪裡：瀏覽器開 `https://<網域>/login`，三家各用一個帳號登入，再登出。
+  - 去哪裡：瀏覽器開 `https://<網域>/login`，有開的每一家各用一個帳號登入，再登出。
   - 確認：每一家都回到網站、個人頁 `/me` 顯示你的名稱。
 - [ ] **在正式主機上做過一次備份與還原。**（deploy）
   - 去哪裡：步驟在 [deploy/README.md](README.md#備份與還原)。還原會取代整個資料庫，所以趁網站裡還沒有真的資料時做。
@@ -414,6 +393,35 @@
 - [ ] **部署的那個提交，CI 的端對端工作是通過的。**
   - 去哪裡：GitHub → Actions → 該提交的 End-to-end。
   - 確認：綠的；記下連結。
+
+---
+
+## 11. 之後再加一種登入
+
+網站上線之後要多開一家登入（第 5 節沒做的那幾家）時，照順序做。一次加兩家也是同樣的步驟。
+
+- [ ] **做第 5 節裡那一家的項目。** Discord 一項，LINE 三項，Google 三項。
+  - 確認：那一家的每一項都打了勾；它的 ID 與密鑰在密碼管理工具裡。
+
+- [ ] **把 ID 與密鑰填進 `.env`，先檢查。**（deploy）
+  - 指令：`nano /opt/buygo/deploy/.env`，填那一家的 `…_CLIENT_ID` 與 `…_CLIENT_SECRET`（兩個要一起填，只填一個會被拒絕）。再執行 `/opt/buygo/deploy/check-settings.sh`。
+  - 確認：第一行是 `settings ok`，`login providers:` 那一行列出現在開的每一家（三家都開是 `login providers: discord, line, google`）。
+
+- [ ] **再部署一次。** `.env` 改了之後，用同一個版本再部署一次（[README 的「日常部署」](README.md#日常部署與退回上一版)）。
+  - 去哪裡：GitHub → Actions → Deploy → Run workflow，分支選 `main`，tag 填現在跑的那個雜湊（主機上 `deployed.log` 最後一個 `ok` 那一行的）。
+    Deploy 要用那個提交的 `Images` 執行留下的 `digests-<雜湊>`，它只保留 90 天；過了之後 digests 那個工作會失敗，這時改填 `main` 上較新的提交（先做第 2 節的三項）。
+  - 確認：四個工作都是綠的；你的電腦執行 `curl -s https://<網域>/auth/providers`，列出現在開的每一家。
+
+- [ ] **再跑一次上線檢查。**
+  - 你的電腦：和第 9 節同一個指令，`LOGINS` 改成現在開的幾家；三家都開就不加 `LOGINS`。
+  - 確認：最後一行的數字照第 9 節的算法（三家都開而且經過 Cloudflare 是 `10 passed`）。
+
+- [ ] **新加的那一家登入成功一次。**
+  - 去哪裡：瀏覽器開 `https://<網域>/login`，用新加的那一家登入，再登出。
+  - 確認：回到網站、個人頁 `/me` 顯示你的名稱。
+
+- [ ] **核對 `/privacy` 的登入那一項。** 「開始前先準備」第二項裡「開了哪幾種登入」的那一句。
+  - 確認：`/privacy` 列出的登入方式和 `/auth/providers` 列出的相同。不同時要改那一句：頁面的內容在映像裡，所以是 `main` 上新的提交，推送後照第 2 節與第 8 節第一項部署新的雜湊。
 
 ---
 
