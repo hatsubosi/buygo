@@ -64,6 +64,14 @@ describe('TokensComponent', () => {
     expect(rows[1].querySelector('button')).toBeNull();
   });
 
+  it('links to the API docs, in a new tab', async () => {
+    const { el } = await setup([]);
+    const docs = el.querySelector<HTMLAnchorElement>('a[href="/docs/api/README.md"]');
+    expect(docs?.textContent?.trim()).toBe('看 API 文件');
+    expect(docs?.target).toBe('_blank');
+    expect(docs?.rel).toBe('noopener');
+  });
+
   it('shows empty and error states', async () => {
     const empty = await setup([]);
     expect(empty.el.textContent).toContain('還沒有權杖');

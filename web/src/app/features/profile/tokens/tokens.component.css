@@ -21,6 +21,15 @@
   margin: 0;
 }
 
+.docs {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .muted {
   color: var(--text-muted);
 }
