@@ -86,11 +86,14 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/ListManagerGro
 - 沒有規格選項的商品，送**一個名稱是空字串的規格**（可以順便設數量上限），或乾脆不送 `specs`。
 - 有多個規格的商品，每個規格都要有不重複的名稱。
 - `maxQuantity` 是這個規格的數量上限，`perPersonLimit` 是每人限購；不送就是不限。
+  `maxQuantity` 送 `0` 是上限 0（沒有人訂得到），不是不限；`perPersonLimit` 要大於 0。
 - 規格的 `priceOriginal` 是這個規格自己的外幣價格；不送就和商品同價。沒有規格選項的商品（名稱是空字串的那個規格）不能另外設價格。
 - 新商品的規格不能帶 `id`。
 - 商品的 `priceOriginal` 必填，是團購那個外幣的金額：只有數字與小數點（最多 2 位小數），不帶貨幣符號與千分位逗號
   （`"1080"`，不是 `"¥1,080"`）。價格還沒確定的商品先不要送，等主辦人決定。
 - `externalImageUrl` 與 `sourceUrl` 只收 `https://` 開頭的網址，最長 2,000 字。
+  主辦人給的圖片網址是 `http://` 時不要自己改成 `https://`：請他給 `https://` 的網址，或把圖片檔交給你，
+  照下面「範例：上傳圖片」上傳後填 `imageKey`。
 
 ### 1. 試跑
 
