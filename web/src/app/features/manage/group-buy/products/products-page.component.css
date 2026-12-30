@@ -132,6 +132,11 @@ button.s:focus-visible {
   text-align: right;
 }
 
+/* The fold pads its heading, not its content; 14px lines both up. */
+.agent__body {
+  padding: 14px;
+}
+
 .agent p {
   margin: 0 0 10px;
   line-height: 1.6;

@@ -196,23 +196,25 @@
     @if (!archived()) {
       <ui-sheet class="agent">
         <ui-fold heading="商品很多的時候" summary="可以讓你的 AI agent 用 API 一次建立">
-          <p>
-            先在個人頁產生存取權杖，再把下面這段說明貼給你的 AI
-            agent，後面接上賣場的網址或商品清單。它會照 API 文件先試跑、看過錯誤再正式送出。
-          </p>
-          <pre
-            class="agent__prompt"
-            tabindex="0"
-            role="region"
-            aria-label="貼給 AI agent 的說明"
-            data-testid="agent-prompt"
-            >{{ agentPrompt() }}</pre>
-          <button uiButton="secondary" size="page" type="button" [uiCopy]="agentPrompt()">
-            複製說明
-          </button>
-          <div class="agent__links">
-            <a href="/docs/api/README.md" target="_blank" rel="noopener">看 API 文件</a>
-            <a routerLink="/me/tokens">產生存取權杖</a>
+          <div class="agent__body">
+            <p>
+              先在個人頁產生存取權杖，再把下面這段說明貼給你的 AI
+              agent，後面接上賣場的網址或商品清單。它會照 API 文件先試跑、看過錯誤再正式送出。
+            </p>
+            <pre
+              class="agent__prompt"
+              tabindex="0"
+              role="region"
+              aria-label="貼給 AI agent 的說明"
+              data-testid="agent-prompt"
+              >{{ agentPrompt() }}</pre>
+            <button uiButton="secondary" size="page" type="button" [uiCopy]="agentPrompt()">
+              複製說明
+            </button>
+            <div class="agent__links">
+              <a href="/docs/api/README.md" target="_blank" rel="noopener">看 API 文件</a>
+              <a routerLink="/me/tokens">產生存取權杖</a>
+            </div>
           </div>
         </ui-fold>
       </ui-sheet>
