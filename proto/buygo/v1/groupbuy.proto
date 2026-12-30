@@ -208,7 +208,8 @@ service GroupBuyService {
   rpc AddProduct(AddProductRequest) returns (AddProductResponse);
 
   // BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates.
-  // Intended for AI agents.
+  // It does not compare the new products with the ones the group buy already has: a product
+  // sent twice is added twice. Intended for AI agents.
   // Access: Authenticated (creator or manager)
   rpc BatchAddProducts(BatchAddProductsRequest) returns (BatchAddProductsResponse);
 
@@ -950,8 +951,11 @@ message ProductInput {
   string name = 1;
   string description = 2;
   string image_key = 3;
+  // External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
+  // that cannot upload. Ignored when image_key is set.
   string external_image_url = 4;
-  // Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no separators.
+  // Required; "0" is accepted. Decimal string: at most 2 decimal places, at most 10 integer
+  // digits, no sign, no currency symbol, no separators.
   string price_original = 5;
   // Override, decimal string with at most 6 decimal places. Empty means not overridden.
   string exchange_rate = 6;
@@ -979,7 +983,8 @@ message SpecInput {
   optional int32 max_quantity = 3;
   optional int32 per_person_limit = 4;
   string image_key = 5;
-  // External image address. Used by agents that cannot upload. Ignored when image_key is set.
+  // External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
+  // that cannot upload. Ignored when image_key is set.
   string external_image_url = 6;
   string source_url = 7;
   // This spec's own original price (decimal string, at most 2 decimals). Empty means it uses the

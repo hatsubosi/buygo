@@ -3958,12 +3958,15 @@ func (*AddGroupBuyVipsFromFavoritesResponse) Descriptor() ([]byte, []int) {
 }
 
 type ProductInput struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Description      string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	ImageKey         string                 `protobuf:"bytes,3,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
-	ExternalImageUrl string                 `protobuf:"bytes,4,opt,name=external_image_url,json=externalImageUrl,proto3" json:"external_image_url,omitempty"`
-	// Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no separators.
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	ImageKey    string                 `protobuf:"bytes,3,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
+	// External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
+	// that cannot upload. Ignored when image_key is set.
+	ExternalImageUrl string `protobuf:"bytes,4,opt,name=external_image_url,json=externalImageUrl,proto3" json:"external_image_url,omitempty"`
+	// Required; "0" is accepted. Decimal string: at most 2 decimal places, at most 10 integer
+	// digits, no sign, no currency symbol, no separators.
 	PriceOriginal string `protobuf:"bytes,5,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
 	// Override, decimal string with at most 6 decimal places. Empty means not overridden.
 	ExchangeRate string    `protobuf:"bytes,6,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
@@ -4141,7 +4144,8 @@ type SpecInput struct {
 	MaxQuantity    *int32 `protobuf:"varint,3,opt,name=max_quantity,json=maxQuantity,proto3,oneof" json:"max_quantity,omitempty"`
 	PerPersonLimit *int32 `protobuf:"varint,4,opt,name=per_person_limit,json=perPersonLimit,proto3,oneof" json:"per_person_limit,omitempty"`
 	ImageKey       string `protobuf:"bytes,5,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
-	// External image address. Used by agents that cannot upload. Ignored when image_key is set.
+	// External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
+	// that cannot upload. Ignored when image_key is set.
 	ExternalImageUrl string `protobuf:"bytes,6,opt,name=external_image_url,json=externalImageUrl,proto3" json:"external_image_url,omitempty"`
 	SourceUrl        string `protobuf:"bytes,7,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
 	// This spec's own original price (decimal string, at most 2 decimals). Empty means it uses the

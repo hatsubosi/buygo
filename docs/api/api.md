@@ -4723,8 +4723,8 @@ The bundle settings of a bundle product: bought whole and split into its specs.
 | name | [string](#string) |  |  |
 | description | [string](#string) |  |  |
 | image_key | [string](#string) |  |  |
-| external_image_url | [string](#string) |  |  |
-| price_original | [string](#string) |  | Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no separators. |
+| external_image_url | [string](#string) |  | External image address: https:// only, at most 2,000 characters (UR-01). Used by agents that cannot upload. Ignored when image_key is set. |
+| price_original | [string](#string) |  | Required; &#34;0&#34; is accepted. Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no currency symbol, no separators. |
 | exchange_rate | [string](#string) |  | Override, decimal string with at most 6 decimal places. Empty means not overridden. |
 | rounding | [Rounding](#buygo-v1-Rounding) |  |  |
 | source_url | [string](#string) |  |  |
@@ -5309,7 +5309,7 @@ Whether members may propose things to be bought (PX-01).
 | max_quantity | [int32](#int32) | optional |  |
 | per_person_limit | [int32](#int32) | optional |  |
 | image_key | [string](#string) |  |  |
-| external_image_url | [string](#string) |  | External image address. Used by agents that cannot upload. Ignored when image_key is set. |
+| external_image_url | [string](#string) |  | External image address: https:// only, at most 2,000 characters (UR-01). Used by agents that cannot upload. Ignored when image_key is set. |
 | source_url | [string](#string) |  |  |
 | price_original | [string](#string) |  | This spec&#39;s own original price (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Must be empty for the default spec (PR-13). |
 | bundle_quantity | [int32](#int32) | optional | How many of this piece one bundle holds, 1 to 1,000. Required on every spec of a bundle product, which also needs its own price_original; must be unset otherwise (BD-01). |
@@ -6067,7 +6067,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | RemoveGroupBuyVip | [RemoveGroupBuyVipRequest](#buygo-v1-RemoveGroupBuyVipRequest) | [RemoveGroupBuyVipResponse](#buygo-v1-RemoveGroupBuyVipResponse) | RemoveGroupBuyVip takes a user off the VIP list; NotFound when not on it. Refused on an archived group buy. Access: Authenticated (creator) |
 | AddGroupBuyVipsFromFavorites | [AddGroupBuyVipsFromFavoritesRequest](#buygo-v1-AddGroupBuyVipsFromFavoritesRequest) | [AddGroupBuyVipsFromFavoritesResponse](#buygo-v1-AddGroupBuyVipsFromFavoritesResponse) | AddGroupBuyVipsFromFavorites makes users from the caller&#39;s own favourite-VIP list VIP members. Every user_id must be on that list, otherwise nothing is added. Access: Authenticated (creator) |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds one product. With no specs given, a default spec (empty name, no limits) is created. A single spec with an empty name becomes the default spec with its limits. Access: Authenticated (creator or manager) |
-| BatchAddProducts | [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest) | [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse) | BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates. Intended for AI agents. Access: Authenticated (creator or manager) |
+| BatchAddProducts | [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest) | [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse) | BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates. It does not compare the new products with the ones the group buy already has: a product sent twice is added twice. Intended for AI agents. Access: Authenticated (creator or manager) |
 | UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
 | DeleteProduct | [DeleteProductRequest](#buygo-v1-DeleteProductRequest) | [DeleteProductResponse](#buygo-v1-DeleteProductResponse) | DeleteProduct deletes a product that no order item references. Access: Authenticated (creator or manager) |
 | ListPastBundles | [ListPastBundlesRequest](#buygo-v1-ListPastBundlesRequest) | [ListPastBundlesResponse](#buygo-v1-ListPastBundlesResponse) | The bundle products of the group buys I run, latest first, to copy from (BD-08). Only those of group buys the caller created or manages, a sysadmin included. Access: Authenticated |

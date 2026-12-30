@@ -1643,12 +1643,16 @@ export type ProductInput = Message<"buygo.v1.ProductInput"> & {
   imageKey: string;
 
   /**
+   * External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
+   * that cannot upload. Ignored when image_key is set.
+   *
    * @generated from field: string external_image_url = 4;
    */
   externalImageUrl: string;
 
   /**
-   * Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no separators.
+   * Required; "0" is accepted. Decimal string: at most 2 decimal places, at most 10 integer
+   * digits, no sign, no currency symbol, no separators.
    *
    * @generated from field: string price_original = 5;
    */
@@ -1753,7 +1757,8 @@ export type SpecInput = Message<"buygo.v1.SpecInput"> & {
   imageKey: string;
 
   /**
-   * External image address. Used by agents that cannot upload. Ignored when image_key is set.
+   * External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
+   * that cannot upload. Ignored when image_key is set.
    *
    * @generated from field: string external_image_url = 6;
    */
@@ -7302,7 +7307,8 @@ export const GroupBuyService: GenService<{
   },
   /**
    * BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates.
-   * Intended for AI agents.
+   * It does not compare the new products with the ones the group buy already has: a product
+   * sent twice is added twice. Intended for AI agents.
    * Access: Authenticated (creator or manager)
    *
    * @generated from rpc buygo.v1.GroupBuyService.BatchAddProducts

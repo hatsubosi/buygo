@@ -388,7 +388,8 @@ type GroupBuyServiceClient interface {
 	// Access: Authenticated (creator or manager)
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
 	// BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates.
-	// Intended for AI agents.
+	// It does not compare the new products with the ones the group buy already has: a product
+	// sent twice is added twice. Intended for AI agents.
 	// Access: Authenticated (creator or manager)
 	BatchAddProducts(context.Context, *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error)
 	// UpdateProduct updates a product. Specs are matched by id: with id = update,
@@ -1778,7 +1779,8 @@ type GroupBuyServiceHandler interface {
 	// Access: Authenticated (creator or manager)
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
 	// BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates.
-	// Intended for AI agents.
+	// It does not compare the new products with the ones the group buy already has: a product
+	// sent twice is added twice. Intended for AI agents.
 	// Access: Authenticated (creator or manager)
 	BatchAddProducts(context.Context, *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error)
 	// UpdateProduct updates a product. Specs are matched by id: with id = update,

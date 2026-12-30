@@ -32,9 +32,13 @@ Authorization: Bearer <TOKEN>
 
 - 帶了 `Authorization` 就只看權杖（不會再看 cookie），所以不需要 `Origin` 標頭。
 - 權杖等同你本人：你能做的事它都能做，只有下面幾種例外。權杖到期或被撤銷後會被拒絕，請回到 `/me/tokens` 重新產生。
-- **權杖不能呼叫**的有這幾類：系統管理員專用的方法；改帳號本身的方法（產生權杖、解除綁定登入方式、刪除自己、確認信箱、通知開關）；
-  交出或擴大管理權的方法（產生或接受管理員邀請、從常用名單加管理員、轉移團購或活動）；設定頻道的 webhook。
-  完整清單是[領域規則](../domain-rules.md)的 TK-05。
+- **權杖不能呼叫**的方法（請求本身沒有錯時回 `permission_denied`）：
+  - 系統管理員專用的方法（[api.md](api.md) 裡 `Access: Admin only` 的那些）。
+  - 改帳號本身的：`CreateAccessToken`、`UnlinkIdentity`、`DeleteMe`、`RequestEmailConfirmation`、`ConfirmEmail`、
+    `UpdateNotificationSettings`。
+  - 交出或擴大管理權的：`AcceptManagerInvite`、`CreateManagerInvite`、`CreateEventManagerInvite`、
+    `AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`TransferGroupBuy`、`TransferEvent`。
+  - 頻道通知的：`SetGroupBuyDiscordWebhook`、`SetEventDiscordWebhook`、`SendGroupBuyDiscordTest`、`SendEventDiscordTest`。
 - 每個方法的存取等級寫在 [api.md](api.md) 的 `Access:` 一行，例如 `Authenticated (creator or manager)` 表示只有那個團購的創建者或管理員能呼叫。
 
 ## 錯誤長什麼樣子
@@ -57,6 +61,26 @@ Authorization: Bearer <TOKEN>
 
 前提：團購已經存在（`GroupBuyService/CreateGroupBuy`），你是它的創建者或管理員。下面的 `<GROUP_BUY_ID>` 換成它的 ID。
 
+### 0. 找到團購，看它現在有什麼
+
+只知道團購的名稱時，用 `GroupBuyService/ListManagerGroupBuys` 列出你經營的團購（請求送 `{}`），
+名稱在每一筆的 `groupBuy.settings.title`，ID 在 `groupBuy.id`。一次最多回 50 筆，更多時照 [api.md](api.md) 的 `Page` 往後翻。
+
+```sh
+curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/ListManagerGroupBuys \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+再用 `GroupBuyService/GetGroupBuy` 讀它（請求是 `{"id": "<GROUP_BUY_ID>"}`，這裡的欄位叫 `id`）：
+回應的 `groupBuy` 是設定與狀態，`products` 是現有的商品（成員提出的商品另外放在 `proposedProducts`）。新增之前先看這兩樣：
+
+- **批次新增不會比對現有的商品**：同一項商品送兩次就會有兩項，名稱相近的也一樣。清單裡有和現有商品像是同一項的，先問主辦人。
+- **團購是開放中時，正式送出的商品使用者馬上看得到、可以下單。**開放中是 `groupBuy.effectiveStatus` 等於
+  `LIFECYCLE_STATUS_OPEN`；看這個欄位，不是 `status`，過了截止時間的團購只有它會變。
+  已經有人訂的商品不能刪除，所以沒把握的商品先不要送。
+
 商品與規格的規則：
 
 - 沒有規格選項的商品，送**一個名稱是空字串的規格**（可以順便設數量上限），或乾脆不送 `specs`。
@@ -64,6 +88,9 @@ Authorization: Bearer <TOKEN>
 - `maxQuantity` 是這個規格的數量上限，`perPersonLimit` 是每人限購；不送就是不限。
 - 規格的 `priceOriginal` 是這個規格自己的外幣價格；不送就和商品同價。沒有規格選項的商品（名稱是空字串的那個規格）不能另外設價格。
 - 新商品的規格不能帶 `id`。
+- 商品的 `priceOriginal` 必填，是團購那個外幣的金額：只有數字與小數點（最多 2 位小數），不帶貨幣符號與千分位逗號
+  （`"1080"`，不是 `"¥1,080"`）。價格還沒確定的商品先不要送，等主辦人決定。
+- `externalImageUrl` 與 `sourceUrl` 只收 `https://` 開頭的網址，最長 2,000 字。
 
 ### 1. 試跑
 
@@ -202,6 +229,9 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProduc
   "written": true
 }
 ```
+
+要確認寫進去的內容，再用 `GetGroupBuy` 讀一次。送錯的商品用 `GroupBuyService/DeleteProduct`
+（請求是 `{"productId": "<商品的 ID>"}`）刪除，還沒有人訂的才刪得掉。
 
 ## 範例：上傳圖片
 
