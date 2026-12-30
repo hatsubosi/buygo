@@ -295,6 +295,8 @@ check "P8 control: an Authorization sent to the API is logged" yes "$(yesno grep
 # The other routes.
 check "P6 /g/x.js is 404" 404 "$(req x /g/x.js)"
 check "P6 /x.css is 404" 404 "$(req x /x.css)"
+check "P6 /docs/api/x.md is 404" 404 "$(req x /docs/api/x.md)"
+check "P6 /docs/x.md is 404" 404 "$(req x /docs/x.md)"
 for p in /main-AbCd1234.js /theme-init.js /docs/api/api.md; do
   check "P6 $p: 200" 200 "$(req asset "$p")"
   check "P6 $p: has an ETag" yes "$(yesno test -n "$(header asset ETag)")"
