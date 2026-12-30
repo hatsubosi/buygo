@@ -191,6 +191,14 @@ describe('ProductsPageComponent', () => {
     expect(t.el.querySelector('a[href="/me/tokens"]')).not.toBeNull();
     const docs = must(t.el.querySelector<HTMLAnchorElement>('a[href="/docs/api/README.md"]'));
     expect(docs.textContent?.trim()).toBe('看 API 文件');
+    // The text for the organizer's agent is on the page, with this group buy filled in.
+    const block = must(t.el.querySelector<HTMLElement>('[data-testid="agent-prompt"]'));
+    // It scrolls, so the keyboard has to reach it.
+    expect(block.tabIndex).toBe(0);
+    expect(block.getAttribute('aria-label')).toBe('貼給 AI agent 的說明');
+    const prompt = block.textContent ?? '';
+    expect(prompt).toContain(`說明文件：${location.origin}/docs/api/README.md`);
+    expect(prompt).toContain('ID 是 g1，原始價格的幣別是 JPY。');
   });
 
   it('keeps the products on screen while the list is read again after the editor closes, as a read-again', async () => {

@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +25,7 @@ import { Busy } from '../../../../core/layout/busy';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiCopy } from '../../../../shared/ui/copy/copy';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiFold } from '../../../../shared/ui/fold/fold';
@@ -45,6 +46,7 @@ import {
   ProductEditorComponent,
   type ProductEditorData,
 } from './product-editor';
+import { agentPrompt } from './agent-prompt';
 import { productRows } from './product-rows';
 import { pricerOf } from '../../../../core/groupbuy/proposal-price';
 import { feeDropped } from '../proposals/review-view';
@@ -102,6 +104,7 @@ export function pricingNote(gb: GroupBuy | null): string {
     ProductImageComponent,
     RouterLink,
     UiButton,
+    UiCopy,
     UiEmpty,
     UiFold,
     UiIcon,
@@ -123,6 +126,7 @@ export class ProductsPageComponent implements OnInit {
   private readonly manager = inject(ManagerService);
   private readonly uploads = inject(ImageUploadService);
   private readonly dialog = inject(UiDialog);
+  private readonly origin = inject(DOCUMENT).location.origin;
   private readonly toast = inject(UiToastService);
   private readonly busy = inject(Busy);
 
@@ -164,6 +168,15 @@ export class ProductsPageComponent implements OnInit {
     return open || this.proposed().length > 0 ? '沒有待審核的' : null;
   });
   protected readonly note = computed(() => pricingNote(this.groupBuy()));
+  /** What the organizer pastes to their AI agent, with this group buy filled in. */
+  protected readonly agentPrompt = computed(() =>
+    agentPrompt({
+      origin: this.origin,
+      title: this.groupBuy()?.settings?.title ?? '',
+      id: this.groupBuy()?.id ?? '',
+      currency: this.currency(),
+    }),
+  );
   /** An archived group buy is read-only (GB-09). */
   protected readonly archived = computed(
     () => this.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
