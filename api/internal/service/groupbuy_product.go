@@ -117,7 +117,11 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 		addf(-1, "description", "description 最多 %d 字", maxProductDescriptionRunes)
 	}
 	var err error
-	if p.PriceOriginal, err = money.ParsePrice("price_original", in.PriceOriginal); err != nil {
+	if in.PriceOriginal == "" {
+		// The parser's sentence is about digits; an empty price gets "required", like the name.
+		addf(-1, "price_original", "price_original 必填")
+		addsUp = false
+	} else if p.PriceOriginal, err = money.ParsePrice("price_original", in.PriceOriginal); err != nil {
 		add(-1, "price_original", err)
 		addsUp = false
 	}

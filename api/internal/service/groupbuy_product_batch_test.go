@@ -51,6 +51,19 @@ func TestRule_PR08_BatchAddIsAllOrNothingWithDryRun(t *testing.T) {
 		}
 	})
 
+	t.Run("a price left out is said to be required, one that is no number keeps its own sentence", func(t *testing.T) {
+		items := batchOf("a", "b", "c")
+		items[0].PriceOriginal = ""
+		items[2].PriceOriginal = "¥300"
+		res, err := e.svc.BatchAddProducts(e.orgCtx, id, items, true)
+		require.NoError(t, err)
+		assert.False(t, res.Written)
+		require.Len(t, res.Errors, 2)
+		assert.Equal(t, service.BatchItemError{ProductIndex: 0, SpecIndex: -1, Field: "price_original", Message: "price_original 必填"}, res.Errors[0])
+		assert.Equal(t, service.BatchItemError{ProductIndex: 2, SpecIndex: -1, Field: "price_original", Message: "price_original 必須是數字，最多 10 位整數、2 位小數"}, res.Errors[1])
+		assert.Zero(t, count(id))
+	})
+
 	t.Run("dry run writes nothing but returns the computed prices", func(t *testing.T) {
 		items := batchOf("a", "b")
 		items[1].ExchangeRate = "0.5"
