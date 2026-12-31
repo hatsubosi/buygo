@@ -201,6 +201,22 @@ describe('ProductsPageComponent', () => {
     expect(prompt).toContain('ID 是 g1，原始價格的幣別是 JPY。');
   });
 
+  it('複製說明 copies the text shown for the agent', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      const t = await setup();
+      must(t.button('複製說明')).click();
+      await t.settle();
+      const shown = must(t.el.querySelector('[data-testid="agent-prompt"]')).textContent;
+      expect(shown).toContain('ID 是 g1');
+      expect(writeText).toHaveBeenCalledWith(shown);
+      expect(t.toast.show).toHaveBeenCalledWith('已複製');
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('keeps the products on screen while the list is read again after the editor closes, as a read-again', async () => {
     // On the class, so the first read is watched too.
     const reread = vi.spyOn(Busy.prototype, 'reread');
@@ -340,6 +356,9 @@ describe('ProductsPageComponent', () => {
     must(t.el.querySelector<HTMLElement>('tbody td')).click();
     expect(t.opened).toHaveLength(0);
     expect(t.el.querySelector('a[href="/me/tokens"]')).toBeNull();
+    // The text for an agent is about adding products, so it is not shown either.
+    expect(t.el.querySelector('[data-testid="agent-prompt"]')).toBeNull();
+    expect(t.button('複製說明')).toBeUndefined();
   });
 
   it('whole-order pricing explains the note and tells the editor', async () => {
