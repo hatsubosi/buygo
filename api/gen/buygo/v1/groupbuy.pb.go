@@ -3958,10 +3958,12 @@ func (*AddGroupBuyVipsFromFavoritesResponse) Descriptor() ([]byte, []int) {
 }
 
 type ProductInput struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	ImageKey    string                 `protobuf:"bytes,3,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required, at most 100 characters.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// At most 5,000 characters.
+	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	ImageKey    string `protobuf:"bytes,3,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
 	// External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
 	// that cannot upload. Ignored when image_key is set.
 	ExternalImageUrl string `protobuf:"bytes,4,opt,name=external_image_url,json=externalImageUrl,proto3" json:"external_image_url,omitempty"`
@@ -4140,6 +4142,7 @@ type SpecInput struct {
 	// Empty for a new spec. Always send the id of an existing spec, including the default spec.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Empty only for the default spec, and then it must be the only spec in the request.
+	// At most 50 characters.
 	Name           string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	MaxQuantity    *int32 `protobuf:"varint,3,opt,name=max_quantity,json=maxQuantity,proto3,oneof" json:"max_quantity,omitempty"`
 	PerPersonLimit *int32 `protobuf:"varint,4,opt,name=per_person_limit,json=perPersonLimit,proto3,oneof" json:"per_person_limit,omitempty"`

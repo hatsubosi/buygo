@@ -1628,11 +1628,15 @@ export const AddGroupBuyVipsFromFavoritesResponseSchema: GenMessage<AddGroupBuyV
  */
 export type ProductInput = Message<"buygo.v1.ProductInput"> & {
   /**
+   * Required, at most 100 characters.
+   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
+   * At most 5,000 characters.
+   *
    * @generated from field: string description = 2;
    */
   description: string;
@@ -1736,6 +1740,7 @@ export type SpecInput = Message<"buygo.v1.SpecInput"> & {
 
   /**
    * Empty only for the default spec, and then it must be the only spec in the request.
+   * At most 50 characters.
    *
    * @generated from field: string name = 2;
    */

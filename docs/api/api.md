@@ -4720,8 +4720,8 @@ The bundle settings of a bundle product: bought whole and split into its specs.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-| description | [string](#string) |  |  |
+| name | [string](#string) |  | Required, at most 100 characters. |
+| description | [string](#string) |  | At most 5,000 characters. |
 | image_key | [string](#string) |  |  |
 | external_image_url | [string](#string) |  | External image address: https:// only, at most 2,000 characters (UR-01). Used by agents that cannot upload. Ignored when image_key is set. |
 | price_original | [string](#string) |  | Required; &#34;0&#34; is accepted. Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no currency symbol, no separators. |
@@ -5305,7 +5305,7 @@ Whether members may propose things to be bought (PX-01).
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | id | [string](#string) |  | Empty for a new spec. Always send the id of an existing spec, including the default spec. |
-| name | [string](#string) |  | Empty only for the default spec, and then it must be the only spec in the request. |
+| name | [string](#string) |  | Empty only for the default spec, and then it must be the only spec in the request. At most 50 characters. |
 | max_quantity | [int32](#int32) | optional |  |
 | per_person_limit | [int32](#int32) | optional |  |
 | image_key | [string](#string) |  |  |

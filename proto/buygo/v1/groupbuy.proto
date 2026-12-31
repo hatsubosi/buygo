@@ -948,7 +948,9 @@ message AddGroupBuyVipsFromFavoritesResponse {}
 // --- Product messages ---
 
 message ProductInput {
+  // Required, at most 100 characters.
   string name = 1;
+  // At most 5,000 characters.
   string description = 2;
   string image_key = 3;
   // External image address: https:// only, at most 2,000 characters (UR-01). Used by agents
@@ -979,6 +981,7 @@ message SpecInput {
   // Empty for a new spec. Always send the id of an existing spec, including the default spec.
   string id = 1;
   // Empty only for the default spec, and then it must be the only spec in the request.
+  // At most 50 characters.
   string name = 2;
   optional int32 max_quantity = 3;
   optional int32 per_person_limit = 4;
