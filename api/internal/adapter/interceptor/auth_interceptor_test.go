@@ -138,6 +138,20 @@ func (e *testEnv) createGroupBuy(c creds) (*v1.GroupBuy, result) {
 	return resp.Msg.GroupBuy, newResult(resp.Header(), nil)
 }
 
+// batchAdd sends two products to BatchAddProducts; the second has two named specs.
+func (e *testEnv) batchAdd(c creds, groupBuyID string, dryRun bool) (*v1.BatchAddProductsResponse, result) {
+	req := connect.NewRequest(&v1.BatchAddProductsRequest{GroupBuyId: groupBuyID, DryRun: dryRun, Products: []*v1.ProductInput{
+		{Name: "Butter sand", PriceOriginal: "1500"},
+		{Name: "Cheesecake", PriceOriginal: "1944", Specs: []*v1.SpecInput{{Name: "Plain"}, {Name: "Strawberry", PriceOriginal: "2160"}}},
+	}})
+	c.apply(req.Header())
+	resp, err := e.gb.BatchAddProducts(context.Background(), req)
+	if err != nil {
+		return nil, newResult(nil, err)
+	}
+	return resp.Msg, newResult(resp.Header(), nil)
+}
+
 // adminOnly calls an "Admin only" RPC (CreateSpecTemplate).
 func (e *testEnv) adminOnly(c creds) result {
 	e.templates++
@@ -503,6 +517,42 @@ func TestRule_TK02_TokenActsAsOwnerWithCurrentRole(t *testing.T) {
 	e.setRole(t, u, user.RoleUser)
 	_, r = e.createGroupBuy(token(tok))
 	assertCode(t, connect.CodePermissionDenied, r, "the token follows the owner's current role")
+}
+
+func TestRule_TK02_TokenBatchAddsProductsToItsOwnersGroupBuy(t *testing.T) {
+	e := newEnv(t)
+	owner := fixtures.User(t, e.db, "organizer-1", user.RoleOrganizer)
+	other := fixtures.User(t, e.db, "organizer-2", user.RoleOrganizer)
+	tok := e.newToken(t, owner, t0.Add(30*day))
+	gb, r := e.createGroupBuy(token(tok))
+	assertOK(t, r)
+	stored := func() int64 {
+		var n int64
+		require.NoError(t, e.db.Raw(`SELECT count(*) FROM products WHERE group_buy_id = ?`, gb.GetId()).Scan(&n).Error)
+		return n
+	}
+
+	dry, r := e.batchAdd(token(tok), gb.GetId(), true)
+	assertOK(t, r)
+	assert.False(t, dry.GetWritten())
+	assert.Empty(t, dry.GetErrors())
+	require.Len(t, dry.GetProducts(), 2)
+	assert.EqualValues(t, 345, dry.GetProducts()[0].GetPriceFinal(), "1500 at the group buy's 0.23")
+	assert.Zero(t, stored(), "a dry run writes nothing")
+
+	sent, r := e.batchAdd(token(tok), gb.GetId(), false)
+	assertOK(t, r)
+	assert.True(t, sent.GetWritten())
+	assert.Empty(t, sent.GetErrors())
+	require.Len(t, sent.GetProducts(), 2)
+	assert.Len(t, sent.GetProducts()[1].GetSpecs(), 2)
+	assert.EqualValues(t, 2, stored())
+
+	_, r = e.batchAdd(token(e.newToken(t, other, t0.Add(30*day))), gb.GetId(), true)
+	assertCode(t, connect.CodeNotFound, r, "another organizer's token does not see the draft (AZ-01)")
+	_, r = e.batchAdd(creds{}, gb.GetId(), true)
+	assertCode(t, connect.CodeUnauthenticated, r, "no token and no session")
+	assert.EqualValues(t, 2, stored())
 }
 
 func TestRule_TK03_ExpiredOrRevokedTokenRejected(t *testing.T) {
