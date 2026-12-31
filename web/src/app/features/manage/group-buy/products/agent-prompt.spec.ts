@@ -23,6 +23,7 @@ describe('agentPrompt', () => {
 
   it('asks for the description and for the wording of the page', () => {
     expect(text).toContain('\n- 介紹（取網頁上開頭的一兩句就好）\n');
+    expect(text).toContain('\n- 原始價格（網頁上的 JPY 金額；只有各規格的價格時，填最低的那個）\n');
     expect(text).toContain('名稱、介紹與規格照網頁上的原文寫，我說要翻譯才翻。');
   });
 
