@@ -21,6 +21,11 @@ describe('agentPrompt', () => {
     expect(text).toContain('除了新增商品，不要修改或刪除任何東西。');
   });
 
+  it('asks for the description and for the wording of the page', () => {
+    expect(text).toContain('\n- 介紹（取網頁上開頭的一兩句就好）\n');
+    expect(text).toContain('名稱、介紹與規格照網頁上的原文寫，我說要翻譯才翻。');
+  });
+
   it('tells an agent that cannot act to say so', () => {
     expect(text).toContain('如果你沒辦法打開網頁或送出 HTTP 請求，請直接告訴我，不要假裝做了。');
   });
@@ -31,6 +36,6 @@ describe('agentPrompt', () => {
 
   it('holds no access token', () => {
     expect(text).not.toMatch(/bgo_/);
-    expect(text).toContain('存取權杖：我另外給你。');
+    expect(text).toContain('存取權杖：我另外給你；還沒拿到的話，要呼叫 API 前跟我要。');
   });
 });
